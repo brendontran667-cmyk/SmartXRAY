@@ -45,3 +45,11 @@ Kiểm thử camera mô phỏng với Chromium và máy chủ cục bộ
     curl -fsSL https://storage.googleapis.com/mediapipe-assets/portrait.jpg -o /tmp/face.jpg
     curl -fsSL https://storage.googleapis.com/mediapipe-assets/right_hands.jpg -o /tmp/hand.jpg
     URL=http://localhost:3000/ node camera-test.cjs
+
+## Căn mặt và biểu cảm
+
+Chọn **Bật camera**, nhìn thẳng, khép miệng và nhấn **Căn theo mặt tôi**. Giữ yên tới khi nút báo đã căn. Tỉ lệ trung tính được tính từ tám mẫu, chỉ lưu trong phiên camera. Có thể bù thêm chiều rộng, chiều cao, độ sâu và độ lệch ở bảng căn chỉnh. Chọn **Kính nửa mặt** nếu muốn so sánh lớp phủ với video.
+
+Khóe mắt, gò má và cằm cung cấp mốc căn chỉnh. Hàm dưới và răng dưới cùng xoay, trượt theo độ mở môi và tín hiệu hàm của MediaPipe. Một số cơ quanh mắt và miệng được biến dạng gần đúng. Mắt, lông mày và đường môi là lớp vẽ theo mốc video. Bật lớp cơ để xem chuyển động cơ. Khi quay quá nghiêng hoặc bị che khuất, kết quả có thể lệch.
+
+Chạy node expression-test.mjs để kiểm tra phép biến đổi hàm, răng, cơ và nháy mắt bằng tín hiệu giả lập.

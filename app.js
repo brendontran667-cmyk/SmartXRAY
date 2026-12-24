@@ -9,7 +9,7 @@ async function start(){
  cam.position.set(228,26,523)
  const orbit=new OrbitControls(cam,canvas)
  orbit.enablePan=false;orbit.minDistance=160;orbit.maxDistance=950;orbit.autoRotateSpeed=1.2
- const layers=[...document.querySelectorAll('aside input[type=checkbox]:not(#hands)')]
+ const layers=[...document.querySelectorAll('aside input[type=checkbox]:not(#ar input)')]
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
  transparent:true,uniforms:{ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
  vertexShader:`attribute float ao;varying float shade;varying vec3 N,V;
