@@ -1,0 +1,32 @@
+<!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Atlas • Giải phẫu đầu</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e18;color:#eef5ff;font:15px Arial,sans-serif;--line:#233043;--blue:#81ddff}
+header,section,footer,label,nav{display:flex;align-items:center;gap:12px}header{height:68px;padding:0 4%;border-bottom:1px solid var(--line)}strong{font-size:21px;letter-spacing:3px}small,footer,a,p{color:#9daec4;font-size:13px;line-height:1.6}header small{border-left:1px solid var(--line);padding-left:18px}svg{color:var(--blue)}main{display:grid;grid-template-columns:1fr 340px;min-height:calc(100dvh - 68px)}
+article{position:relative;background:radial-gradient(ellipse,#19364c,transparent 70%);overflow:hidden}article:before{content:'';position:absolute;inset:0;background:radial-gradient(#91bbda27 1px,transparent 1px) center/24px 24px}
+canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+aside{background:#0f1724;padding:28px;border-left:1px solid var(--line)}
+h1{font-size:25px;margin:6px 0 24px}h2,b{font:bold 11px Arial;letter-spacing:1.8px;color:#97adc5}h2{margin:24px 0 15px}b,output{color:var(--blue)}
+label{padding:9px 0;cursor:pointer}i{width:10px;height:10px;border-radius:50%;background:var(--c)}input{accent-color:var(--blue);cursor:pointer;margin:0 0 0 auto;width:18px;height:18px}input[type=range]{width:100%}output{margin-left:auto;font-size:13px}
+button,nav{border:1px solid var(--line);background:#0a111d;border-radius:10px;color:#c8d6e7;padding:10px;cursor:pointer;font:inherit}nav{padding:4px;gap:4px}button:hover{color:white;background:#203349}nav button{flex:1;border:0;border-radius:7px}button.on{background:var(--blue);color:#092337}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+section{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);white-space:nowrap;gap:6px}section button{min-width:39px}footer{position:absolute;left:24px;top:20px;pointer-events:none}#tip{position:absolute;top:55px;left:24px;color:#bef0ff;pointer-events:none;text-shadow:0 1px 4px black}
+dialog{background:#111c2c;color:white;border:1px solid var(--line);border-radius:14px;width:min(90%,560px)}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;font:13px/1.6 Arial}
+@media(max-width:800px){main{display:block}article{height:60dvh;min-height:390px}aside{padding:21px}header{height:54px}section{bottom:10px}footer{top:10px;left:12px}#tip{top:35px;left:12px;font-size:12px}}
+</style>
+<header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 11L16 3 30 11 16 19Z M2 18L16 26 30 18M2 25L16 33 30 25"/></svg><strong>ATLAS</strong><small>Giải phẫu 3D</small></header>
+<main><article><canvas></canvas><footer>Kéo để xoay · Cuộn hoặc chụm để thu phóng</footer><div id=tip>Đang tải mô hình…</div>
+<section><button id=minus aria-label="Thu nhỏ">−</button><button id=plus aria-label="Phóng to">+</button><button id=spin>↻ Tự xoay</button><button id=reset>Đặt lại</button></section></article>
+<aside><b>MÔ HÌNH 01</b><h1>Giải phẫu đầu</h1>
+<nav><button class=on id=xray>X-Ray</button><button id=solid>Khối đặc</button></nav>
+<h2>LỚP GIẢI PHẪU</h2>
+<label><i style="--c:#a3daff"></i>Hộp sọ và răng<input type=checkbox checked></label>
+<label><i style="--c:#ff97b4"></i>Não<input type=checkbox checked></label>
+<label><i style="--c:#ff825f"></i>Cơ đầu và mặt<input type=checkbox></label>
+<hr><h2>HIỂN THỊ</h2>
+<label for=alpha>Độ đậm X-Ray<output></output></label><input type=range min=10 max=100 value=65 id=alpha>
+<label for=light>Độ sáng<output></output></label><input type=range min=40 max=160 value=100 id=light>
+<hr><label>Tên cấu trúc khi chọn<input type=checkbox checked id=labels></label>
+<p>Chạm vào mô hình để xem tên tiếng Anh. Tắt lớp bên ngoài để chọn cấu trúc sâu hơn.</p>
+<a href="https://github.com/brendontran667-cmyk/SmartXRAY">Mã nguồn</a><br><small>Mô phỏng phục vụ học tập. Không dùng để chẩn đoán.</small><br><a href="#" onclick="document.querySelector('dialog').showModal();return false">Z-Anatomy · Nguồn và giấy phép</a></aside></main>
+<dialog><form method=dialog><button>Đóng</button></form><pre>LICENSE_TEXT</pre></dialog>
+<script>APP_SCRIPT</script></html>

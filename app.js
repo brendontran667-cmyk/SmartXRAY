@@ -1,0 +1,84 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import data from './data.js'
+async function start(){
+ const $=s=>document.querySelector(s),canvas=$('canvas'),tip=$('#tip')
+ const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+ const scene=new T.Scene(), cam=new T.PerspectiveCamera(32,1,1,2000)
+ cam.position.set(228,26,523)
+ const orbit=new OrbitControls(cam,canvas)
+ orbit.enablePan=false;orbit.minDistance=160;orbit.maxDistance=950;orbit.autoRotateSpeed=1.2
+ const layers=[...document.querySelectorAll('[type=checkbox]')]
+ const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
+ transparent:true,uniforms:{ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
+ vertexShader:`varying vec3 N,V;
+ void main(){vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`varying vec3 N,V;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ void main(){
+ vec3 n=normalize(N),v=normalize(V);
+ float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
+ float key=max(0.,dot(n,normalize(vec3(-.45,.7,.65))));
+ float side=max(0.,dot(n,normalize(vec3(.85,.3,-.35))));
+ vec3 color=ink*(.13+.92*key+.36*side)+vec3(.11*pow(key,12.));
+ if(x)color+=rim*(ink+.37);
+ gl_FragColor=vec4(color*brightness,x?min(1.,strength*(.48+.38*key+1.3*rim)):1.);
+ #include <colorspace_fragment>
+ }`
+ }))
+ const stream=new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const raw=await new Response(stream).arrayBuffer(),view=new DataView(raw)
+ let p=0
+ function read(size){p+=size;return raw.slice(p-size,p)}
+ while(p<raw.byteLength){
+ const [i,l,n,f]=new Uint32Array(read(16)),name=new TextDecoder().decode(read(l))
+ const pos=Float32Array.from(new Int16Array(read(n*6)),a=>a/10)
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.BufferAttribute(pos,3))
+ geometry.setIndex(new T.BufferAttribute(new Uint32Array(read(f*4)),1))
+ geometry.computeVertexNormals()
+ const mesh=new T.Mesh(geometry,mats[i])
+ mesh.name=name;mesh.userData.layer=i;mesh.renderOrder=[2,1,3][i]
+ scene.add(mesh)
+ }
+ const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
+ let x=true
+ function draw(){r.render(scene,cam)}
+ function update(){
+ tip.textContent=''
+ for(const mesh of scene.children)mesh.visible=layers[mesh.userData.layer].checked
+ for(const [i,m] of mats.entries()){
+ m.uniforms.x.value=x;m.uniforms.strength.value=alpha.value/100*(i===1?1.35:1);m.uniforms.brightness.value=light.value/100
+ m.uniforms.ink.value.set(x?['#a4dcff','#f68da8','#ff785d'][i]:['#f3e6ce','#ef9e9c','#c9493d'][i])
+ }
+ for(const a of [alpha,light])a.previousElementSibling.querySelector('output').value=a.value+'%'
+ alpha.disabled=!x
+ $('#solid').classList.toggle('on',!x);$('#xray').classList.toggle('on',x)
+ draw()
+ }
+ document.oninput=update
+ $('#solid').onclick=()=>{x=false;update()}
+ $('#xray').onclick=()=>{x=true;update()}
+ function zoom(scale){cam.position.setLength(T.MathUtils.clamp(cam.position.length()*scale,160,950));orbit.update()}
+ $('#minus').onclick=()=>zoom(1.15);$('#plus').onclick=()=>zoom(.87)
+ function rotate(on){orbit.autoRotate=on;spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
+ spin.onclick=()=>rotate(!orbit.autoRotate)
+ $('#reset').onclick=()=>{rotate(false);orbit.reset();for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=true;update()}
+ orbit.addEventListener('change',draw)
+ let down
+ canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY])
+ canvas.addEventListener('pointerup',e=>{
+ if(!layers[3].checked||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
+ const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster()
+ ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},cam)
+ const hit=ray.intersectObjects(scene.children.filter(o=>o.visible))[0]
+ tip.textContent=hit?hit.object.name.replace(/\.r$/,' (R)').replace(/\.l$/,' (L)'):''
+ })
+ new ResizeObserver(()=>{
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ cam.aspect=w/h;cam.fov=Math.max(32,2*Math.atan(.24/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()
+ r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(w,h,false);draw()
+ }).observe(canvas)
+ update()
+ function tick(){if(orbit.autoRotate)orbit.update();requestAnimationFrame(tick)}tick()
+}
+start().catch(e=>{console.error(e);document.querySelector('#tip').textContent='Không tải được mô hình. Hãy kiểm tra WebGL 2 và thử Chrome mới nhất.'})

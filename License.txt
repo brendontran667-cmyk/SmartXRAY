@@ -1,0 +1,39 @@
+## License
+
+Licensing terms, authorship and credits for all Z-Anatomy repositories
+(human model, animal models, application) are maintained in a single
+reference document: **[Z-LICENSE](https://docs.google.com/document/d/1peWW_7IiVgTTAwcI_auv38YSJ6qGWRuTMxzzhkRpXIk/edit?tab=t.0)**.
+
+For commercial use and other options, see
+**[How to use, support and collaborate](https://docs.google.com/document/d/1vEr0rKQdBe8EoU-WrbZ06LeP9Zig0FhvkxwH-zSGHoM/edit?tab=t.0)**.
+
+Atlas 3D • Head study, adapted geometry and viewer source
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Z-Anatomy (2026), selection, triangulation, compression and new shading
+https://github.com/Z-Anatomy/Models-of-human-anatomy/tree/4a317a3b751835be3f4dcbc5550d3b7cd2cb8e97
+BodyParts3D – The Database Center for Life Science – CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Reference models: Brainder and White matter – University of Washington
+Cranial Nerves and Foramina – University of Dundee, CAHID – CC BY 4.0
+Three.js (MIT)
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
