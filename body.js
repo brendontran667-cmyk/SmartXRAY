@@ -43,7 +43,7 @@ export function bodyViewer(material,update){
   for(const m of group.children){
    const i=m.userData.layer,u=m.material.uniforms
    m.visible=inputs[i].checked
-   if(!m.visible)continue
+   if(!m.visible&&!document.querySelector("#networks input:checked"))continue
    u.x.value=x;u.brightness.value=light
    u.strength.value=alpha*(count>1&&i===0?.44:1)
    m.material.depthWrite=!x||i!==0
@@ -58,7 +58,7 @@ export function bodyViewer(material,update){
  }
  const ar=new T.Scene(),pose=new T.Group()
  ar.add(pose)
- function track(result,cam,point,r,dt){
+ function track(result,cam,point,r,dt,net){
   const lm=result.landmarks[0]
   pose.visible=!!lm&&[11,12,23,24].every(j=>lm[j].visibility>.45)
   if(pose.visible){
@@ -77,7 +77,7 @@ export function bodyViewer(material,update){
    pose.children.forEach((m,i)=>m.visible=group.children[i].visible)
   }
   pose.userData.found=pose.visible
-  r.render(ar,cam)
+  net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
  return {scene,group,sync,track,get active(){return active},set active(v){active=v},load:()=>ready??=load().catch(e=>{group.clear();ready=null;throw e})}

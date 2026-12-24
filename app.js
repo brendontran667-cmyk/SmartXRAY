@@ -1,3 +1,4 @@
+import {networks} from './network.js'
 import {bodyViewer} from './body.js'
 import {setupAR} from './ar.js'
 import * as T from 'three'
@@ -97,6 +98,7 @@ async function start(){
 
  const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
  const body=bodyViewer(mats[0],update)
+ const net=networks(body,update)
  const region=$('#region')
  region.disabled=false
  region.onchange=async()=>{
@@ -117,11 +119,12 @@ async function start(){
  function draw(){
  if(live)return
  if(high)detail.children.forEach((m,i)=>m.visible=scene.children[i].visible)
- r.render(body.active?body.scene:high?detail:scene,cam)
+ net.render(r,body.active?body.scene:high?detail:scene,cam,body.active?body.group:scene)
  }
  function update(){
  high=false;settle()
  tip.textContent=''
+ net.sync()
  if(body.active)body.sync(x,alpha.value/100,light.value/100)
  for(const mesh of scene.children)mesh.visible=layers[mesh.userData.layer].checked
  for(const [i,m] of mats.entries()){
@@ -143,7 +146,7 @@ async function start(){
  $('#minus').onclick=()=>zoom(1.15);$('#plus').onclick=()=>zoom(.87)
  function rotate(on){orbit.autoRotate=on;cancelAnimationFrame(animation);if(on){lastTick=performance.now();animation=requestAnimationFrame(tick)}else settle();spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
  spin.onclick=()=>rotate(!orbit.autoRotate)
- $('#reset').onclick=()=>{rotate(false);orbit.reset();if(body.active)document.querySelectorAll('#organs input').forEach(a=>a.checked=true);for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=region.value!=='brain'
+ $('#reset').onclick=()=>{net.reset();rotate(false);orbit.reset();if(body.active)document.querySelectorAll('#organs input').forEach(a=>a.checked=true);for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=region.value!=='brain'
  if(!x){layers[0].checked=false;layers[1].checked=true;orbit.target.set(0,19,0);cam.position.set(369,107,140);orbit.update()}
  update()}
  orbit.addEventListener('change',motion)
@@ -153,7 +156,7 @@ async function start(){
  if(live||!layers[3].checked||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
  const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},cam)
- const hit=ray.intersectObjects((body.active?body.group:scene).children.filter(o=>o.visible))[0]
+ const hit=net.pick(ray,ray.intersectObjects((body.active?body.group:scene).children.filter(o=>o.visible))[0])
  tip.textContent=hit?hit.object.name.replace(/\.r$/,' (R)').replace(/\.l$/,' (L)'):''
  })
  new ResizeObserver(()=>{
@@ -162,7 +165,7 @@ async function start(){
  r.setPixelRatio(Math.min(devicePixelRatio,live?1.25:2));r.setSize(w,h,false);draw()
  }).observe(canvas)
  update()
- setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;high=false;if(!on)settle();r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
+ setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;high=false;if(!on)settle();r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
  let lastTick=0
  function tick(now){
  if(!orbit.autoRotate)return

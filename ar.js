@@ -1,7 +1,7 @@
 import {optimize,parallel,smoothHands} from './tracking.js'
 import {rig,trace,mouthAngle} from './expression.js'
 import bones from './bones.js'
-export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
+export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const $=s=>document.querySelector(s),video=$('video'),button=$('#camera'),state=$('#state'),ring=$('#ring'),mode=$('#mode'),fit=$('#fit'),tags=$('#tags')
  const V=T.Vector3,world=new T.Scene(),cam=new T.OrthographicCamera(0,1,1,0,-5000,5000)
  const head=new T.Group(),eye=new T.Group()
@@ -146,7 +146,7 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
  preview.drawImage(raw,0,0)
  canvas.style.opacity=val('opacity')
- const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp)
+ const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
  timestamp=now;state.textContent=seen?'Vị trí nội tạng ước tính':'Lùi lại để thấy cả vai và hông'
  }else{
  const trackHands=$('#hands').checked||mode.value==='finger'
@@ -242,7 +242,7 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  }
  const angle=mouthAngle(gap,score('jawOpen'),neutral.rest)
  faceRig.animate(angle,score)
- trace(ctx,P,score,$('#eyes').checked,$('#lips').checked)
+ if(!net.solo)trace(ctx,P,score,$('#eyes').checked,$('#lips').checked)
  head.updateMatrixWorld(true)
  for(const [layer,name,x,y,z] of [[0,'Xương trán',-32,28,80],[0,'Hàm dưới',10,-91,77],[1,'Não',16,68,28],[2,'Cơ thái dương',68,10,12]]){
  if(eye.children.some(m=>m.visible&&m.userData.layer===layer))notes.push([name,eye.localToWorld(name==="Hàm dưới"?faceRig.jawPoint(new V(x,y,z)):new V(x,y,z))])
@@ -279,7 +279,7 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  overlay.style.maskImage=canvas.style.maskImage
  overlay.style.opacity=Math.min(1,val("opacity")*1.55)
  canvas.style.opacity=val('opacity')
- if($('#labels').checked)for(const [name,p] of notes){
+ if(!net.solo&&$('#labels').checked)for(const [name,p] of notes){
  if(p.x<0||p.x>w||p.y<0||p.y>H||(!ring.hidden&&Math.hypot(p.x-X,H-p.y-Y)>R))continue
  const el=document.createElement('span');el.textContent=name
  const y=H-p.y,side=p.x<w*.48||p.x<160?1:-1
@@ -290,6 +290,6 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  tags.append(line,el)
  }
  state.textContent=finger&&!h.length?'Đưa ngón trỏ vào khung hình':!lm&&!h.length?'Đưa mặt hoặc tay vào khung hình':(lm?'Đã nhận diện mặt':'Chưa thấy mặt')+' · '+h.length+' bàn tay'
- r.render(world,cam)
+ net.render(r,world,cam,eye,head.visible)
  }
 }

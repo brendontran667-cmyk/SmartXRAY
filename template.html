@@ -43,7 +43,12 @@ select{background:#152537;color:white;padding:9px;border:1px solid var(--line);b
 <label><i style="--c:#a3daff"></i>Hộp sọ và răng<input type=checkbox checked></label>
 <label><i style="--c:#ff97b4"></i>Não<input type=checkbox checked></label>
 <label><i style="--c:#ff825f"></i>Cơ đầu và mặt<input type=checkbox></label>
-</div><hr><h2>HIỂN THỊ</h2>
+</div><hr><h2>MẠCH MÁU VÀ THẦN KINH</h2>
+<div id="networks"></div>
+<label>Ẩn mô hình nền<input id="netSolo" type="checkbox"></label>
+<label for="netAlpha">Độ đậm chi tiết<output>90%</output></label><input type="range" id="netAlpha" value="90" min="10" max="100">
+<small id="netInfo" role="status"></small>
+<hr><h2>HIỂN THỊ</h2>
 <label for=alpha>Độ đậm X-Ray<output></output></label><input type=range min=10 max=100 value=65 id=alpha>
 <label for=light>Độ sáng<output></output></label><input type=range min=40 max=160 value=100 id=light>
 <hr><label>Chú thích<input type=checkbox checked id=labels></label>

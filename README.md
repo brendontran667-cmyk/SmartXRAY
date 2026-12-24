@@ -82,3 +82,9 @@ Kiểm thử phần thân trên localhost:3100 với Chromium
 Chạy node lod.mjs rồi node build.cjs khi thay đổi lưới. Bản dựng tạo docs/preview.bin từ các chỉ mục rút gọn và pháp tuyến của lưới chi tiết. Camera, X-Ray và thao tác xoay dùng bản nhẹ. Sau khi dừng ở chế độ khối đặc của đầu hoặc não, ứng dụng tải head.bin để dựng bề mặt chi tiết. Phần thân dùng body.bin riêng. Tốc độ nhận diện điều chỉnh độ phân giải ảnh đầu vào từ 512 đến 720 pixel theo cạnh dài với nguồn đủ lớn.
 
 Với máy chủ ở cổng 3100, node bench.cjs đo thời gian đến khi bộ chọn được bật và thời gian 12 nhịp requestAnimationFrame khi tự xoay trong Chromium dùng SwiftShader. Đây là phép thử hồi quy, không phải FPS camera.
+
+## Mạch máu và thần kinh
+
+Chọn Động mạch (đỏ), Tĩnh mạch (xanh) hoặc Dây thần kinh (vàng). Trong X-Ray, các lớp này được đưa lên trước để dễ đọc các nhánh sâu. Khối đặc giữ che khuất theo chiều sâu. Chọn Xem riêng hoặc Ẩn mô hình nền để tách lớp. Nhập một phần tên tiếng Anh rồi chọn cấu trúc trong danh sách. P và T chỉ bên phải và trái của mô hình. Chạm để đọc tên trong chế độ 3D khi bật chú thích.
+
+Tạo lại từ cùng tệp Z-Anatomy bằng blender -b -Y -P networks.py rồi python pack_networks.py. Hai tệp head-net.bin và torso-net.bin chỉ tải khi cần. Tên và hình học được chọn theo tên trong nguồn và giới hạn không gian, bao gồm các đoạn bị cắt ở ranh giới vùng. Số đếm là số mục của từng vùng, có thể bao gồm hai bên và các đoạn cùng cấu trúc. Lớp xanh bao gồm các xoang tĩnh mạch. Không thể hiện tất cả mao mạch hoặc mọi nhánh thần kinh. Camera chỉ ghép mô hình chung theo tư thế đầu hoặc thân, không đo mạch máu cá nhân.
