@@ -1,7 +1,8 @@
+import {bodyViewer} from './body.js'
 import {setupAR} from './ar.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import data from './data.js'
+
 async function start(){
  const $=s=>document.querySelector(s),canvas=$('#model'),tip=$('#tip')
  const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -9,7 +10,7 @@ async function start(){
  cam.position.set(228,26,523)
  const orbit=new OrbitControls(cam,canvas)
  orbit.enablePan=false;orbit.minDistance=160;orbit.maxDistance=950;orbit.autoRotateSpeed=1.2
- const layers=[...document.querySelectorAll('aside input[type=checkbox]:not(#ar input)')]
+ const layers=[...document.querySelectorAll('#headLayers input,#labels')]
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
  transparent:true,uniforms:{ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
  vertexShader:`attribute float ao;varying float shade;varying vec3 N,V;
@@ -27,7 +28,18 @@ async function start(){
  #include <colorspace_fragment>
  }`
  }))
- const stream=new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
+ mats[1].fragmentShader=mats[1].fragmentShader.replace('gl_FragColor=vec4(color*brightness,x?min(1.,strength*(.48+.38*key+1.3*rim)):1.);',`
+ float openness=smoothstep(.025,.94,shade);
+ vec3 tissue=mix(vec3(.14,.019,.028),ink, .22+.78*openness);
+ float soft=clamp(.36+.64*dot(n,normalize(vec3(-.6,.8,.55))),0.,1.);
+ float spec=pow(max(0.,dot(n,normalize(v+normalize(vec3(-.45,.7,.65))))),24.);
+ color=tissue*(.16+.88*soft+.28*side)*(.28+.79*openness)+vec3(.15,.11,.10)*spec*shade;
+ color+=vec3(.6,.24,.24)*rim*(.15+.32*openness);
+ if(x)color+=rim*vec3(.46,.23,.55);
+ gl_FragColor=vec4(color*brightness,x?clamp(strength*(.22+.42*openness+rim),0.,1.):1.);`)
+ const model=await fetch('./head.bin')
+ if(!model.ok)throw Error('head.bin')
+ const stream=model.body.pipeThrough(new DecompressionStream('gzip'))
  const raw=await new Response(stream).arrayBuffer(),view=new DataView(raw)
  let p=0
  function read(size){p+=size;return raw.slice(p-size,p)}
@@ -37,21 +49,38 @@ async function start(){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.BufferAttribute(pos,3))
  geometry.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(read(f*2)):new Uint32Array(read(f*4)),1))
- geometry.setAttribute('ao',new T.BufferAttribute(i===0?new Uint8Array(read(n)):new Uint8Array(n).fill(255),1,true))
+ geometry.setAttribute('ao',new T.BufferAttribute(i<=1?new Uint8Array(read(n)):new Uint8Array(n).fill(255),1,true))
  geometry.computeVertexNormals()
  const mesh=new T.Mesh(geometry,mats[i])
  mesh.name=name;mesh.userData.layer=i;mesh.renderOrder=[2,1,3][i]
  scene.add(mesh)
  }
  const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
+ const body=bodyViewer(mats[0],update)
+ const region=$('#region')
+ region.disabled=false
+ region.onchange=async()=>{
+ const torso=region.value==='body',brain=region.value==='brain'
+ if(torso){
+  region.disabled=$('#camera').disabled=true
+  tip.textContent='Đang tải mô hình ngực và bụng…'
+  try{await body.load()}catch(e){console.error(e);region.value='head';tip.textContent='Không tải được nội tạng. Thử lại.';return}
+  finally{region.disabled=$('#camera').disabled=false}
+ }
+ body.active=torso;document.body.classList.toggle('torso',torso)
+ $('#headLayers').hidden=torso;$('#organs').hidden=!torso
+ $('#reset').click()
+
+ }
  let x=true
- let live=false;function draw(){if(!live)r.render(scene,cam)}
+ let live=false;function draw(){if(!live)r.render(body.active?body.scene:scene,cam)}
  function update(){
  tip.textContent=''
+ if(body.active)body.sync(x,alpha.value/100,light.value/100)
  for(const mesh of scene.children)mesh.visible=layers[mesh.userData.layer].checked
  for(const [i,m] of mats.entries()){
  m.uniforms.x.value=x;m.uniforms.strength.value=alpha.value/100*(i===1?1.35:1);m.uniforms.brightness.value=light.value/100
- m.uniforms.ink.value.set(x?['#a4dcff','#f68da8','#ff785d'][i]:['#f3e6ce','#ef9e9c','#c9493d'][i])
+ m.uniforms.ink.value.set(x?['#a4dcff','#f68da8','#ff785d'][i]:['#f3e6ce','#ec9992','#c9493d'][i])
  }
  for(const a of [alpha,light])a.previousElementSibling.querySelector('output').value=a.value+'%'
  alpha.disabled=!x
@@ -68,7 +97,9 @@ async function start(){
  $('#minus').onclick=()=>zoom(1.15);$('#plus').onclick=()=>zoom(.87)
  function rotate(on){orbit.autoRotate=on;spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
  spin.onclick=()=>rotate(!orbit.autoRotate)
- $('#reset').onclick=()=>{rotate(false);orbit.reset();for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;if(!x&&layers[0].checked)layers[1].checked=true;x=true;update()}
+ $('#reset').onclick=()=>{rotate(false);orbit.reset();if(body.active)document.querySelectorAll('#organs input').forEach(a=>a.checked=true);for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=region.value!=='brain'
+ if(!x){layers[0].checked=false;layers[1].checked=true;orbit.target.set(0,19,0);cam.position.set(369,107,140);orbit.update()}
+ update()}
  orbit.addEventListener('change',draw)
  let down
  canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY])
@@ -76,7 +107,7 @@ async function start(){
  if(live||!layers[3].checked||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
  const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},cam)
- const hit=ray.intersectObjects(scene.children.filter(o=>o.visible))[0]
+ const hit=ray.intersectObjects((body.active?body.group:scene).children.filter(o=>o.visible))[0]
  tip.textContent=hit?hit.object.name.replace(/\.r$/,' (R)').replace(/\.l$/,' (L)'):''
  })
  new ResizeObserver(()=>{
@@ -85,7 +116,7 @@ async function start(){
  r.setPixelRatio(Math.min(devicePixelRatio,live?1.25:2));r.setSize(w,h,false);draw()
  }).observe(canvas)
  update()
- setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
+ setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
  function tick(){if(orbit.autoRotate)orbit.update();requestAnimationFrame(tick)}tick()
 }
 start().catch(e=>{console.error(e);document.querySelector('#tip').textContent='Không tải được mô hình. Hãy kiểm tra WebGL 2 và thử Chrome mới nhất.'})

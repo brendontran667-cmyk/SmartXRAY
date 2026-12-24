@@ -25,11 +25,12 @@ video,#back{position:absolute;width:100%;height:100%;object-fit:cover;transform:
 select{background:#152537;color:white;padding:9px;border:1px solid var(--line);border-radius:8px;width:100%}
 #fit label{font-size:14px}
 @media(max-width:800px){article{height:54dvh;z-index:2;background-color:#080e18}header small{display:none}strong{font-size:16px;letter-spacing:1px}header{position:sticky;top:0;z-index:3;background:#080e18}article{top:54px;min-height:260px}aside{padding-bottom:80px}}
+#region{margin:12px 0 20px;font-size:18px;font-weight:bold}.part{display:flex;align-items:center;gap:10px}.part label{flex:1;font-size:14px}.part button{font-size:11px;padding:6px;color:#aadeff}#organs p{margin:8px 0}#all{width:100%}body.torso #help{display:none}body.torso #fit>*:not(:nth-child(2),:nth-child(3)){display:none}
 </style>
 <header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 11L16 3 30 11 16 19Z M2 18L16 26 30 18M2 25L16 33 30 25"/></svg><strong>SmartXRAY</strong><small>Giải phẫu 3D</small><button id="camera" disabled>Bật camera</button></header>
 <main><article><video muted autoplay playsinline hidden></video><canvas hidden id="back"></canvas><canvas id="model"></canvas><canvas hidden id="expression" style="pointer-events:none"></canvas><div id="ring" hidden></div><div id="tags"></div><div id="state" hidden role="status"></div><footer>Kéo để xoay · Cuộn hoặc chụm để thu phóng</footer><div id=tip>Đang tải mô hình…</div>
 <section><button id=minus aria-label="Thu nhỏ">−</button><button id=plus aria-label="Phóng to">+</button><button id=spin>↻ Tự xoay</button><button id=reset>Đặt lại</button></section></article>
-<aside><b>MÔ HÌNH 01</b><h1>Giải phẫu đầu</h1>
+<aside><b>VÙNG GIẢI PHẪU</b><select id="region" aria-label="Vùng giải phẫu" disabled><option value="head">Đầu và tay</option><option value="brain">Não bộ</option><option value="body">Ngực và bụng</option></select>
 <nav><button class=on id=xray>X-Ray</button><button id=solid>Khối đặc</button></nav>
 <div id="ar" hidden><small id="rate"></small>
 <button style="width:100%;margin-top:14px;color:#86ddff" id="calibrate">Căn theo mặt tôi</button>
@@ -38,11 +39,11 @@ select{background:#152537;color:white;padding:9px;border:1px solid var(--line);b
 <label>Viền môi<input type=checkbox id="lips" checked></label>
 <label><i style="--c:#a3daff"></i>Xương bàn tay<input id="hands" type=checkbox checked></label>
 <select id="mode" aria-label="Vùng hiển thị"><option value="full">Toàn bộ</option><option value="half" selected>Kính nửa mặt</option><option value="head">Kính theo đầu</option><option value="finger">Kính theo ngón trỏ</option><option value="drag">Kéo kính tự do</option></select>
-</div><h2>LỚP GIẢI PHẪU</h2>
+</div><div id="organs" hidden><h2>NỘI TẠNG VÀ XƯƠNG</h2><button id="all">Hiện tất cả</button><p>Để dùng camera, lùi lại để thấy cả vai và hông. Vị trí nội tạng chỉ là ước tính.</p></div><div id="headLayers"><h2>LỚP GIẢI PHẪU</h2>
 <label><i style="--c:#a3daff"></i>Hộp sọ và răng<input type=checkbox checked></label>
 <label><i style="--c:#ff97b4"></i>Não<input type=checkbox checked></label>
 <label><i style="--c:#ff825f"></i>Cơ đầu và mặt<input type=checkbox></label>
-<hr><h2>HIỂN THỊ</h2>
+</div><hr><h2>HIỂN THỊ</h2>
 <label for=alpha>Độ đậm X-Ray<output></output></label><input type=range min=10 max=100 value=65 id=alpha>
 <label for=light>Độ sáng<output></output></label><input type=range min=40 max=160 value=100 id=light>
 <hr><label>Chú thích<input type=checkbox checked id=labels></label>

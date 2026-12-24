@@ -11,8 +11,8 @@ while(offset<data.length){
  read(l)
  const pos=Float32Array.from(new Int16Array(read(6*n)),v=>v/100)
  const indices=n<65536?new Uint16Array(read(2*f)):new Uint32Array(read(4*f))
- if(layer===0)read(n)
- const [out]=opt.simplify(indices,pos,3,3*Math.floor(f*(layer===1 ? .065 : .125)/3),.024)
+ if(layer<=1)read(n)
+ const [out]=opt.simplify(indices,pos,3,3*Math.floor(f*(layer===1 ? .10 : .125)/3),.024)
  buffers.push(Buffer.from(new Uint32Array([out.length]).buffer),Buffer.from(out.buffer,out.byteOffset,out.byteLength))
  original+=f/3;reduced+=out.length/3
 }

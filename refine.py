@@ -13,6 +13,7 @@ def smooth(v,t):
  mid[count==2]=(mid*.75+opp*.125)[count==2]
  deg=np.asarray(adj.sum(1))
  new=v*.625+.375*(adj@v)/np.maximum(deg,1)
+ new[deg[:,0]==0]=v[deg[:,0]==0]
  new[e[count!=2]]=v[e[count!=2]]
  x,y,z=f.T
  u,w,h=idx.reshape(3,-1)+len(v)

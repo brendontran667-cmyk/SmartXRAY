@@ -61,3 +61,18 @@ Chạy node lod.mjs sau khi tạo lại data.js để xuất docs/ar.bin. Tệp 
 Ứng dụng hiển thị ảnh camera cùng kết quả của chính khung đó. Khi máy xử lý chậm, video có thể trễ hoặc bỏ khung hình. Tốc độ hiển thị là số khung đã xử lý mỗi giây. Khi căn, giữ mặt nhìn thẳng và khép miệng. Đỉnh sọ được ước tính từ trán. Hướng xương tay dựa trên mặt phẳng lòng bàn tay. Chế độ Kính nửa mặt chỉ hiển thị xương trong vòng tròn. Chọn Toàn bộ để xem cả hai bàn tay ngoài vùng kính.
 
 Chạy node tracking-test.mjs để kiểm tra làm mượt và nhận diện lại bàn tay.
+
+## Não bộ, ngực và bụng
+
+Chọn vùng trong danh sách phía trên bảng điều khiển. Não bộ mở góc nhìn bên, dùng bóng môi trường tính trước theo từng đỉnh. Ở vùng Ngực và bụng, chọn Xem riêng để phóng vừa một nhóm cơ quan hoặc Hiện tất cả để xem vị trí tương đối. Tắt camera trước khi chuyển vùng.
+
+Khi bật camera phần thân, đứng trước camera và để cả hai vai, hai hông trong hình. MediaPipe Pose Landmarker Lite ước tính hướng và tỉ lệ phần thân. Các cơ quan dùng chung tư thế và tỉ lệ, không đo được vị trí thực trong cơ thể, nhịp tim hay nhịp thở. Đây là minh họa học tập, không dùng chẩn đoán.
+
+Dữ liệu bổ sung từ Z-Anatomy cùng nguồn và giấy phép với phần đầu. Sau khi chuẩn bị /tmp/z.blend, chạy blender -b -Y -P extract_body.py rồi python body_pack.py để tạo docs/body.bin. Dùng node lod.mjs và node build.cjs sau khi chạy pack.py. Phục vụ toàn bộ docs qua HTTP, gồm head.bin, body.bin và pose.task.
+
+Mô hình tư thế của Google https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+
+Kiểm thử phần thân trên localhost:3100 với Chromium
+
+    curl -fsSL https://storage.googleapis.com/mediapipe-assets/pose.jpg -o /tmp/pose.jpg
+    node body-test.cjs

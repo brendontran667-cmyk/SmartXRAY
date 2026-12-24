@@ -1,7 +1,7 @@
 import {optimize,parallel,smoothHands} from './tracking.js'
 import {rig,trace,mouthAngle} from './expression.js'
 import bones from './bones.js'
-export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
+export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const $=s=>document.querySelector(s),video=$('video'),button=$('#camera'),state=$('#state'),ring=$('#ring'),mode=$('#mode'),fit=$('#fit'),tags=$('#tags')
  const V=T.Vector3,world=new T.Scene(),cam=new T.OrthographicCamera(0,1,1,0,-5000,5000)
  const head=new T.Group(),eye=new T.Group()
@@ -74,13 +74,13 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
  $('article').classList.remove('live');tags.replaceChildren()
  canvas.style.maskImage='';canvas.style.opacity=''
- button.textContent='Bật camera';state.hidden=!message;state.textContent=message
+ $('#region').disabled=false;button.textContent='Bật camera';state.hidden=!message;state.textContent=message
  $('#help').hidden=false;draw()
  }
  button.disabled=false
  button.onclick=async()=>{
  if(active)return stop()
- active=true;const id=++session
+ $('#region').disabled=true;active=true;const id=++session
  state.hidden=false;state.textContent='Đang chờ quyền camera…';button.textContent='Hủy'
  try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('HTTPS')
@@ -91,13 +91,18 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  await video.play()
  if(id!==session)return
  state.textContent='Đang tải bộ theo dõi đầu và tay…'
- geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{faceRig=rig(T,eye)})
+ if(!body.active)geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{faceRig=rig(T,eye)})
  const fallback=()=>detectors??=load().catch(e=>{detectors=null;throw e})
  if(id!==session)return
  const raw=document.createElement('canvas'),input=document.createElement('canvas')
  const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false})
  const preview=back.getContext('2d',{alpha:false})
- let pool=await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
+ let pose
+ if(body.active){
+ const mp=await import('./vision_bundle.mjs')
+ pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
+ }
+ let pool=body.active?pose:await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
  if(id!==session){pool?.close();return}
  running=pool
  $('#rate').textContent=''
@@ -105,7 +110,7 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  if(!pool)await fallback()
  if(id!==session)return
  rotate(false);orbit.enabled=false;setLive(true)
- back.hidden=fit.hidden=$('#ar').hidden=false;$('#help').hidden=true
+ back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  let history=[],timestamp=0,frames=0,mark=performance.now()
@@ -121,6 +126,16 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
  }
  capture.drawImage(video,0,0);small.drawImage(raw,0,0,input.width,input.height)
+ if(pose){
+ const result=pose.detectForVideo(input,now)
+ const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh)
+ cam.right=w;cam.top=H;cam.updateProjectionMatrix()
+ preview.drawImage(raw,0,0)
+ canvas.style.opacity=val('opacity')
+ const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp)
+ timestamp=now;state.textContent=seen?'Vị trí nội tạng ước tính':'Lùi lại để thấy cả vai và hông'
+ requestAnimationFrame(frame);return
+ }
  const trackHands=$('#hands').checked||mode.value==='finger'
  let result
  if(pool)try{result=await pool.run(input,now,trackHands)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
