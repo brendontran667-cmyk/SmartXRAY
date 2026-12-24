@@ -11,15 +11,16 @@ async function start(){
  const layers=[...document.querySelectorAll('[type=checkbox]')]
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
  transparent:true,uniforms:{ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
- vertexShader:`varying vec3 N,V;
- void main(){vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
- fragmentShader:`varying vec3 N,V;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ vertexShader:`attribute float ao;varying float shade;varying vec3 N,V;
+ void main(){shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`varying float shade;varying vec3 N,V;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
  void main(){
  vec3 n=normalize(N),v=normalize(V);
  float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
  float key=max(0.,dot(n,normalize(vec3(-.45,.7,.65))));
  float side=max(0.,dot(n,normalize(vec3(.85,.3,-.35))));
  vec3 color=ink*(.13+.92*key+.36*side)+vec3(.11*pow(key,12.));
+ if(!x)color=(color+.13*ink)*(.09+.91*pow(shade,1.12));
  if(x)color+=rim*(ink+.37);
  gl_FragColor=vec4(color*brightness,x?min(1.,strength*(.48+.38*key+1.3*rim)):1.);
  #include <colorspace_fragment>
@@ -31,10 +32,11 @@ async function start(){
  function read(size){p+=size;return raw.slice(p-size,p)}
  while(p<raw.byteLength){
  const [i,l,n,f]=new Uint32Array(read(16)),name=new TextDecoder().decode(read(l))
- const pos=Float32Array.from(new Int16Array(read(n*6)),a=>a/10)
+ const pos=Float32Array.from(new Int16Array(read(n*6)),a=>a/100)
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.BufferAttribute(pos,3))
- geometry.setIndex(new T.BufferAttribute(new Uint32Array(read(f*4)),1))
+ geometry.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(read(f*2)):new Uint32Array(read(f*4)),1))
+ geometry.setAttribute('ao',new T.BufferAttribute(i===0?new Uint8Array(read(n)):new Uint8Array(n).fill(255),1,true))
  geometry.computeVertexNormals()
  const mesh=new T.Mesh(geometry,mats[i])
  mesh.name=name;mesh.userData.layer=i;mesh.renderOrder=[2,1,3][i]
@@ -55,14 +57,17 @@ async function start(){
  $('#solid').classList.toggle('on',!x);$('#xray').classList.toggle('on',x)
  draw()
  }
- document.oninput=update
- $('#solid').onclick=()=>{x=false;update()}
- $('#xray').onclick=()=>{x=true;update()}
+ document.oninput=e=>{
+ if(!x&&layers[0].checked&&layers[1].checked)layers[e.target===layers[1]?0:1].checked=false
+ update()
+ }
+ $('#solid').onclick=()=>{x=false;if(layers[0].checked)layers[1].checked=false;update()}
+ $('#xray').onclick=()=>{if(!x&&layers[0].checked)layers[1].checked=true;x=true;update()}
  function zoom(scale){cam.position.setLength(T.MathUtils.clamp(cam.position.length()*scale,160,950));orbit.update()}
  $('#minus').onclick=()=>zoom(1.15);$('#plus').onclick=()=>zoom(.87)
  function rotate(on){orbit.autoRotate=on;spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
  spin.onclick=()=>rotate(!orbit.autoRotate)
- $('#reset').onclick=()=>{rotate(false);orbit.reset();for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=true;update()}
+ $('#reset').onclick=()=>{rotate(false);orbit.reset();for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;if(!x&&layers[0].checked)layers[1].checked=true;x=true;update()}
  orbit.addEventListener('change',draw)
  let down
  canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY])
