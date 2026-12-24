@@ -3,7 +3,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import data from './data.js'
 async function start(){
- const $=s=>document.querySelector(s),canvas=$('canvas'),tip=$('#tip')
+ const $=s=>document.querySelector(s),canvas=$('#model'),tip=$('#tip')
  const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(32,1,1,2000)
  cam.position.set(228,26,523)
@@ -82,10 +82,10 @@ async function start(){
  new ResizeObserver(()=>{
  const w=canvas.clientWidth,h=canvas.clientHeight
  cam.aspect=w/h;cam.fov=Math.max(32,2*Math.atan(.24/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()
- r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(w,h,false);draw()
+ r.setPixelRatio(Math.min(devicePixelRatio,live?1.25:2));r.setSize(w,h,false);draw()
  }).observe(canvas)
  update()
- setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>live=on})
+ setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
  function tick(){if(orbit.autoRotate)orbit.update();requestAnimationFrame(tick)}tick()
 }
 start().catch(e=>{console.error(e);document.querySelector('#tip').textContent='Không tải được mô hình. Hãy kiểm tra WebGL 2 và thử Chrome mới nhất.'})

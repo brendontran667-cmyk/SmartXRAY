@@ -1,3 +1,4 @@
+import {optimize,parallel,smoothHands} from './tracking.js'
 import {rig,trace,mouthAngle} from './expression.js'
 import bones from './bones.js'
 export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
@@ -12,14 +13,19 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
   const material=m.clone()
   material.uniforms.crown={value:1}
   material.vertexShader='uniform float crown;'+material.vertexShader.replace('vec4(position,1.)','vec4(position.x,position.y+max(position.y+9.,0.)*(crown-1.),position.z,1.)')
-  material.fragmentShader=material.fragmentShader.replace('.48+.38*key+1.3*rim','.14+.24*key+1.48*rim')
+  material.fragmentShader=material.fragmentShader.replace('.48+.38*key+1.3*rim','.065+.18*key+1.7*rim').replace('if(x)color+=rim*(ink+.37);','if(x){color=mix(ink*.30,ink*1.25,key)*(.4+.6*shade)+rim*(ink+vec3(.78));}')
   return material
  })
  for(const m of eye.children)m.material=arMaterials[m.userData.layer]
- const faceRig=rig(T,eye)
+ let faceRig,geometryReady,running
+ const back=$('#back')
+ const layers=[0,1,2].map(i=>scene.children.find(m=>m.userData.layer===i))
  const overlay=$('#expression'),ctx=overlay.getContext('2d')
  let neutral=null,locked=false,calibrating=0
  $('#calibrate').onclick=()=>{calibrating=8;locked=false}
+ const brainPink=new T.Color('#ff819e'),boneBlue=new T.Color('#b3d4ff'),ivory=new T.Color('#ffe8c9')
+ const handMaterial=arMaterials[0].clone()
+ handMaterial.uniforms.crown.value=1
  const hands=[0,1].map(()=>{
   const group=new T.Group();world.add(group)
   for(const [end,start,pos,indices,length] of bones){
@@ -27,14 +33,14 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
    g.setAttribute('ao',new T.Float32BufferAttribute(Array(pos.length/3).fill(1),1))
    g.setIndex(indices);g.computeVertexNormals()
-   const m=new T.Mesh(g,mats[0]);m.userData={end,start,length};m.renderOrder=5;group.add(m)
+   const m=new T.Mesh(g,handMaterial);m.userData={end,start,length};m.renderOrder=5;group.add(m)
   }
   return group
  })
  fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const controls={}
  for(const [key,title,min,max,initial] of [
- ['opacity','Độ đậm lớp phủ',10,100,56],['radius','Bán kính vùng soi',10,75,32],['edge','Mờ viền',0,60,15],
+ ['opacity','Độ đậm lớp phủ',10,100,56],['radius','Bán kính vùng soi',10,75,41],['edge','Mờ viền',0,60,9],
  ['size','Kích thước đầu',65,140,100],['width','Chiều rộng',65,140,100],['height','Chiều cao',65,140,100],['depth','Chiều sâu',65,140,100],
  ['dx','Trái / phải',-30,30,0],['dy','Lên / xuống',-30,30,0],['handSize','Độ dày xương tay',50,170,100]]){
  const label=document.createElement('label'),input=document.createElement('input')
@@ -46,7 +52,7 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const val=k=>controls[k].value/100
  const reset=document.createElement('button');reset.textContent='Đặt lại căn chỉnh';fit.append(reset)
  reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput()}drag=[.5,.5]}
- let detectors,session=0,active=false,drag=[.5,.5],last=-1,previous=0
+ let detectors,session=0,active=false,drag=[.5,.5],last=-1
  function move(e){
  if(!active||mode.value!=='drag')return
  const b=canvas.getBoundingClientRect()
@@ -63,7 +69,7 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  catch(e){face.close();throw e}
  }
  function stop(message=''){
- session++;active=false;setLive(false);orbit.enabled=true
+ running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
  video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null
  overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
  $('article').classList.remove('live');tags.replaceChildren()
@@ -85,27 +91,59 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  await video.play()
  if(id!==session)return
  state.textContent='Đang tải bộ theo dõi đầu và tay…'
- detectors??=load().catch(e=>{detectors=null;throw e})
- const [face,hand]=await detectors
- let lastHands=[],handTime=-Infinity
+ geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{faceRig=rig(T,eye)})
+ const fallback=()=>detectors??=load().catch(e=>{detectors=null;throw e})
+ if(id!==session)return
+ const raw=document.createElement('canvas'),input=document.createElement('canvas')
+ const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false})
+ const preview=back.getContext('2d',{alpha:false})
+ let pool=await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
+ if(id!==session){pool?.close();return}
+ running=pool
+ $('#rate').textContent=''
+ await geometryReady
+ if(!pool)await fallback()
  if(id!==session)return
  rotate(false);orbit.enabled=false;setLive(true)
- video.hidden=fit.hidden=$('#ar').hidden=false;$('#help').hidden=true
+ back.hidden=fit.hidden=$('#ar').hidden=false;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
- function frame(now){
+ let history=[],timestamp=0,frames=0,mark=performance.now()
+ async function frame(now){
  if(id!==session)return
  try{
- if(video.readyState>=2&&video.currentTime!==last&&now-previous>40){
- previous=now;last=video.currentTime
- const f=face.detectForVideo(video,now)
+ if(video.readyState>=2&&video.currentTime!==last){
+ last=video.currentTime
+ const vw=video.videoWidth,vh=video.videoHeight
+ if(raw.width!==vw||raw.height!==vh){
+ raw.width=back.width=vw;raw.height=back.height=vh
+ const ratio=Math.min(1,720/Math.max(vw,vh))
+ input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
+ }
+ capture.drawImage(video,0,0);small.drawImage(raw,0,0,input.width,input.height)
  const trackHands=$('#hands').checked||mode.value==='finger'
- if(trackHands&&now-handTime>=70){lastHands=hand.detectForVideo(video,now).landmarks;handTime=now}
- const h=trackHands?lastHands:[]
- paint(f,h)
+ let result
+ if(pool)try{result=await pool.run(input,now,trackHands)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
+ if(id!==session)return
+ const [face,hand]=result?[]:await fallback()
+ if(id!==session)return
+ const [f,h]=result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
+ const dt=Math.max(1,now-timestamp);timestamp=now
+ history=smoothHands(history,h?.landmarks||[],dt)
+ preview.drawImage(raw,0,0)
+ paint(f,history,dt)
+ frames++
+ if(frames>=4&&performance.now()-mark>1000){
+ const fps=frames*1000/(performance.now()-mark)
+ $('#rate').textContent=Math.round(fps)+' fps'
+ const density=r.getPixelRatio()
+ if(fps<17&&density>.8)r.setPixelRatio(Math.max(.8,density-.2))
+ if(fps>27&&density<Math.min(devicePixelRatio,1.25))r.setPixelRatio(Math.min(density+.1,devicePixelRatio,1.25))
+ frames=0;mark=performance.now()
+ }
  }
  requestAnimationFrame(frame)
- }catch(e){console.error(e);stop('Lỗi theo dõi. Hãy bật lại camera.')}
+ }catch(e){if(id!==session)return;console.error(e);stop('Lỗi theo dõi. Hãy bật lại camera.')}
  }
  requestAnimationFrame(frame)
  }catch(e){if(id!==session)return
@@ -114,7 +152,7 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  }
  }
  window.addEventListener('pagehide',()=>stop())
- function paint(f,h){
+ function paint(f,h,dt){
  const w=canvas.clientWidth,H=canvas.clientHeight,vw=video.videoWidth,vh=video.videoHeight
  const scale=Math.max(w/vw,H/vh),W=vw*scale,B=vh*scale
  const point=p=>new V(w/2+(.5-p.x)*W,H/2+(.5-p.y)*B,-p.z*W)
@@ -125,6 +163,16 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  ctx.clearRect(0,0,w,H)
  tags.replaceChildren()
  const notes=[]
+ for(const [i,m] of arMaterials.entries()){
+  for(const k of ['x','ink','brightness','strength'])m.uniforms[k].value=mats[i].uniforms[k].value
+ }
+ if(mats[0].uniforms.x.value){
+  arMaterials[1].uniforms.ink.value=brainPink
+  arMaterials[1].uniforms.strength.value*=1.25
+  arMaterials[0].uniforms.ink.value=boneBlue
+ }
+ for(const k of ['x','ink','brightness','strength'])handMaterial.uniforms[k].value=arMaterials[0].uniforms[k].value
+ handMaterial.uniforms.ink.value=ivory;handMaterial.uniforms.strength.value*=1.65
  if(lm&&matrix){
  const P=lm.map(point)
  const scores=Object.fromEntries((f.faceBlendshapes?.[0]?.categories||[]).map(c=>[c.categoryName,c.score]))
@@ -132,7 +180,8 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  // Stable orbital anchors, independent of gaze and lid closure.
  const a=P[33].clone().lerp(P[133],.5),b=P[263].clone().lerp(P[362],.5)
  const mid=a.clone().lerp(b,.5)
- const unit=.68*a.distanceTo(b)/62+.32*P[234].distanceTo(P[454])/145
+ const faceWidth=P[234].distanceTo(P[454])
+ const unit=.54*a.distanceTo(b)/62+.30*faceWidth/145+.16*P[33].distanceTo(P[263])/92
  const mirror=new T.Matrix4().makeScale(-1,1,1)
  const rot=new T.Matrix4().fromArray(matrix.data).premultiply(mirror).multiply(mirror)
  const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(rot)).normalize()
@@ -141,22 +190,24 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const closed=gap<5&&score('jawOpen')<.13
  const width=T.MathUtils.clamp(P[234].distanceTo(P[454])/unit/148,.86,1.15)
  const height=T.MathUtils.clamp((-local(P[152]).y-4-Math.max(0,gap-2)*.8)/95,.88,1.32)
- if(!neutral)neutral={width,height,rest:2}
- if(closed&&!locked){
+ const crown=T.MathUtils.clamp((local(P[10]).y+39)/109,.86,1.16)
+ if(!neutral)neutral={width,height,crown,rest:2}
+ if(closed&&!locked&&Math.abs(q.y)<.21&&Math.abs(q.x)<.22){
   const mix=calibrating?1/(9-calibrating):.08
-  for(const [k,v] of Object.entries({width,height,rest:gap}))neutral[k]+=(v-neutral[k])*mix
+  for(const [k,v] of Object.entries({width,height,crown,rest:gap}))neutral[k]+=(v-neutral[k])*mix
   if(calibrating>0){calibrating--;locked=calibrating===0}
  }
  $('#calibrate').textContent=locked?'Đã căn · Căn lại':calibrating?'Nhìn thẳng, khép miệng…':'Căn theo mặt tôi'
- const smooth=head.visible ? .8 : 1
+ const travel=Math.hypot(mid.x+unit*150*val('dx')-head.position.x,mid.y-unit*200*val('dy')-head.position.y)/unit
+ const smooth=head.visible?1-Math.exp(-dt*(.014+travel*.015+head.quaternion.angleTo(q)*.65)):1
+ const sizeGain=head.visible?1-Math.exp(-dt*(.009+Math.abs(head.scale.z/(val('size')*val('depth')*unit)-1)*.6)):1
  head.quaternion.slerp(q,smooth)
  head.position.lerp(new V(mid.x+unit*150*val('dx'),mid.y-unit*200*val('dy'),0),smooth)
- head.scale.lerp(new V(val('width')*neutral.width,val('height')*neutral.height,val('depth')).multiplyScalar(unit*val('size')),smooth)
+ head.scale.lerp(new V(val('width')*neutral.width,val('height')*neutral.height,val('depth')).multiplyScalar(unit*val('size')),sizeGain)
  center=[head.position.x/w,1-head.position.y/H]
- eye.children.forEach((m,i)=>m.visible=scene.children[i].visible)
+ eye.children.forEach(m=>m.visible=layers[m.userData.layer].visible)
  for(const [i,m] of arMaterials.entries()){
-  for(const k of ['x','ink','brightness','strength'])m.uniforms[k].value=mats[i].uniforms[k].value
-  m.uniforms.crown.value=1/Math.pow(neutral.height,.85)
+  m.uniforms.crown.value=neutral.crown/neutral.height
  }
  const angle=mouthAngle(gap,score('jawOpen'),neutral.rest)
  faceRig.animate(angle,score)
@@ -170,15 +221,19 @@ export function setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  hands.forEach((group,i)=>{
  group.visible=!!h[i]&&$('#hands').checked
  if(!group.visible)return
- const P=h[i].map(point),unit=P[0].distanceTo(P[9])/92
+ const P=h[i].map(point)
+ const unit=.55*P[0].distanceTo(P[9])/94+.45*P[5].distanceTo(P[17])/68
+ const palm=new V().crossVectors(P[5].clone().sub(P[0]),P[17].clone().sub(P[0])).normalize()
  for(const m of group.children){
  const {start,end,length}=m.userData
- const a=P[start].clone(),b=P[end]
- if(!start)a.lerp(b,.26).addScaledVector(b.clone().sub(P[9]),.36)
+ const a=P[start].clone(),b=P[end].clone()
+ if(!start)a.lerp(b,.28).addScaledVector(b.clone().sub(P[9]),.24)
+ if([4,8,12,16,20].includes(end))b.lerp(a,.12)
  const d=b.clone().sub(a)
  m.position.copy(a).lerp(b,.5);m.position.z+=350
  m.scale.set(unit*val('handSize'),d.length()*.97/length,unit*val('handSize'))
- m.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize())
+ const y=d.normalize(),x=new V().crossVectors(y,palm)
+ if(x.lengthSq()>.002){x.normalize();m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,new V().crossVectors(x,y)))}
  }
  notes.push(['Xương bàn tay',P[9]],['Đốt ngón trỏ',P[7]])
  })

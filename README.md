@@ -53,3 +53,11 @@ Chọn **Bật camera**, nhìn thẳng, khép miệng và nhấn **Căn theo m�
 Khóe mắt, gò má và cằm cung cấp mốc căn chỉnh. Hàm dưới và răng dưới cùng xoay, trượt theo độ mở môi và tín hiệu hàm của MediaPipe. Một số cơ quanh mắt và miệng được biến dạng gần đúng. Mắt, lông mày và đường môi là lớp vẽ theo mốc video. Bật lớp cơ để xem chuyển động cơ. Khi quay quá nghiêng hoặc bị che khuất, kết quả có thể lệch.
 
 Chạy node expression-test.mjs để kiểm tra phép biến đổi hàm, răng, cơ và nháy mắt bằng tín hiệu giả lập.
+
+## Hiệu năng AR
+
+Chạy node lod.mjs sau khi tạo lại data.js để xuất docs/ar.bin. Tệp này chứa chỉ mục tam giác rút gọn bằng meshoptimizer cho camera. Bản xem 3D giữ hình học đầy đủ. Camera dùng hai worker cho mặt và tay nếu trình duyệt hỗ trợ, nếu không sẽ chạy trên luồng chính. Giữ docs/tracker.js và docs/ar.bin khi triển khai.
+
+Ứng dụng hiển thị ảnh camera cùng kết quả của chính khung đó. Khi máy xử lý chậm, video có thể trễ hoặc bỏ khung hình. Tốc độ hiển thị là số khung đã xử lý mỗi giây. Khi căn, giữ mặt nhìn thẳng và khép miệng. Đỉnh sọ được ước tính từ trán. Hướng xương tay dựa trên mặt phẳng lòng bàn tay. Chế độ Kính nửa mặt chỉ hiển thị xương trong vòng tròn. Chọn Toàn bộ để xem cả hai bàn tay ngoài vùng kính.
+
+Chạy node tracking-test.mjs để kiểm tra làm mượt và nhận diện lại bàn tay.
