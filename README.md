@@ -2,7 +2,7 @@
 
 [Trải nghiệm trên GitHub Pages](https://brendontran667-cmyk.github.io/SmartXRAY/)
 
-Trình xem giải phẫu đầu 3D bằng Three.js và WebGL 2. Có chế độ X-Ray và khối đặc, chưa tích hợp webcam. Chỉ dùng cho học tập.
+Trình xem giải phẫu đầu 3D bằng Three.js và WebGL 2. Có chế độ X-Ray và khối đặc, hỗ trợ camera, một khuôn mặt và tối đa hai bàn tay. Chỉ dùng cho học tập.
 
 ## Chạy và cập nhật
 
@@ -27,3 +27,21 @@ Giải nén Startup.blend từ Z-Anatomy.zip ở phiên bản ghi trong License.
     node build.cjs
 
 pack.py kiểm tra chiều mặt tam giác bằng thể tích có dấu, làm mịn xương và cơ bằng phép chia nhỏ bề mặt, rồi tính bóng môi trường cho xương. Chế độ đặc hiển thị riêng sọ hoặc não. Đây là mô hình minh họa, chưa được kiểm định lâm sàng.
+
+## Camera AR
+
+Mở trên HTTPS hoặc localhost, bật camera và cấp quyền. Không cần micrô. Mô hình nhận diện được tải cùng tên miền khi bật camera. Video được xử lý cục bộ. Tắt camera để trở về chế độ xoay 3D. Kính có thể theo đầu, theo đầu ngón trỏ hoặc kéo bằng chuột và cảm ứng.
+
+Tỉ lệ dựa trên khoảng cách hai đồng tử giả định 63 mm và vị trí cằm. Dùng các thanh chỉnh để bù sai lệch. Mỗi bàn tay hiển thị 5 xương bàn và 14 đốt ngón từ Z-Anatomy, hướng và độ dài ước tính theo 21 mốc. Không mô phỏng xương cổ tay. Nhãn AR là mốc minh họa.
+
+Tạo lại bones.js bằng blender -b -Y -P extract_hand.py rồi python fingers.py với cùng dữ liệu nguồn. Giữ các tệp docs/wasm, docs/vision_bundle.mjs và docs/*.task khi triển khai.
+
+MediaPipe Tasks Vision 0.10.22-rc.20250304 (Google, Apache 2.0, docs/Apache.txt). Mô hình do Google cung cấp tại
+- https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+- https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+
+Kiểm thử camera mô phỏng với Chromium và máy chủ cục bộ
+
+    curl -fsSL https://storage.googleapis.com/mediapipe-assets/portrait.jpg -o /tmp/face.jpg
+    curl -fsSL https://storage.googleapis.com/mediapipe-assets/right_hands.jpg -o /tmp/hand.jpg
+    URL=http://localhost:3000/ node camera-test.cjs

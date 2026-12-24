@@ -1,3 +1,4 @@
+import {setupAR} from './ar.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import data from './data.js'
@@ -8,7 +9,7 @@ async function start(){
  cam.position.set(228,26,523)
  const orbit=new OrbitControls(cam,canvas)
  orbit.enablePan=false;orbit.minDistance=160;orbit.maxDistance=950;orbit.autoRotateSpeed=1.2
- const layers=[...document.querySelectorAll('[type=checkbox]')]
+ const layers=[...document.querySelectorAll('aside input[type=checkbox]:not(#hands)')]
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
  transparent:true,uniforms:{ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
  vertexShader:`attribute float ao;varying float shade;varying vec3 N,V;
@@ -44,7 +45,7 @@ async function start(){
  }
  const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
  let x=true
- function draw(){r.render(scene,cam)}
+ let live=false;function draw(){if(!live)r.render(scene,cam)}
  function update(){
  tip.textContent=''
  for(const mesh of scene.children)mesh.visible=layers[mesh.userData.layer].checked
@@ -72,7 +73,7 @@ async function start(){
  let down
  canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY])
  canvas.addEventListener('pointerup',e=>{
- if(!layers[3].checked||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
+ if(live||!layers[3].checked||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
  const rect=canvas.getBoundingClientRect(),ray=new T.Raycaster()
  ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},cam)
  const hit=ray.intersectObjects(scene.children.filter(o=>o.visible))[0]
@@ -84,6 +85,7 @@ async function start(){
  r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(w,h,false);draw()
  }).observe(canvas)
  update()
+ setupAR({T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>live=on})
  function tick(){if(orbit.autoRotate)orbit.update();requestAnimationFrame(tick)}tick()
 }
 start().catch(e=>{console.error(e);document.querySelector('#tip').textContent='Không tải được mô hình. Hãy kiểm tra WebGL 2 và thử Chrome mới nhất.'})
