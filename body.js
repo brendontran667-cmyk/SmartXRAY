@@ -28,6 +28,7 @@ export function bodyViewer(material,update){
    g.setAttribute('ao',new T.BufferAttribute(new Uint8Array(read(n)),1,true))
    g.computeVertexNormals()
    const m=material.clone()
+   m.uniforms.tissueType.value=i===0?0:1
    m.side=T.FrontSide
    m.uniforms.ink.value.set(/vena cava|pulmonary artery|Pulmonary trunk/.test(name)?'#547cb8':name==='Gallbladder'?'#719c75':/bronchus|Trachea/.test(name)?'#dec1a7':colors[i])
    const mesh=new T.Mesh(g,m)

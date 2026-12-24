@@ -76,3 +76,9 @@ Kiểm thử phần thân trên localhost:3100 với Chromium
 
     curl -fsSL https://storage.googleapis.com/mediapipe-assets/pose.jpg -o /tmp/pose.jpg
     node body-test.cjs
+
+## Tối ưu hiển thị
+
+Chạy node lod.mjs rồi node build.cjs khi thay đổi lưới. Bản dựng tạo docs/preview.bin từ các chỉ mục rút gọn và pháp tuyến của lưới chi tiết. Camera, X-Ray và thao tác xoay dùng bản nhẹ. Sau khi dừng ở chế độ khối đặc của đầu hoặc não, ứng dụng tải head.bin để dựng bề mặt chi tiết. Phần thân dùng body.bin riêng. Tốc độ nhận diện điều chỉnh độ phân giải ảnh đầu vào từ 512 đến 720 pixel theo cạnh dài với nguồn đủ lớn.
+
+Với máy chủ ở cổng 3100, node bench.cjs đo thời gian đến khi bộ chọn được bật và thời gian 12 nhịp requestAnimationFrame khi tự xoay trong Chromium dùng SwiftShader. Đây là phép thử hồi quy, không phải FPS camera.

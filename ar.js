@@ -90,18 +90,19 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  stream.getVideoTracks()[0].onended=()=>{if(id===session)stop('Camera đã ngắt')}
  await video.play()
  if(id!==session)return
- state.textContent='Đang tải bộ theo dõi đầu và tay…'
+ state.textContent=body.active?'Đang tải bộ theo dõi thân người…':'Đang tải bộ theo dõi đầu và tay…'
  if(!body.active)geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{faceRig=rig(T,eye)})
  const fallback=()=>detectors??=load().catch(e=>{detectors=null;throw e})
  if(id!==session)return
  const raw=document.createElement('canvas'),input=document.createElement('canvas')
  const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false})
  const preview=back.getContext('2d',{alpha:false})
- let pose
- if(body.active){
+ let pose=body.active?await parallel(['pose']).catch(()=>null):null
+ async function localPose(){
  const mp=await import('./vision_bundle.mjs')
  pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
  }
+ if(body.active&&!pose)await localPose()
  let pool=body.active?pose:await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
  if(id!==session){pool?.close();return}
  running=pool
@@ -113,7 +114,7 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
- let history=[],timestamp=0,frames=0,mark=performance.now()
+ let inputLimit=720,history=[],timestamp=0,frames=0,mark=performance.now()
  async function frame(now){
  if(id!==session)return
  try{
@@ -122,20 +123,32 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const vw=video.videoWidth,vh=video.videoHeight
  if(raw.width!==vw||raw.height!==vh){
  raw.width=back.width=vw;raw.height=back.height=vh
- const ratio=Math.min(1,720/Math.max(vw,vh))
+ }
+ const ratio=Math.min(1,inputLimit/Math.max(vw,vh))
+ if(input.width!==Math.round(vw*ratio)||input.height!==Math.round(vh*ratio)){
  input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
  }
  capture.drawImage(video,0,0);small.drawImage(raw,0,0,input.width,input.height)
  if(pose){
- const result=pose.detectForVideo(input,now)
+ let result
+ if(pose.run){
+  try{[result]=await pose.run(input,now,false)}
+  catch(e){
+   if(id!==session)return
+   pose.close();await localPose()
+   if(id!==session){pose.close();return}
+   running=pose
+  }
+ }
+ if(id!==session)return
+ result??=pose.detectForVideo(input,now)
  const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
  preview.drawImage(raw,0,0)
  canvas.style.opacity=val('opacity')
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp)
  timestamp=now;state.textContent=seen?'Vị trí nội tạng ước tính':'Lùi lại để thấy cả vai và hông'
- requestAnimationFrame(frame);return
- }
+ }else{
  const trackHands=$('#hands').checked||mode.value==='finger'
  let result
  if(pool)try{result=await pool.run(input,now,trackHands)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
@@ -147,11 +160,14 @@ export function setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  history=smoothHands(history,h?.landmarks||[],dt)
  preview.drawImage(raw,0,0)
  paint(f,history,dt)
+ }
  frames++
  if(frames>=4&&performance.now()-mark>1000){
  const fps=frames*1000/(performance.now()-mark)
  $('#rate').textContent=Math.round(fps)+' fps'
  const density=r.getPixelRatio()
+ if(fps<17)inputLimit=Math.max(512,inputLimit-104)
+ if(fps>27)inputLimit=Math.min(720,inputLimit+104)
  if(fps<17&&density>.8)r.setPixelRatio(Math.max(.8,density-.2))
  if(fps>27&&density<Math.min(devicePixelRatio,1.25))r.setPixelRatio(Math.min(density+.1,devicePixelRatio,1.25))
  frames=0;mark=performance.now()

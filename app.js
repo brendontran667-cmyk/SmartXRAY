@@ -12,10 +12,10 @@ async function start(){
  orbit.enablePan=false;orbit.minDistance=160;orbit.maxDistance=950;orbit.autoRotateSpeed=1.2
  const layers=[...document.querySelectorAll('#headLayers input,#labels')]
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
- transparent:true,uniforms:{ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
- vertexShader:`attribute float ao;varying float shade;varying vec3 N,V;
- void main(){shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
- fragmentShader:`varying float shade;varying vec3 N,V;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ transparent:true,uniforms:{tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
+ vertexShader:`attribute float ao;varying float shade;varying vec3 N,V,P;
+ void main(){P=position;shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
  void main(){
  vec3 n=normalize(N),v=normalize(V);
  float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
@@ -37,7 +37,25 @@ async function start(){
  color+=vec3(.6,.24,.24)*rim*(.15+.32*openness);
  if(x)color+=rim*vec3(.46,.23,.55);
  gl_FragColor=vec4(color*brightness,x?clamp(strength*(.22+.42*openness+rim),0.,1.):1.);`)
- const model=await fetch('./head.bin')
+ // Local-space texture stays attached to the anatomy during rotation.
+ for(const material of mats){
+  material.fragmentShader=material.fragmentShader.replace('#include <colorspace_fragment>',`
+  if(!x){
+   vec3 light=normalize(vec3(-.48,.72,.65));
+   float gloss=pow(max(dot(n,normalize(light+v)),0.),tissueType>0.?58.:24.);
+   float band=sin(dot(P,vec3(.32,.63,.17))+2.*sin(.41*P.x+.22*P.z));
+   float vein=sin(1.87*P.x+1.45*P.z+band*1.6+.65*sin(P.y));
+   float grain=sin(P.y*4.6+P.x*2.3)*sin(P.z*3.8-P.y*1.6);
+   float detailWeight=1.-smoothstep(.48,2.4,length(fwidth(P)));
+   float textureGain=tissueType==2.? .12*vein : .033*vein+.028*grain;
+   vec3 fill=vec3(.10,.15,.21)*side+vec3(.19,.105,.082)*rim;
+   vec3 sheen=vec3(1.,.94,.87)*gloss*(tissueType>0.?.32:.075);
+   gl_FragColor.rgb=brightness*(color*(1.+.026*band+textureGain*detailWeight)+(fill+sheen)*(.18+.82*shade));
+  }
+  #include <colorspace_fragment>`)
+ }
+ async function loadMesh(target,preview){
+ const model=await fetch(preview?'./preview.bin':'./head.bin')
  if(!model.ok)throw Error('head.bin')
  const stream=model.body.pipeThrough(new DecompressionStream('gzip'))
  const raw=await new Response(stream).arrayBuffer(),view=new DataView(raw)
@@ -50,11 +68,33 @@ async function start(){
  geometry.setAttribute('position',new T.BufferAttribute(pos,3))
  geometry.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(read(f*2)):new Uint32Array(read(f*4)),1))
  geometry.setAttribute('ao',new T.BufferAttribute(i<=1?new Uint8Array(read(n)):new Uint8Array(n).fill(255),1,true))
- geometry.computeVertexNormals()
+ if(preview)geometry.setAttribute('normal',new T.BufferAttribute(new Int8Array(read(n*3)),3,true))
+ else geometry.computeVertexNormals()
+ if(!preview&&target.children.length%16===0)await new Promise(resolve=>setTimeout(resolve,0))
  const mesh=new T.Mesh(geometry,mats[i])
  mesh.name=name;mesh.userData.layer=i;mesh.renderOrder=[2,1,3][i]
- scene.add(mesh)
+ target.add(mesh)
  }
+ }
+ await loadMesh(scene,true)
+ const detail=new T.Scene()
+ let high=false,loading,timer,interacting=false
+ function settle(){
+ clearTimeout(timer)
+ timer=setTimeout(async()=>{
+ if(interacting||live||body.active||x||orbit.autoRotate)return
+ try{
+ loading??=loadMesh(detail,false)
+ await loading
+ if(interacting||live||body.active||x||orbit.autoRotate)return
+ high=true;draw()
+ }catch(e){console.warn(e)}
+ },350)
+ }
+ function motion(){high=false;draw();if(!orbit.autoRotate)settle()}
+ orbit.addEventListener('start',()=>{interacting=true;high=false})
+ orbit.addEventListener('end',()=>{interacting=false;settle()})
+
  const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
  const body=bodyViewer(mats[0],update)
  const region=$('#region')
@@ -73,8 +113,14 @@ async function start(){
 
  }
  let x=true
- let live=false;function draw(){if(!live)r.render(body.active?body.scene:scene,cam)}
+ let live=false
+ function draw(){
+ if(live)return
+ if(high)detail.children.forEach((m,i)=>m.visible=scene.children[i].visible)
+ r.render(body.active?body.scene:high?detail:scene,cam)
+ }
  function update(){
+ high=false;settle()
  tip.textContent=''
  if(body.active)body.sync(x,alpha.value/100,light.value/100)
  for(const mesh of scene.children)mesh.visible=layers[mesh.userData.layer].checked
@@ -95,12 +141,12 @@ async function start(){
  $('#xray').onclick=()=>{if(!x&&layers[0].checked)layers[1].checked=true;x=true;update()}
  function zoom(scale){cam.position.setLength(T.MathUtils.clamp(cam.position.length()*scale,160,950));orbit.update()}
  $('#minus').onclick=()=>zoom(1.15);$('#plus').onclick=()=>zoom(.87)
- function rotate(on){orbit.autoRotate=on;spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
+ function rotate(on){orbit.autoRotate=on;cancelAnimationFrame(animation);if(on){lastTick=performance.now();animation=requestAnimationFrame(tick)}else settle();spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
  spin.onclick=()=>rotate(!orbit.autoRotate)
  $('#reset').onclick=()=>{rotate(false);orbit.reset();if(body.active)document.querySelectorAll('#organs input').forEach(a=>a.checked=true);for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=region.value!=='brain'
  if(!x){layers[0].checked=false;layers[1].checked=true;orbit.target.set(0,19,0);cam.position.set(369,107,140);orbit.update()}
  update()}
- orbit.addEventListener('change',draw)
+ orbit.addEventListener('change',motion)
  let down
  canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY])
  canvas.addEventListener('pointerup',e=>{
@@ -116,7 +162,13 @@ async function start(){
  r.setPixelRatio(Math.min(devicePixelRatio,live?1.25:2));r.setSize(w,h,false);draw()
  }).observe(canvas)
  update()
- setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
- function tick(){if(orbit.autoRotate)orbit.update();requestAnimationFrame(tick)}tick()
+ setupAR({body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;high=false;if(!on)settle();r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
+ let lastTick=0
+ function tick(now){
+ if(!orbit.autoRotate)return
+ orbit.update(Math.min((now-lastTick)/1000,.08));lastTick=now
+ animation=requestAnimationFrame(tick)
+ }
+ let animation=0
 }
 start().catch(e=>{console.error(e);document.querySelector('#tip').textContent='Không tải được mô hình. Hãy kiểm tra WebGL 2 và thử Chrome mới nhất.'})

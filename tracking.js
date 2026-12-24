@@ -1,32 +1,6 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 export async function optimize(T,eye){
- const response=await fetch('./ar.bin')
- if(!response.ok)throw Error('No AR geometry')
- const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- let offset=0
- const meshes=eye.children.map(m=>{
-  const count=new DataView(data).getUint32(offset,true);offset+=4
-  const g=m.geometry,bytes=g.index.array.BYTES_PER_ELEMENT
-  const index=new g.index.array.constructor(data.slice(offset,offset+count*bytes));offset+=bytes*count
-  if(count>g.index.count||index.length!==count)throw Error('AR mesh mismatch')
-  const reduced=new T.BufferGeometry()
-  // Remove unused vertices before GPU upload, keeping the original smooth normals.
-  const map=new Int32Array(g.attributes.position.count).fill(-1), used=[]
-  for(let j=0;j<index.length;j++){
-   const i=index[j]
-   if(i>=map.length)throw Error('Invalid vertex')
-   if(map[i]<0){map[i]=used.length;used.push(i)}
-   index[j]=map[i]
-  }
-  for(const [key,attr] of Object.entries(g.attributes)){
-   const size=attr.itemSize,array=new attr.array.constructor(size*used.length)
-   for(let j=0;j<used.length;j++)for(let c=0;c<size;c++)array[j*size+c]=attr.array[used[j]*size+c]
-   reduced.setAttribute(key,new T.BufferAttribute(array,size,attr.normalized))
-  }
-  reduced.setIndex(new T.BufferAttribute(index,1))
-  const copy=m.clone();copy.geometry=reduced;return copy
- })
- if(offset!==data.byteLength)throw Error('AR data incomplete')
+ const meshes=eye.children
  const groups=new Map(),output=[]
  for(const m of meshes){
   if(m.userData.layer===2){output.push(m);continue}
@@ -42,8 +16,8 @@ export async function optimize(T,eye){
  }
  eye.clear();eye.add(...output)
 }
-export async function parallel(){
- const workers=['face','hand'].map(()=>new Worker('./tracker.js'))
+export async function parallel(kinds=['face','hand']){
+ const workers=kinds.map(()=>new Worker('./tracker.js'))
  function request(i,msg){
   const w=workers[i]
   return new Promise((resolve,reject)=>{
@@ -55,7 +29,7 @@ export async function parallel(){
  }
  const close=()=>workers.forEach(w=>w.terminate())
  try{
-  await Promise.all(['face','hand'].map((kind,i)=>request(i,{kind})))
+  await Promise.all(kinds.map((kind,i)=>request(i,{kind})))
   return {close,run:async(frame,time,hands)=>{
    const images=await Promise.all(Array.from({length:hands?2:1},()=>createImageBitmap(frame)))
    return Promise.all(images.map((image,i)=>request(i,{image,time})))
