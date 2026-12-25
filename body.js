@@ -1,12 +1,14 @@
+import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
 import {torsoFit,fitMatrix} from './torso.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
 const colors=['#e4d8bb','#be434b','#e68887','#9b4445','#f19a87','#fac375','#994564','#bc6662','#ead8b5','#e7d7bd','#9bcaca','#df4550','#ec9a83','#c57467','#a84447','#b44f48','#bf5046','#c95850','#96b550']
-export function bodyViewer(material,update){
+export function bodyViewer(material,update,head){
  const scene=new T.Scene(),group=new T.Group(),controls=document.querySelector('#organs')
  scene.add(group)
- let ready,active=false
+ let ready,active=false,full=false
+ const whole=wholeBody(head,group,material,update)
  const system=document.querySelector('#system'),focus=document.querySelector('#structure')
  presets.forEach(([title],i)=>system.add(new Option(title,i)))
  const sections=[]
@@ -61,6 +63,7 @@ export function bodyViewer(material,update){
   }
  }
  function sync(x,alpha,light){
+  if(full)return whole.sync(x,alpha,light)
   const chosen=focus.value?group.children[Number(focus.value)]:null
   const count=inputs.filter(a=>a.checked).length
   const box=new T.Box3()
@@ -107,12 +110,22 @@ export function bodyViewer(material,update){
     ctx.stroke()
     for(const p of pts){ctx.beginPath();ctx.arc(p.x,canvas.height-p.y,4,0,Math.PI*2);ctx.fill()}
    }
-   if(!pose.children.length)for(const m of group.children)pose.add(m.clone())
+   if(!full&&!pose.children.length)for(const m of group.children)pose.add(m.clone())
    pose.children.forEach((m,i)=>m.visible=group.children[i].visible)
   }
   pose.userData.found=pose.visible
+  if(full){whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset);return pose.visible}
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
- return {scene,group,sync,track,reset:()=>select(presets[0][1]),get active(){return active},set active(v){active=v},load:()=>ready??=load().catch(e=>{group.clear();sections.forEach(s=>s.replaceChildren());ready=null;throw e})}
+ return {
+  get scene(){return full?whole.scene:scene},get group(){return full?whole.group:group},
+  sync,track,reset:()=>full?whole.reset():select(presets[0][1]),
+  get active(){return active},set active(v){active=v},
+  get full(){return full},set full(v){full=v},
+  async load(includeFull){
+   await (ready??=load().catch(e=>{group.clear();sections.forEach(s=>s.replaceChildren());ready=null;throw e}))
+   if(includeFull)await whole.load()
+  }
+ }
 }

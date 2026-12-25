@@ -1,0 +1,21 @@
+const pw=require('playwright-core')
+;(async()=>{
+const b=await pw.chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+try{
+ const p=await b.newPage({viewport:{width:375,height:825}})
+ p.on('pageerror',console.error)
+ p.setDefaultTimeout(90000)
+ await p.addInitScript(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('denied','NotAllowedError')}})
+ await p.goto('http://localhost:3100/')
+ await p.click('[data-region=full]:enabled')
+ await p.waitForSelector('#whole:visible')
+ console.log(await p.evaluate(()=>document.body.scrollWidth))
+ await p.screenshot({path:'/tmp/mobilefull.png'})
+ await p.selectOption('#wholeView','6')
+ await p.click('[data-region=body]')
+ await p.waitForSelector('#organs:visible')
+ await p.click('[data-region=head]')
+ await p.waitForSelector('#headLayers:visible')
+ console.log('OK')
+}finally{await b.close()}
+})()

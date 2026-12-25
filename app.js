@@ -97,20 +97,25 @@ async function start(){
  orbit.addEventListener('end',()=>{interacting=false;settle()})
 
  const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
- const body=bodyViewer(mats[0],update)
+ const body=bodyViewer(mats[0],update,scene)
  const net=networks(body,update)
  const region=$('#region')
  region.disabled=false
  region.onchange=async()=>{
- const torso=region.value==='body',brain=region.value==='brain'
+ const full=region.value==='full',torso=region.value==='body'||full
  if(torso){
   region.disabled=$('#camera').disabled=true
-  tip.textContent='Đang tải mô hình ngực và bụng…'
-  try{await body.load()}catch(e){console.error(e);region.value='head';tip.textContent='Không tải được nội tạng. Thử lại.';return}
+  tip.textContent=full?'Đang ghép mô hình toàn thân…':'Đang tải mô hình ngực và bụng…'
+  try{await body.load(full)}catch(e){console.error(e);region.value=body.full?'full':body.active?'body':'head';tip.textContent='Không tải được mô hình. Thử lại.';return}
   finally{region.disabled=$('#camera').disabled=false}
  }
- body.active=torso;document.body.classList.toggle('torso',torso)
- $('#headLayers').hidden=torso;$('#organs').hidden=!torso
+ $('#state').hidden=true
+ body.full=full;body.active=torso;
+ document.body.classList.toggle('whole',full)
+ $('#whole').hidden=!full
+ $('#torsoFit h2').textContent=full?'Căn toàn thân':'Căn ngực và bụng'
+ document.body.classList.toggle('torso',torso)
+ $('#headLayers').hidden=torso;$('#organs').hidden=!torso||full
  $('#reset').click()
 
  }
@@ -147,6 +152,7 @@ async function start(){
  function rotate(on){orbit.autoRotate=on;cancelAnimationFrame(animation);if(on){lastTick=performance.now();animation=requestAnimationFrame(tick)}else settle();spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
  spin.onclick=()=>rotate(!orbit.autoRotate)
  $('#reset').onclick=()=>{net.reset();rotate(false);orbit.reset();if(body.active)body.reset();for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=region.value!=='brain'
+ if(body.full){cam.position.set(0,0,515);orbit.update()}
  if(!x){layers[0].checked=false;layers[1].checked=true;orbit.target.set(0,19,0);cam.position.set(369,107,140);orbit.update()}
  update()}
  orbit.addEventListener('change',motion)

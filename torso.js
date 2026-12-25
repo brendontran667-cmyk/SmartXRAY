@@ -62,5 +62,5 @@ export function fitMatrix([a,b,c,d],v){
  origin.x+=v.dx*span/100;origin.y-=v.dy*length/100
  origin.z=0
  const matrix=new Matrix4().makeBasis(horizontal.multiplyScalar(-width*v.width/100),y.multiplyScalar(height*v.height/100),z.multiplyScalar(width*v.depth/100))
- return {matrix:matrix.setPosition(origin),span,length}
+ return {matrix:matrix.setPosition(origin),span,length,offset:{x:v.dx*span/100,y:-v.dy*length/100}}
 }

@@ -2,7 +2,7 @@
 
 [Trải nghiệm trên GitHub Pages](https://brendontran667-cmyk.github.io/SmartXRAY/)
 
-Trình xem giải phẫu đầu 3D bằng Three.js và WebGL 2. Có chế độ X-Ray và khối đặc, hỗ trợ camera, một khuôn mặt và tối đa hai bàn tay. Chỉ dùng cho học tập.
+Trình xem giải phẫu toàn thân 3D bằng Three.js và WebGL 2. Có chế độ X-Ray và khối đặc, hỗ trợ camera, một khuôn mặt và tối đa hai bàn tay. Chỉ dùng cho học tập.
 
 ## Chạy và cập nhật
 
@@ -98,3 +98,16 @@ Chạy node torso-test.cjs với ảnh /tmp/pose.jpg và máy chủ kiểm thử
 ## Giao diện 3D Archtech
 
 Logo ngang do 3D Archtech cung cấp, giữ nguyên tệp PNG. Màu chủ đạo lấy từ vector.svg của thương hiệu. Logo và nhãn hiệu thuộc chủ sở hữu tương ứng, không thuộc giấy phép của mô hình giải phẫu. Mắt và lông mày, Viền môi mặc định tắt. Bật từng lớp trong Camera trực tiếp khi cần.
+
+## Toàn thân
+
+Chọn Toàn thân để tải thêm mô hình xương và cơ từ đầu đến bàn chân. Bảy góc xem theo nhóm và 19 lớp cho phép tách riêng từng vùng. Chuyển vùng sẽ dừng camera. Bật lại camera và giữ người trong khung hình từ đầu đến chân để theo dõi tư thế. Mô hình dựa trên một bộ dữ liệu giải phẫu chung. MediaPipe ước tính vị trí các khớp, các đoạn chi có thể bị ẩn khi khuất. Bàn tay và bàn chân chuyển động theo khối. Muốn xem từng ngón tay, chọn Đầu và tay. Lớp mạch máu và thần kinh trong Toàn thân chỉ phủ phần thân.
+
+Để tạo lại dữ liệu, đặt tệp Z-Anatomy ở /tmp/z.blend và tạo docs/body.bin trước, sau đó chạy các lệnh sau.
+
+    blender -b -Y -P extract_full.py
+    python3 pack_full.py
+    node full-lod.mjs
+    node build.cjs
+
+Tạo lại full-ar.bin sau mỗi lần thay đổi body.bin hoặc full.bin để chỉ số tam giác khớp với tọa độ đỉnh. Kiểm tra bằng node full-test.cjs với ảnh tư thế /tmp/pose.jpg và máy chủ cục bộ ở cổng 3100.

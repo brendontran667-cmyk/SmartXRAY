@@ -158,7 +158,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  }
  if(id!==session)return
  result??=pose.detectForVideo(input,now)
- const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh)
+ const w=canvas.clientWidth,H=canvas.clientHeight,k=body.full?Math.min(w/vw,H/vh):Math.max(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
@@ -166,7 +166,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
  ctx.clearRect(0,0,w,H)
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
- timestamp=now;state.textContent=seen?'Vị trí nội tạng ước tính':'Lùi lại để thấy cả vai và hông'
+ timestamp=now;state.textContent=body.full?(seen?'Toàn thân · Tư thế ước tính':'Lùi lại để thấy từ đầu đến chân'):seen?'Vị trí nội tạng ước tính':'Lùi lại để thấy cả vai và hông'
  }else{
  const trackHands=$('#hands').checked||mode.value==='finger'
  let result
