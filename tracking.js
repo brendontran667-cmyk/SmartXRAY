@@ -16,8 +16,8 @@ export async function optimize(T,eye){
  }
  eye.clear();eye.add(...output)
 }
-export async function parallel(kinds=['face','hand']){
- const workers=kinds.map(()=>new Worker('./tracker.js'))
+export async function parallel(kinds=['face','hand'],delegate){
+ const workers=kinds.map(()=>new Worker('./tracker.js?v=2'))
  function request(i,msg){
   const w=workers[i]
   return new Promise((resolve,reject)=>{
@@ -29,13 +29,74 @@ export async function parallel(kinds=['face','hand']){
  }
  const close=()=>workers.forEach(w=>w.terminate())
  try{
-  await Promise.all(kinds.map((kind,i)=>request(i,{kind})))
+  await Promise.all(kinds.map((kind,i)=>request(i,{kind,delegate})))
   return {close,run:async(frame,time,hands)=>{
    const count=hands?(kinds.includes("face")&&kinds.includes("hand")?2:1):1
    const images=await Promise.all(Array.from({length:count},()=>createImageBitmap(frame)))
    return Promise.all(images.map((image,i)=>request(i,{image,time})))
   }}
  }catch(e){close();throw e}
+}
+// Start on the processor, then try the graphics chip in a second worker on the same
+// frames. Switch only if it agrees with the processor and is clearly faster here.
+let gpuRejected=false
+export async function adaptive(kind,video,gl){
+ const name=gl.getExtension('WEBGL_debug_renderer_info')
+ // Without graphics hardware the trial only takes time away from the picture.
+ if(typeof OffscreenCanvas==='undefined'||name&&/swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(name.UNMASKED_RENDERER_WEBGL)))gpuRejected=true
+ let main,trial=null,closed=false,waiting=0,frames=0
+ const slow=[],fast=[],median=a=>a.slice().sort((x,y)=>x-y)[a.length>>1]
+ const end=()=>{trial?.close();trial=null;gpuRejected=true}
+ // Compile shaders while the loading indicator is shown, within a limited time.
+ const warm=gpuRejected?null:parallel([kind],'GPU').then(async w=>{
+  if(closed)return w.close()
+  trial=w;waiting++
+  try{await w.run(video,performance.now(),false)}catch{if(trial===w)end()}finally{waiting--}
+ }).catch(()=>{gpuRejected=true})
+ try{main=await parallel([kind])}catch(e){closed=true;trial?.close();throw e}
+ if(warm)await Promise.race([warm,new Promise(resolve=>setTimeout(resolve,2500))])
+ function gap(a,b){
+  const list=a.landmarks||[],other=b.landmarks||[]
+  if(!list.length||!other.length)return null
+  return Math.min(...other.map(l=>l.reduce((s,p,i)=>s+Math.hypot(p.x-list[0][i].x,p.y-list[0][i].y),0)/l.length))
+ }
+ async function compare(copy,time,reference){
+  const worker=trial
+  waiting++
+  try{
+   const [r]=await worker.run(copy,time,false)
+   if(closed||worker!==trial)return
+   const [result]=await reference,distance=gap(result,r)
+   if(closed||worker!==trial)return
+   // The landmark model compiles with the first subject.
+   if(++frames<3)return
+   if(frames>90)return end()
+   if(distance===null)return
+   if(!(distance<.06)||!(r.ms>0))return end()
+   slow.push(result.ms);fast.push(r.ms)
+   if(fast.length<10)return
+   if(median(fast)>median(slow)*.75)return end()
+   const old=main
+   main=trial;trial=null;main.gpu=true
+   old.close()
+  }catch{if(worker===trial)end()}
+  finally{waiting--}
+ }
+ return {
+  close(){closed=true;main.close();trial?.close()},
+  get gpu(){return !!main.gpu},
+  async run(frame,time){
+   const worker=main,reference=worker.run(frame,time,false)
+   if(trial&&!waiting)compare(frame,time,reference)
+   try{return await reference}
+   catch(e){
+    if(closed||!worker.gpu)throw e
+    gpuRejected=true;worker.close();main=await parallel([kind])
+    if(closed){main.close();throw e}
+    return main.run(frame,time,false)
+   }
+  }
+ }
 }
 export function smoothHands(previous,current,dt){
  const used=new Set()

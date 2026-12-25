@@ -2,7 +2,7 @@ import {stabilizer,handTracker,inFrame} from './stabilizer.js'
 import {response} from './motion.js'
 import {scanner} from './scan.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
-import {optimize,parallel,smoothHands} from './tracking.js'
+import {optimize,parallel,adaptive,smoothHands} from './tracking.js'
 import {rig,trace} from './expression.js'
 import bones from './bones.js'
 
@@ -380,7 +380,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  async function loadHand(){
   const mp=await import('./vision_bundle.mjs')
   const files=await mp.FilesetResolver.forVisionTasks('./wasm')
-  handDetector=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task'},runningMode:'VIDEO',numHands:1})
+  handDetector=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task'},runningMode:'VIDEO',numHands:2})
   return handDetector
  }
  const scan=scanner({T,canvas,scene,body,net,r,video,jointImage,jointFlow})
@@ -446,13 +446,13 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false}),probeCtx=probe.getContext('2d',{willReadFrequently:true});probe.width=32;probe.height=24;let exposureFilter='none',exposureTick=0
  const preview=back.getContext('2d',{alpha:false})
  const handOnly=!!window.smartXrayHandMode||/bàn tay|cổ tay|ngón tay/i.test(window.smartXrayRegionLabel||'')
- let pose=body.active&&!handOnly?await parallel(['pose']).catch(()=>null):null
+ let pose=body.active&&!handOnly?await adaptive('pose',video,r.getContext()).catch(()=>null):null
  async function localPose(){
  const mp=await import('./vision_bundle.mjs')
  pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
  }
  if(body.active&&!handOnly&&!pose)await localPose()
- let pool=body.active&&!handOnly?pose:await (handOnly?parallel(['hand']):parallel()).catch(e=>{console.warn('Tracking fallback',e);return null})
+ let pool=body.active&&!handOnly?pose:await (handOnly?adaptive('hand',video,r.getContext()):parallel()).catch(e=>{console.warn('Tracking fallback',e);return null})
  if(id!==session){pool?.close();return}
  running=pool
  $('#rate').textContent=''
@@ -525,19 +525,21 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(localJoint)result=localJoint.track(result,input,now)
   tracker.observe(result?.landmarks?.[0],now,w,h)
  }
- // Show the picture slightly late, by at most 180 ms, so that the detector has already
+ // Show the picture slightly late, by at most 60 ms, so that the detector has already
  // seen it or a neighbour. This keeps the model on the body during motion.
  function delayed(now){
   const vw=video.videoWidth,vh=video.videoHeight
-  const item=recent.length>7?recent.shift():{canvas:document.createElement('canvas')}
+  // A fast detector needs no delay, so skip the extra copy.
+  if(latency<25){recent.length=0;return {canvas:video,w:vw,h:vh,time:now}}
+  const item=recent.length>3?recent.shift():{canvas:document.createElement('canvas')}
   const c=item.canvas
   if(c.width!==vw||c.height!==vh){c.width=vw;c.height=vh}
-  c.getContext('2d',{alpha:false}).drawImage(video,0,0);item.time=now;recent.push(item)
-  const due=now-Math.min(180,latency)
+  c.getContext('2d',{alpha:false}).drawImage(video,0,0);Object.assign(item,{time:now,w:vw,h:vh});recent.push(item)
+  const due=now-Math.min(60,latency)
   return recent.findLast(f=>f.time<=due&&f.time>=shownAt)||recent.find(f=>f.time>=shownAt)
  }
  function present(shot){
-  const now=shot.time,vw=shot.canvas.width,vh=shot.canvas.height,w=canvas.clientWidth,H=canvas.clientHeight
+  const now=shot.time,vw=shot.w,vh=shot.h,w=canvas.clientWidth,H=canvas.clientHeight
   if(!w||!H)return
   const k=(body.full?Math.min:Math.max)(w/vw,H/vh),dt=Math.max(1,now-shownAt)
   shownAt=now
@@ -550,8 +552,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   canvas.style.opacity=val('opacity')
   ctx.clearRect(0,0,w,H)
   if(handOnly){
-   const {hand,side,fade,held}=tracker.sample(now)
-   const seen=body.trackHand(hand,side,point,r,cam,dt,net,{fade,held})
+   const seen=body.trackHands(tracker.sample(now),point,r,cam,dt,net)
    tags.replaceChildren();ring.hidden=true
    overlay.style.maskImage='none';overlay.style.opacity='1'
    state.textContent=seen?'Đang theo dõi từng khớp bàn tay':'Đưa toàn bộ bàn tay vào khung'

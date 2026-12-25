@@ -122,8 +122,8 @@ export function bodyViewer(material,update,head){
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
- function trackHand(hand,side,point,r,cam,dt,net,{fade=1,held=false}={}){
-  if(!hand||hand.length!==21||!hand.every(p=>[p.x,p.y,p.z].every(Number.isFinite))){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},false);return false}
+ function trackHand(hand,side,point,r,cam,dt,net,{fade=1,held=false,pass}={}){
+  if(!hand||hand.length!==21||!hand.every(p=>[p.x,p.y,p.z].every(Number.isFinite))){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},false,null,null,pass);return false}
   const right=side==='r',offset=right?1:0
   const lm=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0}))
   lm[15+offset]={...hand[0],visibility:1}
@@ -132,9 +132,9 @@ export function bodyViewer(material,update,head){
   for(const p of [index,pinky])p.z=(p.z-wrist.z)*.42
   wrist.z=0
   const across=pinky.clone().sub(index),along=index.clone().sub(wrist),alongLength=along.length()
-  if(across.length()<2||alongLength<2){whole.track(lm,point,null,r,cam,dt,net,{x:0,y:0},false);return false}
+  if(across.length()<2||alongLength<2){whole.track(lm,point,null,r,cam,dt,net,{x:0,y:0},false,null,null,pass);return false}
   const sy=along.normalize(),sx=across.addScaledVector(sy,-across.dot(sy))
-  if(sx.length()<2){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},'hand');return false}
+  if(sx.length()<2){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},'hand',null,null,pass);return false}
   sx.normalize();const sz=new T.Vector3().crossVectors(sx,sy).normalize()
   const sign=right?-1:1,a=new T.Vector3(263*sign,-411,17),b=new T.Vector3(305*sign,-544,80)
   const ly=b.clone().sub(a).normalize(),lx=new T.Vector3(sign,0,0)
@@ -147,11 +147,21 @@ export function bodyViewer(material,update,head){
   root.elements[12]+=wrist.x-translated.x;root.elements[13]+=wrist.y-translated.y;root.elements[14]+=-translated.z
   const points=hand.map(point),depth=points[0].z
   for(const p of points){p.z=(p.z-depth)*.42;p.fade=fade;p.held=held}
-  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand',{points,side})
+  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand',{points,side},null,pass)
+ }
+ // Each hand is a separate pass over the shared meshes, so both may even be the same side.
+ function trackHands(list,point,r,cam,dt,net){
+  const count=Math.max(1,list.length),drawn=[]
+  let seen=false
+  for(let i=0;i<count;i++){
+   const {hand,side,fade,held}=list[i]||{}
+   seen=trackHand(hand,side,point,r,cam,dt,net,{fade,held,pass:{keep:i>0,last:i===count-1,drawn}})||seen
+  }
+  return seen
  }
  return {
   get scene(){return full?whole.scene:scene},get group(){return full?whole.group:group},
-  sync,track,trackHand,reset:()=>full?whole.reset():select(presets[0][1]),
+  sync,track,trackHands,reset:()=>full?whole.reset():select(presets[0][1]),
   get active(){return active},set active(v){active=v},
   get full(){return full},set full(v){full=v},
   async load(includeFull){

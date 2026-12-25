@@ -489,7 +489,7 @@ export function wholeBody(head,torso,material,update,warp){
  let handRig=null
  const anchor=new T.Group()
  anchor.matrixAutoUpdate=false
- function track(lm,point,root,r,cam,dt,net,offset,partial,handData,details){
+ function track(lm,point,root,r,cam,dt,net,offset,partial,handData,details,pass){
   for(const rig of Object.values(fingerRigs))rig.hide()
   handRig?.hide()
   const picked=matches.value?entries[+matches.value]:null
@@ -578,8 +578,9 @@ export function wholeBody(head,torso,material,update,warp){
   }
   if(details)details.fitted=(face?' · Mặt':'')+(Object.keys(hands).length?' · Bàn tay':'')
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
-  frameUI(points,handData?.points,cam,root,trunks)
-  net.render(r,ar,cam,anchor,!!root)
+  if(handData)pass?.drawn.push(handData.points)
+  if(!pass||pass.last)frameUI(points,pass?.drawn,cam,pass?pass.drawn.length:root,trunks)
+  net.render(r,ar,cam,anchor,!!root,pass?.keep)
   return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }
  let ready
