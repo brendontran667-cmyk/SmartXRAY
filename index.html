@@ -4594,7 +4594,7 @@ three/build/three.module.js:
 */
 </script><script>
 (()=>{const depts=[
- ["Chấn thương chỉnh hình","Xương · khớp · cơ · dây chằng","🦴",["Gối","Vai","Cổ tay và bàn tay","Hông và đùi","Cổ chân và bàn chân","Cột sống"]],
+ ["Ngoại chấn thương","Chấn thương xương · khớp · gân · cơ","🦴",["Bàn tay và cổ tay","Bàn tay","Ngón tay","Cổ tay","Cánh tay","Vai","Khuỷu tay","Gối","Hông","Cổ chân và bàn chân","Cột sống"]],
  ["Thần kinh","Não · tủy sống · dây thần kinh","🧠",["Não bộ","Đầu và cổ","Cột sống","Chi trên","Chi dưới"]],
  ["Tim mạch","Tim · động mạch · tĩnh mạch","♡",["Ngực","Toàn thân","Đầu và cổ","Chi trên","Chi dưới"]],
  ["Hô hấp","Phổi · đường thở · lồng ngực","◉",["Ngực","Đầu và cổ","Toàn thân"]],
@@ -4632,12 +4632,14 @@ async function openRegion(name){
  const pending=window.smartXrayRequestCamera?.();
  gate.hidden=true;
  const n=name.toLowerCase();
- let mode="full";
- if(/não/.test(n))mode="brain";
+ const handMode=/bàn tay|cổ tay|ngón tay/.test(n);window.smartXrayHandMode=handMode;
+ let mode=handMode?"head":"full";
+ if(!handMode){if(/não/.test(n))mode="brain";
  else if(/đầu|cổ|mặt|hàm|răng|tai|mũi/.test(n))mode="head";
- else if(/ngực|bụng|thận|tiết niệu|mạch|tim|phổi/.test(n))mode="body";
+ else if(/ngực|bụng|thận|tiết niệu|mạch|tim|phổi/.test(n))mode="body";}
  const control=$("#region");
  if(control){control.value=mode;if(control.onchange)await control.onchange();else control.dispatchEvent(new Event("change",{bubbles:true}));}
+ if(handMode){const hands=$("#hands"),lens=$("#mode");if(hands)hands.checked=true;if(lens)lens.value="full";window.smartXrayRegionLabel="Bàn tay · "+name;}
  if(mode==="body"){
   const system=$("#system");
   const target=/bụng trên|gan mật|tụy/.test(n)?"Bụng trên · gan mật tụy":/bụng dưới|ruột/.test(n)?"Bụng dưới · ruột và chậu":/thận|tiết niệu/.test(n)?"Thận · tiết niệu":/mạch lớn/.test(n)?"Mạch lớn":/thành bụng/.test(n)?"Thành bụng":/bụng/.test(n)?"Bụng tổng quát":/tim|phổi|ngực|hô hấp/.test(n)?"Lồng ngực · tim phổi":"Ngoại tổng quát";
