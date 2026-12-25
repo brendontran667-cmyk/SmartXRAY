@@ -73,9 +73,12 @@ import bones from './bones.js'
 
  // Specialist models are optional, versioned and fail closed. No camera frames leave this device.
  function specialistGate(entry,spec){
-  if(!entry||entry.status!=='technical-validated'||!['side-heatmaps-v1','region-heatmaps-v2'].includes(entry.layout)||entry.region!==spec.kind||entry.inputSize!==192||entry.heatmapSize!==48||entry.points!==spec.ids.length)return false
+  if(!entry||entry.status!=='technical-validated'||!['side-heatmaps-v1','region-heatmaps-v2','region-cascade-v3'].includes(entry.layout)||entry.region!==spec.kind||entry.inputSize!==192||(entry.layout!=='region-cascade-v3'&&entry.heatmapSize!==48)||entry.points!==spec.ids.length)return false
   if(!/^[a-z0-9_-]+\.onnx$/.test(entry.file||'')||!(/^[a-f0-9]{64}$/).test(entry.sha256||'')||!Number.isFinite(entry.threshold)||entry.threshold<.65||entry.threshold>.95)return false
-  return ['val','test'].every(key=>{const m=entry.metrics?.[key];return m&&['left','right','negatives'].every(k=>Number.isInteger(m[k])&&m[k]>=100)&&['pck5','recallLeft','recallRight','precision','falsePositiveRate'].every(k=>Number.isFinite(m[k])&&m[k]>=0&&m[k]<=1)&&m.pck5>=.90&&m.recallLeft>=.85&&m.recallRight>=.85&&m.precision>=.95&&m.falsePositiveRate<=.05})
+  // A crop benchmark alone cannot qualify the new architecture for release.
+  if(entry.layout==='region-cascade-v3'&&(!entry.realCloseup||entry.realCloseup.subjectDisjoint!==true||entry.realCloseup.sessionDisjoint!==true||!Number.isInteger(entry.realCloseup.subjects)||entry.realCloseup.subjects<30||entry.rigRegistrationValidated!==true||!['ios','android'].every(k=>entry.deviceTest?.[k]?.passed===true)))return false
+  const evidence=entry.layout==='region-cascade-v3'?entry.realCloseup.metrics:entry.metrics
+  return ['val','test'].every(key=>{const m=evidence?.[key];return m&&['left','right','negatives'].every(k=>Number.isInteger(m[k])&&m[k]>=100)&&['pck5','recallLeft','recallRight','precision','falsePositiveRate'].every(k=>Number.isFinite(m[k])&&m[k]>=0&&m[k]<=1)&&m.pck5>=.90&&m.recallLeft>=.85&&m.recallRight>=.85&&m.precision>=.95&&m.falsePositiveRate<=.05})
  }
  function specialistDecode(data,spec,map,threshold,selected='',neutral=false){
   const size=48,count=spec.ids.length,area=size*size
@@ -103,33 +106,64 @@ import bones from './bones.js'
   pts.forEach((p,i)=>landmarks[spec.ids[i]+(side==='r'?1:0)]=p)
   return {landmarks:[landmarks],specialist:true}
  }
+ // Map local normalized coordinates back through letterbox and a possible ROI.
+ function cascadeDecode(presence,coords,spec,map,threshold,selected){
+  const n=spec.ids.length,confidence=presence?.[0]
+  if(!['l','r'].includes(selected)||presence?.length!==1||!Number.isFinite(confidence)||confidence<threshold||confidence>1||coords?.length!==2*n)return null
+  const pts=[]
+  for(let i=0;i<n;i++){
+   const u=coords[2*i],v=coords[2*i+1]
+   if(!Number.isFinite(u)||!Number.isFinite(v)||u<0||u>1||v<0||v>1)return null
+   pts.push({x:(192*u-map.x)/map.w,y:(192*v-map.y)/map.h,z:0,visibility:confidence,presence:confidence})
+  }
+  if(!jointValid(spec,pts,map.iw,map.ih))return null
+  const landmarks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0,presence:0}))
+  pts.forEach((p,i)=>landmarks[spec.ids[i]+(selected==='r'?1:0)]=p)
+  return {landmarks:[landmarks],specialist:true,localAnchors:true}
+ }
+ function jointROI(points,iw,ih){
+  if(!points?.length||!iw||!ih)return null
+  const xs=points.map(p=>p.x*iw),ys=points.map(p=>p.y*ih)
+  const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys)
+  const size=Math.max(r-l,b-t)*2.1
+  if(!Number.isFinite(size)||size<50||size>Math.max(iw,ih)*.88)return null
+  const w=Math.min(iw,size),h=Math.min(ih,size)
+  const x=Math.max(0,Math.min(iw-w,(l+r-w)/2)),y=Math.max(0,Math.min(ih-h,(t+b-h)/2))
+  return {x,y,w,h}
+ }
  async function openJointSpecialist(spec,signal){
   const base=new URL('joint-ai/',document.baseURI),get=async path=>{const res=await fetch(new URL(path,base),{signal,cache:'no-cache'});if(!res.ok)throw Error('joint AI asset '+res.status);return res}
   const manifest=await (await get('manifest.json')).json(),entry=manifest.models?.[spec.kind]
   if(manifest.schema!==1||!specialistGate(entry,spec))return null
-  const neutral=entry.layout==='region-heatmaps-v2'
+  const cascade=entry.layout==='region-cascade-v3',neutral=cascade||entry.layout==='region-heatmaps-v2'
   const bytes=await (await get(entry.file)).arrayBuffer()
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
   if(hash!==entry.sha256||signal?.aborted)throw Error('Joint AI model verification failed')
   const ort=await import(new URL('vendor/ort.min.mjs',base).href)
   ort.env.wasm.wasmPaths=new URL('vendor/',base).href;ort.env.wasm.numThreads=1
   const session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm'],graphOptimizationLevel:'all'})
-  if(signal?.aborted||session.inputNames.length!==1||session.inputNames[0]!=='image'||!session.outputNames.includes('heatmaps')){await session.release();throw Error('Joint AI model contract mismatch')}
+  if(signal?.aborted||session.inputNames.length!==1||session.inputNames[0]!=='image'||!(cascade?['presence','points'].every(k=>session.outputNames.includes(k)):session.outputNames.includes('heatmaps'))){await session.release();throw Error('Joint AI model contract mismatch')}
   const canvas=document.createElement('canvas');canvas.width=canvas.height=192
   const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),plane=192*192,data=new Float32Array(3*plane)
   let closed=false
   return {
    requiresSide:neutral,
-   async run(input,selected){
+   async run(input,selected,roi){
     if(closed)return null
-    const k=192/Math.max(input.width,input.height),w=input.width*k,h=input.height*k,x=(192-w)/2,y=(192-h)/2
-    ctx.fillStyle='#808080';ctx.fillRect(0,0,192,192);ctx.drawImage(input,x,y,w,h)
+    const crop=cascade&&roi?roi:{x:0,y:0,w:input.width,h:input.height}
+    const k=192/Math.max(crop.w,crop.h),w=crop.w*k,h=crop.h*k,x=(192-w)/2,y=(192-h)/2
+    const map={x:x-crop.x*k,y:y-crop.y*k,w:input.width*k,h:input.height*k,iw:input.width,ih:input.height}
+    ctx.fillStyle='#808080';ctx.fillRect(0,0,192,192);ctx.drawImage(input,crop.x,crop.y,crop.w,crop.h,x,y,w,h)
     const rgba=ctx.getImageData(0,0,192,192).data,mean=[.485,.456,.406],sd=[.229,.224,.225]
     for(let c=0;c<3;c++)for(let i=0;i<plane;i++)data[c*plane+i]=(rgba[i*4+c]/255-mean[c])/sd[c]
     const result=await session.run({image:new ort.Tensor('float32',data,[1,3,192,192])}),out=result.heatmaps
     try{
+     if(cascade){
+      if(result.presence?.dims.join(',')!=='1,1'||result.points?.dims.join(',')!==[1,spec.ids.length,2].join(','))throw Error('Joint cascade output dimensions')
+      return cascadeDecode(result.presence.data,result.points.data,spec,map,entry.threshold,selected)
+     }
      if(!out||out.dims.join(',')!==[1,(neutral?1:2)*spec.ids.length,48,48].join(','))throw Error('Joint AI heatmap dimensions')
-     return specialistDecode(out.data,spec,{x,y,w,h,iw:input.width,ih:input.height},entry.threshold,selected,neutral)
+     return specialistDecode(out.data,spec,map,entry.threshold,selected,neutral)
     }finally{for(const v of Object.values(result))v.dispose?.()}
    },
    close(){if(!closed){closed=true;Promise.resolve(session.release()).catch(console.warn)}}
@@ -144,8 +178,8 @@ import bones from './bones.js'
   side.setAttribute('aria-label','Bên cơ thể');side.value=sideControl?.value||''
   for(const el of [side,action,reset])el.style.cssText='font:600 12px system-ui;color:white;background:#263b49;border:1px solid #7b929e;border-radius:8px;padding:9px;min-height:36px;cursor:pointer'
   action.type=reset.type='button';action.textContent='Đặt mốc';reset.textContent='Tìm lại';bar.append(side,action,reset);article.append(bar)
-  let previous=null,points=null,lockedSide='',manual=false,taps=null,attempt=0,lastPose=0,lastFrame=0,flowReady=false,frameCanvas=null,pad=document.createElement('canvas'),transform=null,view=null,status='Đưa vùng khớp và hai đoạn liền kề vào khung'
-  const clear=()=>{previous=points=null;lockedSide='';manual=false;taps=null;lastPose=lastFrame=0;flowReady=false;attempt=0;action.textContent='Đặt mốc';status='Đang tìm khớp cận cảnh…'}
+  let previous=null,points=null,candidate=null,generation=0,scan=0,lockedSide='',manual=false,taps=null,attempt=0,lastPose=0,lastFrame=0,flowReady=false,frameCanvas=null,pad=document.createElement('canvas'),transform=null,view=null,status='Đưa vùng khớp và hai đoạn liền kề vào khung'
+  const clear=()=>{generation++;candidate=null;scan=0;previous=points=null;lockedSide='';manual=false;taps=null;lastPose=lastFrame=0;flowReady=false;attempt=0;action.textContent='Đặt mốc';status='Đang tìm khớp cận cảnh…'}
   let specialist=null,specialistState='loading',disposed=false,lastInference=0,inferenceMs=0
   const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),8000)
   openJointSpecialist(spec,abort.signal).then(model=>{
@@ -178,7 +212,7 @@ import bones from './bones.js'
     if(specialist.requiresSide&&!side.value)return {handled:true,result:null}
     if(now-lastInference<Math.max(70,inferenceMs*1.25)&&(flowReady||!points))return {handled:true,result:null}
     lastInference=now
-    try{const t=performance.now(),result=await specialist.run(input,side.value||lockedSide);inferenceMs=inferenceMs*.65+(performance.now()-t)*.35;return {handled:true,result}}catch(e){
+    try{const t=performance.now(),epoch=generation,roi=points&&flowReady&&++scan%5!==0?jointROI(points,input.width,input.height):null,result=await specialist.run(input,side.value||lockedSide,roi);inferenceMs=inferenceMs*.65+(performance.now()-t)*.35;return {handled:true,result:epoch===generation&&!disposed?result:null}}catch(e){
      console.warn('Joint AI inference failed',e);specialist?.close();specialist=null;specialistState='missing';clear();action.hidden=false;action.style.display='';return {handled:false}
     }
    },
@@ -220,12 +254,26 @@ import bones from './bones.js'
     if(detected){
      if(points&&goodFlow&&detectedSide===lockedSide&&detected.some((p,i)=>Math.hypot((p.x-flow[i].x)*img.w,(p.y-flow[i].y)*img.h)>img.w*.20))detected=null
     }
+    // Require two coherent AI observations for acquisition/reacquisition. A
+    // single hallucinated landmark set must not attach the anatomy.
+    if(detected&&!points){
+     const consistent=candidate&&candidate.side===detectedSide&&now-candidate.time<450&&detected.every((p,i)=>Math.hypot((p.x-candidate.pts[i].x)*img.w,(p.y-candidate.pts[i].y)*img.h)<Math.max(img.w,img.h)*.14)
+     candidate={side:detectedSide,time:now,pts:detected}
+     if(!consistent)detected=null
+    }
     if(detected){
-     points=detected.map((p,i)=>goodFlow?{...p,x:flow[i].x*.35+p.x*.65,y:flow[i].y*.35+p.y*.65}:p)
+     candidate=null
+     points=detected.map((p,i)=>{
+      const old=goodFlow?flow[i]:points?.[i]
+      if(!old||detectedSide!==lockedSide)return p
+      const speed=Math.hypot((p.x-old.x)*img.w,(p.y-old.y)*img.h)/Math.max(img.w,img.h)
+      const gain=Math.min(.95,Math.max(.52,.52+speed*6))
+      return {...p,x:old.x+(p.x-old.x)*gain,y:old.y+(p.y-old.y)*gain,z:old.z+(p.z-old.z)*gain}
+     })
      lockedSide=detectedSide;lastPose=now;status=result?.specialist?'AI khớp chuyên biệt · tự động (2D)':'AI toàn thân dự phòng · tự động'
-    }else if(goodFlow&&(manual||now-lastPose<650)){points=flow;status=manual?'Theo dõi theo mốc · ước tính 2D':'Theo dõi chuyển động cục bộ'}
+    }else if(goodFlow&&(manual||now-lastPose<450)){points=flow;status=manual?'Theo dõi theo mốc · ước tính 2D':'Theo dõi chuyển động cục bộ'}
     else if(points&&!previous){status='Đang khóa mốc theo hình ảnh…'}
-    else if(!taps){points=null;lockedSide='';if(manual){manual=false;action.textContent='Đặt mốc';status='Mất mốc. Chạm Đặt mốc hoặc giữ camera ổn định'}else status=specialist?'AI khớp: chưa nhận diện đủ điểm. Giữ vùng khớp trong khung':'Chưa đủ mốc. Đưa khớp vào khung hoặc chọn Đặt mốc'}
+    else if(!taps){points=null;lockedSide='';if(manual){manual=false;action.textContent='Đặt mốc';status='Mất mốc. Chạm Đặt mốc hoặc giữ camera ổn định'}else status=candidate&&now-candidate.time<450?'Đang xác nhận khớp…':specialist?'AI khớp: chưa nhận diện đủ điểm. Giữ vùng khớp trong khung':'Chưa đủ mốc. Đưa khớp vào khung hoặc chọn Đặt mốc'}
     previous=img;lastFrame=now
     if(!points||taps)return {landmarks:[],localRegion:true}
     const landmarks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0})),offset=lockedSide==='r'?1:0
