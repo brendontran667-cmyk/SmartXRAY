@@ -103,6 +103,7 @@ export async function adaptive(kind,video,gl){
  return {
   close(){closed=true;main.close();trial?.close()},
   get gpu(){return !!main.gpu},
+  get light(){return kind==='pose'&&light},
   async run(frame,time){
    const worker=main,reference=worker.run(frame,time,false)
    worker.running=reference

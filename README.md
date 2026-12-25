@@ -136,15 +136,17 @@ Chạy node scan-test.cjs khi đang phục vụ docs trên cổng 3100 để ki�
 
 Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc độ của thiết bị trong worker, còn video và mô hình được vẽ theo từng khung hình camera trên trình duyệt hỗ trợ requestVideoFrameCallback. stabilizer.js nối hai nhịp này.
 
-- Lọc rung kiểu One Euro cho từng mốc: lọc mạnh khi đứng yên, nhẹ khi di chuyển, tính theo thời gian thực nên vẫn hoạt động khi AI chậm.
-- Dự đoán ngắn theo vận tốc giữa hai lần nhận diện, không ngoại suy khi đứng yên. Video được trễ tối đa 60 ms để khớp với kết quả AI, và không trễ thêm khi AI đủ nhanh.
+- Mỗi mốc giữ các lần nhận diện gần nhất kèm thời điểm. Vị trí vẽ được đọc từ một đường thẳng khớp với các lần nhận diện quanh thời điểm của khung hình: rộng khi đứng yên để lọc rung, hẹp khi di chuyển để bám sát.
+- Hình camera được trễ một số khung cố định, tối đa khoảng 170 ms, sao cho mỗi khung nằm giữa hai lần nhận diện. Nhờ vậy ứng dụng không phải đoán trước vị trí rồi sửa lại, vốn là nguyên nhân chính làm mô hình giật. Đếm theo khung thay vì mili giây giúp không lặp hoặc bỏ khung.
+- Bàn tay được nhận hoặc bỏ cả bàn, không xét từng ngón, nên ngón tay không bị kéo dài khi vẫy nhanh.
 - Khi mất dấu, giữ mô hình từ 0,45 đến 0,85 giây tùy tốc độ AI, sau đó mờ dần trong 0,35 giây rồi ẩn. Dòng trạng thái báo Đang tìm, Đang bám hoặc Tạm mất dấu.
 - Bỏ qua một mốc nhảy bất thường, và giữ đúng bên trái phải khi AI đổi nhầm trong thời gian ngắn.
 
 - AI bắt đầu bằng bộ xử lý thường. Nếu máy có card đồ họa, ứng dụng thử thêm trên card trong worker thứ hai với cùng khung hình, và chỉ chuyển sang khi kết quả khớp và nhanh hơn ít nhất 25%.
 - Tư thế dùng MediaPipe Pose Landmarker Full (docs/pose-full.task) vì bản Lite rung mạnh khi chỉ thấy nửa người trên. Máy cần hơn 130 ms cho mỗi khung sẽ tự chuyển về bản Lite (docs/pose.task). Nguồn: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
-- Bộ lọc tách chuyển động chung của cơ thể khỏi chuyển động riêng của từng khớp, nên khi người dùng di chuyển, mô hình đi theo mà các khớp ít rung lệch nhau.
 - Vùng Bàn tay và cổ tay bám cùng lúc hai bàn tay, mỗi tay giữ danh tính và bên trái phải riêng.
+
+Để đo trên thiết bị thật, mở trang với ?measure ở cuối địa chỉ rồi chọn một vùng. Bảng nhỏ cho biết số hình mỗi giây, thời gian AI và độ trễ. Nút Tải báo cáo đo lưu thời gian và tọa độ khớp của phút gần nhất, không lưu hình ảnh và không gửi đi đâu.
 
 Kiểm tra logic bằng node stabilizer-test.mjs. Khi đang phục vụ docs trên cổng 3100, chạy node stability-test.cjs để đo số lần chớp tắt, độ rung và độ lệch với bộ nhận diện giả lập có nhiễu. Đặt URL để đo bản dựng khác, LATENCY để giả lập máy chậm và REPORT=1 để chỉ in số liệu. Đây không phải số đo trên điện thoại thật.
 
