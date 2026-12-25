@@ -148,3 +148,6 @@ section button{color:#344b57}
 #useWarning .warning-note{border-top:1px solid rgba(174,132,61,.22);padding-top:8px;font-weight:650}
 @media(max-width:820px){main{padding:8px;gap:8px}article{border-radius:18px}aside{border-radius:18px;padding:14px 16px 58px}}
 @media(max-height:520px) and (orientation:landscape){main{padding:8px;gap:8px}aside{border-radius:14px}}
+
+#clinicGrid button{white-space:normal;width:100%;min-width:0}
+#clinicGrid strong,#clinicGrid small{display:block;max-width:100%;overflow-wrap:anywhere}
