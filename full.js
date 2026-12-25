@@ -1,3 +1,4 @@
+import {faceFit,matchHands} from './detail-fit.js'
 import catalog from './catalog.js'
 import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
@@ -461,10 +462,12 @@ export function wholeBody(head,torso,material,update,warp){
    group.position.copy(box.getCenter(new V())).multiplyScalar(-group.scale.x)
   }
  }
+ const fingerRigs={}
  let handRig=null
  const anchor=new T.Group()
  anchor.matrixAutoUpdate=false
- function track(lm,point,root,r,cam,dt,net,offset,partial,handData){
+ function track(lm,point,root,r,cam,dt,net,offset,partial,handData,details){
+  for(const rig of Object.values(fingerRigs))rig.hide()
   handRig?.hide()
   const picked=matches.value?entries[+matches.value]:null
   let rigVisible=false
@@ -483,18 +486,32 @@ export function wholeBody(head,torso,material,update,warp){
     p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
    }
   }
+  const project=p=>{const v=point(p);v.x+=offset?.x||0;v.y+=offset?.y||0;return v}
+  const face=root&&details&&faceFit(details.face,project,points)
+  const hands=root&&details?matchHands(details.hands,project,points):{}
   const rig=buildLimbRig(T,joints,partial==='hand'?null:root,points,limbRests,heelRest,partial,limbMatrices)
   const poses=rig.poses
   anchor.userData.poses=poses;anchor.userData.limbWarps=rig.warps
   anchor.userData.torsoWarp=root&&partial!=='local'&&partial!=='hand'?warp:null
-  const headPose=root&&points[7]&&points[8]?headTransform(root,points[7],points[8],points[0]):null
+  const headPose=face||(root&&points[7]&&points[8]?headTransform(root,points[7],points[8],points[0]):null)
+  for(const [side,data] of Object.entries(hands)){
+   data.frames=handJointFrames(T,fingerBones,data)
+   const rest=handRest[side],zone='hand.'+side,base=poses.get(zone)
+   if(!data.frames||!base){delete hands[side];continue}
+   const palette=handPalette(T,rest,data.frames,root,handMatrices[side])
+   if(palette){
+    palette[19].copy(root).invert().multiply(base)
+    handMatrices[side]=palette
+    rig.warps.set(zone,{rest,matrices:palette,side})
+   }
+  }
   group.children.forEach((base,i)=>{
    const m=ar.children[i]
    m.renderOrder=base.renderOrder
    const {key,side}=m.userData
    let valid=!!root
    if(partial==='hand')valid=valid&&['hand','handM','wrist'].includes(key)&&!!side
-   if(partial&&['head','brain','face'].includes(key))valid=!!(points[7]&&points[8])
+   if(partial&&['head','brain','face'].includes(key))valid=!!headPose
    if(partial==='local'&&!side&&!['head','brain','face'].includes(key))valid=false
    if(partial==='upper'&&key==='hip'||partial==='lower'&&key==='neck')valid=false
    const segment=limbSegmentKey(key,binding),zone=segment+'.'+side
@@ -506,7 +523,16 @@ export function wholeBody(head,torso,material,update,warp){
    m.visible=tracked&&base.visible
    if(key==='hand'){
     const single=picked?.mesh===base
-    if(partial==='hand'&&tracked){
+    if(hands[side]&&tracked){
+     const selected=single?handBoneEnd(picked.name):null
+     if(base.visible&&(!single||selected!==null)){
+      const fingers=fingerRigs[side]??=createArticulatedHand(T,fingerBones)
+      if(!fingers.group.parent)ar.add(fingers.group)
+      rigVisible=fingers.update(hands[side],base.material,selected)||rigVisible
+     }
+     if(single)m.visible=m.visible&&selected===null
+     else m.geometry.setDrawRange(0,entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null).reduce((sum,e)=>sum+e.small,0))
+    }else if(partial==='hand'&&tracked){
      const selected=single?handBoneEnd(picked.name):null
      if(base.visible&&!handRig){handRig=createArticulatedHand(T,fingerBones);ar.add(handRig.group)}
      if(base.visible&&handRig&&(!single||selected!==null))rigVisible=handRig.update(handData,base.material,selected)
@@ -519,6 +545,7 @@ export function wholeBody(head,torso,material,update,warp){
    if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,partial==='hand'&&key==='wrist');m.material.depthWrite=base.material.depthWrite}
    if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
+  if(details)details.fitted=(face?' · Mặt':'')+(Object.keys(hands).length?' · Bàn tay':'')
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
   net.render(r,ar,cam,anchor,!!root)
   return rigVisible||group.children.some((_,i)=>ar.children[i].visible)

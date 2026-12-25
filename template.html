@@ -185,7 +185,7 @@ async function openRegion(name,free=false){
   netRegion.value=target;netRegion.dispatchEvent(new Event("change",{bubbles:true}));
  }
  const netSolo=$("#netSolo");if(netSolo)netSolo.checked=false;
- if(!resume)document.querySelectorAll("#networks input").forEach(input=>{input.checked=true;input.dispatchEvent(new Event("input",{bubbles:true}));});
+ if(!resume&&/mạch|thần kinh/.test(n))document.querySelectorAll("#networks input").forEach(input=>{input.checked=true;input.dispatchEvent(new Event("input",{bubbles:true}));});
  if(mode==="body"){
   const system=$("#system");
   const target=/bụng trên|gan mật|tụy/.test(n)?"Bụng trên · gan mật tụy":/bụng dưới|ruột/.test(n)?"Bụng dưới · ruột và chậu":/thận|tiết niệu/.test(n)?"Thận · tiết niệu":/mạch lớn/.test(n)?"Mạch lớn":/thành bụng/.test(n)?"Thành bụng":/bụng/.test(n)?"Bụng tổng quát":/tim|phổi|ngực|hô hấp/.test(n)?"Lồng ngực · tim phổi":"Ngoại tổng quát";

@@ -116,7 +116,7 @@ export function bodyViewer(material,update,head){
   }
   pose.userData.found=pose.visible
   pose.userData.torsoWarp=pose.visible?warp:null
-  if(full){return whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset,solution?.partial)}
+  if(full){return whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset,solution?.partial,null,result?.details)}
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }

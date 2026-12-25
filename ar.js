@@ -318,7 +318,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   return material
  })
  for(const m of eye.children)m.material=arMaterials[m.userData.layer]
- let shapeJaw,faceRig,geometryReady,running
+ let shapeJaw,faceRig,geometryReady,running,detailPool
  const back=$('#back')
  const layers=[0,1,2].map(i=>scene.children.find(m=>m.userData.layer===i))
  const overlay=$('#expression'),ctx=overlay.getContext('2d')
@@ -388,6 +388,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const toggle=$('#scanToggle'),panel=$('#scanPanel'),facing=$('#scanFacing')
  let manual=false
  function stop(message=''){
+ detailPool?.close();detailPool=null
  scan.stop();panel.hidden=true;manual=false
  toggle.textContent='◎ Quét tự do';toggle.setAttribute('aria-pressed','false')
  video.style.transform=video.style.objectFit=''
@@ -463,6 +464,12 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
+ if(body.full&&!localJoint&&!handOnly){
+  parallel(['face','hand']).then(worker=>{
+   if(session!==id)worker.close()
+   else detailPool=worker
+  }).catch(console.warn)
+ }
  let pendingRatio=0,inputLimit=localJoint?512:720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
  function schedule(){
   if(id!==session)return
@@ -484,6 +491,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  capture.drawImage(video,0,0);if(++exposureTick%5===0){probeCtx.drawImage(raw,0,0,32,24);const pixels=probeCtx.getImageData(0,0,32,24).data;let shadows=0;for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)shadows++;const ratio=shadows/(pixels.length/4);exposureFilter=ratio>.38?'brightness(1.28) contrast(1.06)':ratio>.2?'brightness(1.14) contrast(1.03)':'none'}small.filter=exposureFilter;small.drawImage(raw,0,0,input.width,input.height);small.filter='none'
  if((pose||localJoint)&&!handOnly){
+ const details=detailPool?.run(input,now,true).catch(()=>{if(id===session){detailPool?.close();detailPool=null}})
  let specialty=localJoint?await localJoint.infer(input,now):null
  if(id!==session)return
  if(specialty?.handled&&pose){pose.close();pose=null;running=null}
@@ -500,6 +508,14 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  if(id!==session)return
  if(poseInput)result??=pose.detectForVideo(poseInput,now)
+ if(details){
+  const pair=await details
+  if(id!==session)return
+  if(pair&&result){
+   history=smoothHands(history,pair[1].landmarks||[],Math.max(1,now-timestamp))
+   result.details={face:pair[0],hands:history}
+  }
+ }
  if(localJoint)result=localJoint.track(result,input,now)
  const current=result?.landmarks?.[0],dt=Math.max(1,now-timestamp)
  if(!localJoint&&current?.length){
@@ -515,7 +531,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  ctx.clearRect(0,0,w,H)
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
  localJoint?.draw(ctx,w,H,vw,vh,k)
- timestamp=now;state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
+ timestamp=now;state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp'+(result.details?.fitted||''):'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  }else{
  const trackHands=handOnly||$('#hands').checked||mode.value==='finger'
  let result
