@@ -92,7 +92,8 @@ export function bodyViewer(material,update,head){
  function track(result,cam,point,r,dt,net){
   const lm=result.landmarks[0]
   const ids=[11,12,23,24]
-  const solution=lm&&ids.every(i=>lm[i].visibility>.45)&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full)
+  const complete=lm&&ids.every(i=>lm[i].visibility>.62&&lm[i].x>=0&&lm[i].x<=1&&lm[i].y>=0&&lm[i].y<=1)
+  const solution=complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||(!full&&partialFit(lm,point,fit.values(),false))
   warp.update(solution?.shape,dt)
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
