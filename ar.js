@@ -106,7 +106,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  state.hidden=false;state.classList.add('busy');state.textContent='Đang mở camera và bộ theo dõi…';button.textContent='Đang tải…'
  try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('HTTPS')
- const stream=await(window.smartXrayPendingStream||navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode||'environment'},width:{ideal:960},height:{ideal:720}},audio:false}));window.smartXrayPendingStream=null;const videoTrack=stream.getVideoTracks()[0];try{const caps=videoTrack.getCapabilities?.(),advanced=[];if(caps?.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});if(caps?.exposureMode?.includes('continuous'))advanced.push({exposureMode:'continuous'});if(advanced.length)await videoTrack.applyConstraints({advanced})}catch{}
+ const stream=await(window.smartXrayPendingStream||navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode||'environment'},width:{ideal:640},height:{ideal:480}},audio:false}));window.smartXrayPendingStream=null;const videoTrack=stream.getVideoTracks()[0];try{const caps=videoTrack.getCapabilities?.(),advanced=[];if(caps?.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});if(caps?.exposureMode?.includes('continuous'))advanced.push({exposureMode:'continuous'});if(advanced.length)await videoTrack.applyConstraints({advanced})}catch{}
  if(id!==session)return stream.getTracks().forEach(t=>t.stop())
  video.srcObject=stream
  stream.getVideoTracks()[0].onended=()=>{if(id===session)stop('Camera đã ngắt')}
@@ -236,7 +236,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  }
  window.addEventListener('pagehide',()=>stop())
- const flip=$('#flipCamera');if(flip)flip.onclick=()=>{const restart=active;if(restart)button.click();const currentFacing=window.smartXrayFacingMode||'environment';window.smartXrayFacingMode=currentFacing==='environment'?'user':'environment';flip.textContent=window.smartXrayFacingMode==='environment'?'Camera trước':'Camera sau';const request=navigator.mediaDevices?.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:960},height:{ideal:720}},audio:false});window.smartXrayPendingStream=request;request?.catch(()=>{if(window.smartXrayPendingStream===request)window.smartXrayPendingStream=null});if(restart)button.click();else button.click()}
+ const flip=$('#flipCamera');if(flip)flip.onclick=()=>{const restart=active;if(restart)button.click();const currentFacing=window.smartXrayFacingMode||'environment';window.smartXrayFacingMode=currentFacing==='environment'?'user':'environment';flip.textContent=window.smartXrayFacingMode==='environment'?'Camera trước':'Camera sau';const request=navigator.mediaDevices?.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:640},height:{ideal:480}},audio:false});window.smartXrayPendingStream=request;request?.catch(()=>{if(window.smartXrayPendingStream===request)window.smartXrayPendingStream=null});if(restart)button.click();else button.click()}
  function paint(f,h,dt){
  const w=canvas.clientWidth,H=canvas.clientHeight,vw=video.videoWidth,vh=video.videoHeight
  const scale=Math.max(w/vw,H/vh),W=vw*scale,B=vh*scale
