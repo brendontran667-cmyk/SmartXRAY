@@ -44,6 +44,29 @@ for(const step of [50,200]){
  s.observe(body({25:p(.8)}),550,W,H);for(let t=550;t<900;t+=50){s.observe(body({25:p(.8)}),t,W,H);s.sample(t)}
  assert(Math.abs(s.sample(900)[25].x-.8)<.03)
 }
+// The body detector can miss a person for over half a second. That stays invisible.
+{
+ const s=stabilizer(33,{sides:true,patience:800})
+ let t=0
+ for(;t<2000;t+=100){s.observe(body({11:p(.6,.4),12:p(.4,.4)}),t,W,H);s.sample(t)}
+ for(const end=t+700;t<end;t+=100){s.observe(null,t,W,H);assert(s.sample(t)[11].fade>.9,'a short miss is visible')}
+ for(const end=t+800;t<end;t+=100){s.observe(null,t,W,H);s.sample(t)}
+ assert.equal(s.sample(t)[11],null)
+}
+// When the whole body moves, noise between joints stays small.
+{
+ let seed=9
+ const noise=()=>((seed=seed*16807%2147483647)/2147483647-.5)*.012
+ const s=stabilizer(33),ids=[0,7,8,11,12,13,14,23,24]
+ let raw=0,out=0
+ for(let t=0;t<8000;t+=60){
+  const x=.5+.15*Math.sin(t/400),e=ids.map(noise)
+  s.observe(body(Object.fromEntries(ids.map((k,i)=>[k,p(x+i*.02+e[i],.2+i*.07)]))),t,W,H)
+  const r=s.sample(t)
+  if(t>2000){raw+=(e[3]-e[4])**2;out+=(r[11].x-r[12].x+.02)**2;assert(Math.abs(r[11].x-x-.06)<.02)}
+ }
+ assert(Math.sqrt(out/raw)<.6,'joints shake during motion')
+}
 // Briefly exchanged legs stay on their side; a lasting exchange is followed.
 {
  const legs=flip=>body(Object.fromEntries([23,25,27].flatMap((k,i)=>[[k+flip,p(.35,.4+i*.2)],[k+1-flip,p(.6,.4+i*.2)]])))

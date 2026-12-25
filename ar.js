@@ -465,7 +465,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
  let outline=null
- const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true})
+ const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true,patience:800})
  let shadow=0,busy=false,shownAt=0,latency=0,recent=[],ceiling=Math.min(devicePixelRatio,1.25)
  let pendingRatio=0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
  function schedule(){
