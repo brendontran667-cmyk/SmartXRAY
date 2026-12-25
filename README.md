@@ -134,6 +134,13 @@ Chạy node scan-test.cjs khi đang phục vụ docs trên cổng 3100 để ki�
 
 ## Bám chuyển động
 
-Chế độ tự động xử lý theo khung hình video mới trên trình duyệt hỗ trợ requestVideoFrameCallback. Bộ lọc giảm rung thích ứng theo độ dịch chuyển, không cộng thêm bước làm trễ riêng cho thân.
+Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc độ của thiết bị trong worker, còn video và mô hình được vẽ theo từng khung hình camera trên trình duyệt hỗ trợ requestVideoFrameCallback. stabilizer.js nối hai nhịp này.
+
+- Lọc rung kiểu One Euro cho từng mốc: lọc mạnh khi đứng yên, nhẹ khi di chuyển, tính theo thời gian thực nên vẫn hoạt động khi AI chậm.
+- Dự đoán ngắn theo vận tốc giữa hai lần nhận diện, không ngoại suy khi đứng yên. Video được trễ tối đa 180 ms để khớp với kết quả AI.
+- Khi mất dấu, giữ mô hình từ 0,45 đến 0,85 giây tùy tốc độ AI, sau đó mờ dần trong 0,35 giây rồi ẩn. Dòng trạng thái báo Đang tìm, Đang bám hoặc Tạm mất dấu.
+- Bỏ qua một mốc nhảy bất thường, và giữ đúng bên trái phải khi AI đổi nhầm trong thời gian ngắn.
+
+Kiểm tra logic bằng node stabilizer-test.mjs. Khi đang phục vụ docs trên cổng 3100, chạy node stability-test.cjs để đo số lần chớp tắt, độ rung và độ lệch với bộ nhận diện giả lập có nhiễu. Đặt URL để đo bản dựng khác, LATENCY để giả lập máy chậm và REPORT=1 để chỉ in số liệu. Đây không phải số đo trên điện thoại thật.
 
 Trong Quét tự do, căn mô hình, bật kính soi và đặt kính lên vùng có họa tiết ổn định trước khi bật Bám vùng ảnh đã căn. Nếu tắt kính, vùng bám ban đầu ở giữa màn hình. Theo dõi 2D ước tính dịch chuyển, xoay và tỷ lệ. Khi mất dấu, mô hình dừng ở vị trí cuối. Căn lại và bật lại công tắc. Vải, bóng đổ và vật che có thể làm sai vị trí. Không dùng để xác định vị trí giải phẫu thực tế.

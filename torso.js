@@ -1,4 +1,5 @@
 import {Vector3,Matrix4} from 'three'
+import {inFrame} from './stabilizer.js'
 const storageKey='smartxray-torso-v1'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 export function torsoFit(){
@@ -101,16 +102,19 @@ export function torsoWarp(){
 }
 
 // Infer the reference frame from one visible pair. Never invent distal joints.
-export function partialFit(lm,point,v,full,region='',strict=false){
+export function partialFit(lm,point,v,full,region='',strict=false,preferred=''){
  if(!lm)return
  const torso=[[11,12,344,113],[23,24,196,-410]]
  const upper=[[11,13,285],[12,14,285],[13,15,250],[14,16,250],[15,19,150],[16,20,150]]
  const lower=[[23,25,430],[24,26,430],[25,27,364],[26,28,364],[27,31,165],[28,32,165]]
  const n=region.toLowerCase()
  const priority=/cổ chân/.test(n)?lower.slice(4).concat(lower.slice(2,4)):/bàn chân/.test(n)?lower.slice(4):/gối/.test(n)?lower.slice(0,4):/chân|đùi|hông|chi dưới/.test(n)?lower:/khuỷu|cánh tay|cẳng tay|vai|chi trên/.test(n)?upper:[]
- const pairs=/cột sống/.test(n)?torso:strict?priority:full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
+ const candidates=/cột sống/.test(n)?torso:strict?priority:full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
+ // Stay on the pair already in use. Another pair gives a slightly different scale and
+ // rotation, so switching back and forth makes the model jump.
+ const pairs=candidates.filter(p=>p[0]+'-'+p[1]===preferred).concat(candidates)
  for(const [i,j,width,y] of pairs){
-  if(![i,j].every(k=>lm[k]?.visibility>.5&&lm[k].x>=0&&lm[k].x<=1&&lm[k].y>=0&&lm[k].y<=1))continue
+  if(![i,j].every(k=>lm[k]?.visibility>.5&&inFrame(lm[k])))continue
   const a=point(lm[i]),b=point(lm[j])
   const axis=b.clone().sub(a);axis.z=0
   if(axis.length()<12)continue
@@ -120,6 +124,6 @@ export function partialFit(lm,point,v,full,region='',strict=false){
   const center=a.lerp(b,.5).addScaledVector(up,-(y||0)*scale)
   const p=(dx,dy)=>center.clone().addScaledVector(x,dx*scale).addScaledVector(up,dy*scale)
   const result=fitMatrix([p(-172,113),p(172,113),p(-98,-410),p(98,-410)],v)
-  if(result)return {...result,partial:i===11&&j===12?'upper':i===23&&j===24?'lower':'local'}
+  if(result)return {...result,pair:i+'-'+j,partial:i===11&&j===12?'upper':i===23&&j===24?'lower':'local'}
  }
 }

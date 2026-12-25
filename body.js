@@ -1,6 +1,7 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
 import {torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
+import {inFrame} from './stabilizer.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
 const colors=['#e4d8bb','#be434b','#e68887','#9b4445','#f19a87','#fac375','#994564','#bc6662','#ead8b5','#e7d7bd','#9bcaca','#df4550','#ec9a83','#c57467','#a84447','#b44f48','#bf5046','#c95850','#96b550']
@@ -92,8 +93,9 @@ export function bodyViewer(material,update,head){
  function track(result,cam,point,r,dt,net){
   const lm=result?.landmarks?.[0]
   const ids=[11,12,23,24]
-  const complete=lm&&ids.every(i=>lm[i].visibility>.62&&lm[i].x>=0&&lm[i].x<=1&&lm[i].y>=0&&lm[i].y<=1)
-  const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion)
+  const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
+  const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair)
+  pose.userData.pair=solution?.pair
   warp.update(solution?.shape,dt)
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
@@ -120,7 +122,7 @@ export function bodyViewer(material,update,head){
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
- function trackHand(hand,side,point,r,cam,dt,net){
+ function trackHand(hand,side,point,r,cam,dt,net,{fade=1,held=false}={}){
   if(!hand||hand.length!==21||!hand.every(p=>[p.x,p.y,p.z].every(Number.isFinite))){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},false);return false}
   const right=side==='r',offset=right?1:0
   const lm=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0}))
@@ -144,7 +146,7 @@ export function bodyViewer(material,update,head){
   const translated=new T.Vector3().copy(a).applyMatrix4(root)
   root.elements[12]+=wrist.x-translated.x;root.elements[13]+=wrist.y-translated.y;root.elements[14]+=-translated.z
   const points=hand.map(point),depth=points[0].z
-  for(const p of points)p.z=(p.z-depth)*.42
+  for(const p of points){p.z=(p.z-depth)*.42;p.fade=fade;p.held=held}
   return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand',{points,side})
  }
  return {

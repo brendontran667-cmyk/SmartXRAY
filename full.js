@@ -1,5 +1,6 @@
 import {settings,frameUI} from './trauma.js'
 import {faceFit,matchHands} from './detail-fit.js'
+import {inFrame} from './stabilizer.js'
 import catalog from './catalog.js'
 import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
@@ -475,7 +476,7 @@ export function wholeBody(head,torso,material,update,warp){
   const skin=matrices?{rest,matrices,side:handData.side}:null
   anchor.userData.handWarp=skin
   anchor.userData.handWarpRequired=partial==='hand'
-  const points=root&&lm?lm.map(p=>p&&p.visibility>.42&&[p.x,p.y,p.z].every(Number.isFinite)&&p.x>=-.03&&p.x<=1.03&&p.y>=-.03&&p.y<=1.03?point(p):null):[]
+  const points=root&&lm?lm.map(p=>p?.visibility>.42&&inFrame(p)?Object.assign(point(p),{fade:p.fade??1,held:!!p.held}):null):[]
   if(root){
    const z=points[11]&&points[12]?(points[11].z+points[12].z)/2:points.find(Boolean)?.z||0
    for(const p of points)if(p){

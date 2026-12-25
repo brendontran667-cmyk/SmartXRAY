@@ -19,7 +19,7 @@ export function launch(){
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div></div>
- <div id="notes"></div><div id="issue" role="alert" hidden></div>`)
+ <div id="trackState" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
  const rows=[...panel.querySelectorAll('.layer')]
@@ -63,6 +63,7 @@ export function launch(){
   video.srcObject=null;video.hidden=true
   document.body.classList.remove('exam','waiting')
   $('#notes').replaceChildren();$('#issue').hidden=true
+  report('')
   settings.index=-1
  }
  window.traumaError=message=>{if(settings.index>=0){document.body.classList.remove('waiting');$('#issue').textContent=message;$('#issue').hidden=false}}
@@ -120,6 +121,15 @@ export function launch(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settings.index>=0)$('#home').click()})
  sync()
 }
+const hints=['vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','gối, cổ chân và bàn chân','hai vai hoặc hai hông']
+let phase='',since=0
+function report(next){
+ const el=$('#trackState'),now=performance.now()
+ if(next!==phase){phase=next;since=now}
+ const text=next==='tracking'?'Đang bám':next==='recovering'?'Tạm mất dấu, đang tìm lại…':next==='searching'?(now-since>2500?'Đưa '+hints[settings.index]+' vào khung hình':'Đang tìm '+hints[settings.index]+'…'):''
+ if(el.textContent===text)return
+ el.textContent=text;el.dataset.phase=next
+}
 // Window the registered atlas around joint centres using measured segment length.
 const anchors=[
  [11,13,.52,'Khớp vai','Xương cánh tay'],[11,13,0,'Đầu trên xương cánh tay','Đầu dưới xương cánh tay'],
@@ -132,29 +142,43 @@ export function frameUI(points,hand,cam,root){
  const i=settings.index,notes=$('#notes'),canvas=$('#model')
  if(i<0||!notes)return
  const masks=[],items=[]
+ let shown=0,held=true
+ // The more reliable side decides the status; each side fades on its own.
+ function use(...joints){
+  const f=Math.min(...joints.map(p=>p.fade??1))
+  shown=Math.max(shown,f)
+  if(!joints.some(p=>p.held))held=false
+  return f
+ }
  function note(p,title){
   if(settings.labels&&p)items.push([p,title])
  }
  if(root&&i===10){
+  const pair=[[11,12],[23,24]].map(p=>p.map(j=>points[j])).filter(p=>p.every(Boolean))
+  const f=pair.length?Math.max(...pair.map(p=>use(...p))):0
   const at=y=>new cam.position.constructor(0,y,0).applyMatrix4(root)
-  for(let y=-400;y<=240;y+=80)mask(at(y),at(y+100),1.08)
+  for(let y=-400;y<=240;y+=80)mask(at(y),at(y+100),1.08,f)
   note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng')
  }else if(root){
   const [a,b,r,title,end]=anchors[i]
   for(const j of hand?[0]:[0,1]){
    const p=(hand||points)[a+j],q=(hand||points)[b+j]
    if(!p||!q)continue
-   if(r)mask(p,q,r)
+   const f=use(p,q)
+   if(r)mask(p,q,r,f)
    note(p,title)
    note(r?p.clone().lerp(q,Math.min(.8,r*.73)):q,end)
    if(hand){note(hand[4],'Đốt xa ngón cái');note(hand[8],'Đốt xa ngón trỏ');note(hand[20],'Đốt xa ngón út')}
   }
  }
- function mask(a,b,r){
+ function mask(a,b,r,f){
   const radius=Math.max(16,a.distanceTo(b)*r)
-  masks.push(`radial-gradient(circle ${radius}px at ${a.x}px ${cam.top-a.y}px,#000 78%,transparent)`)
+  masks.push(`radial-gradient(circle ${radius}px at ${a.x}px ${cam.top-a.y}px,rgba(0,0,0,${f.toFixed(3)}) 78%,transparent)`)
  }
- canvas.style.maskImage=masks.join(',')||(i===10||anchors[i]?.[2]?'linear-gradient(transparent,transparent)':'none')
+ const flat=i===10||anchors[i]?.[2]?0:shown
+ canvas.style.maskImage=masks.join(',')||(flat>=1?'none':`linear-gradient(rgba(0,0,0,${flat.toFixed(3)}),rgba(0,0,0,${flat.toFixed(3)}))`)
+ notes.style.opacity=shown
+ report(!shown&&held?'searching':held?'recovering':'tracking')
  while(notes.children.length>items.length)notes.lastChild.remove()
  const used=[]
  const limit=cam.right-($('#controls').hidden?0:330)
