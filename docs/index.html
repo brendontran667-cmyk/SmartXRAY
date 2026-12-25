@@ -30,7 +30,9 @@
 #clinicGrid button:hover,#clinicGrid button:focus-visible{background:rgba(255,255,255,.96);border-color:#d5a55d}
 #clinicGrid strong,#clinicGrid small{display:block;max-width:100%;overflow-wrap:anywhere}
 #clinicBack,#clinicActions button{color:#8a642b}
-#clinicSearch{background:rgba(255,255,255,.8);border-color:rgba(101,128,143,.24);color:#283b45}</style><div id="clinicDock"><span>Khoa đang xem: <b class="dept" id="clinicCurrent">Chọn khoa</b></span><button id="clinicOther">Tra cứu khoa khác</button></div>
+#clinicSearch{background:rgba(255,255,255,.8);border-color:rgba(101,128,143,.24);color:#283b45}
+#clinicDock{top:96px;right:calc(clamp(330px,27vw,390px) + 28px)}
+@media(max-width:820px){#clinicDock{top:auto;right:10px;bottom:10px;left:10px}}</style><div id="clinicDock"><span>Khoa đang xem: <b class="dept" id="clinicCurrent">Chọn khoa</b></span><button id="clinicOther">Tra cứu khoa khác</button></div>
 <section id="clinicGate" aria-label="Chọn khoa và vùng giải phẫu">
  <div id="clinicPanel">
   <div class="eyebrow" id="clinicStep">Bắt đầu phiên tra cứu</div>
