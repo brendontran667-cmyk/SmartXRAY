@@ -144,7 +144,9 @@ export function bodyViewer(material,update,head){
   const root=dst.multiply(src.invert())
   const translated=new T.Vector3().copy(a).applyMatrix4(root)
   root.elements[12]+=wrist.x-translated.x;root.elements[13]+=wrist.y-translated.y;root.elements[14]+=-translated.z
-  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand')
+  const points=hand.map(point),depth=points[0].z
+  for(const p of points)p.z=(p.z-depth)*.42
+  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand',{points,side})
  }
  return {
   get scene(){return full?whole.scene:scene},get group(){return full?whole.group:group},
