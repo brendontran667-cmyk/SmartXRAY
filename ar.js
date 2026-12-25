@@ -21,25 +21,29 @@ import bones from './bones.js'
   return {w,h,gray,canvas:c}
  }
  // Zero-mean normalized patch matching; reject flat patches, ambiguous matches and reverse mismatch.
+
  function jointMatch(a,b,p,radius=15){
   if(!a||a.w!==b.w||a.h!==b.h)return null
   const {w,h}=a,x=Math.round(p.x*w),y=Math.round(p.y*h),half=6
   if(x<half||x>=w-half||y<half||y>=h-half)return null
-  let samples=[],sum=0,sq=0
-  for(let dy=-half;dy<=half;dy+=2)for(let dx=-half;dx<=half;dx+=2){const n=a.gray[(y+dy)*w+x+dx];samples.push([dx,dy,n]);sum+=n;sq+=n*n}
-  const count=samples.length,mean=sum/count,variance=sq-sum*mean
-  if(variance<count*20)return null
-  let best={score:-1},second=-1,results=[]
-  for(let yy=Math.max(half,y-radius);yy<=Math.min(h-half-1,y+radius);yy++)for(let xx=Math.max(half,x-radius);xx<=Math.min(w-half-1,x+radius);xx++){
-   let s=0,ss=0,cross=0
-   for(const [dx,dy,n] of samples){const z=b.gray[(yy+dy)*w+xx+dx];s+=z;ss+=z*z;cross+=(n-mean)*z}
+  const offsets=new Int32Array(49),samples=new Float32Array(49);let count=0,sum=0,sq=0
+  for(let dy=-half;dy<=half;dy+=2)for(let dx=-half;dx<=half;dx+=2){const o=dy*w+dx,n=a.gray[y*w+x+o];offsets[count]=o;samples[count++]=n;sum+=n;sq+=n*n}
+  const mean=sum/count,variance=sq-sum*mean;if(variance<count*20)return null
+  for(let i=0;i<count;i++)samples[i]-=mean
+  const minX=Math.max(half,x-radius),maxX=Math.min(w-half-1,x+radius),minY=Math.max(half,y-radius),maxY=Math.min(h-half-1,y+radius)
+  const cols=maxX-minX+1,rows=maxY-minY+1,scores=new Float32Array(cols*rows);scores.fill(-1)
+  let best=-1,bx=0,by=0
+  for(let yy=minY;yy<=maxY;yy++)for(let xx=minX;xx<=maxX;xx++){
+   let s=0,ss=0,cross=0,base=yy*w+xx
+   for(let i=0;i<count;i++){const z=b.gray[base+offsets[i]];s+=z;ss+=z*z;cross+=samples[i]*z}
    const v=ss-s*s/count;if(v<count*20)continue
-   const score=cross/Math.sqrt(variance*v);results.push({x:xx,y:yy,score})
-   if(score>best.score)best={x:xx,y:yy,score}
+   const score=cross/Math.sqrt(variance*v);scores[(yy-minY)*cols+xx-minX]=score
+   if(score>best){best=score;bx=xx;by=yy}
   }
-  for(const c of results)if(Math.hypot(c.x-best.x,c.y-best.y)>3)second=Math.max(second,c.score)
-  if(best.score<.84||best.score-second<.035)return null
-  return {...p,x:best.x/w,y:best.y/h,visibility:.9,score:best.score}
+  let second=-1
+  for(let yy=minY;yy<=maxY;yy++)for(let xx=minX;xx<=maxX;xx++)if((xx-bx)**2+(yy-by)**2>9)second=Math.max(second,scores[(yy-minY)*cols+xx-minX])
+  if(best<.84||best-second<.035)return null
+  return {...p,x:bx/w,y:by/h,visibility:.9,score:best}
  }
  function jointFlow(a,b,points){
   const mapped=points.map(p=>{
@@ -69,19 +73,19 @@ import bones from './bones.js'
 
  // Specialist models are optional, versioned and fail closed. No camera frames leave this device.
  function specialistGate(entry,spec){
-  if(!entry||entry.status!=='technical-validated'||entry.layout!=='side-heatmaps-v1'||entry.region!==spec.kind||entry.inputSize!==192||entry.heatmapSize!==48||entry.points!==spec.ids.length)return false
+  if(!entry||entry.status!=='technical-validated'||!['side-heatmaps-v1','region-heatmaps-v2'].includes(entry.layout)||entry.region!==spec.kind||entry.inputSize!==192||entry.heatmapSize!==48||entry.points!==spec.ids.length)return false
   if(!/^[a-z0-9_-]+\.onnx$/.test(entry.file||'')||!(/^[a-f0-9]{64}$/).test(entry.sha256||'')||!Number.isFinite(entry.threshold)||entry.threshold<.65||entry.threshold>.95)return false
   return ['val','test'].every(key=>{const m=entry.metrics?.[key];return m&&['left','right','negatives'].every(k=>Number.isInteger(m[k])&&m[k]>=100)&&['pck5','recallLeft','recallRight','precision','falsePositiveRate'].every(k=>Number.isFinite(m[k])&&m[k]>=0&&m[k]<=1)&&m.pck5>=.90&&m.recallLeft>=.85&&m.recallRight>=.85&&m.precision>=.95&&m.falsePositiveRate<=.05})
  }
- function specialistDecode(data,spec,map,threshold,selected=''){
+ function specialistDecode(data,spec,map,threshold,selected='',neutral=false){
   const size=48,count=spec.ids.length,area=size*size
-  if(data.length!==2*count*area)return null
+  if(data.length!==(neutral?1:2)*count*area||neutral&&!['l','r'].includes(selected))return null
   const candidates=[]
   for(let s=0;s<2;s++){
    const key=s?'r':'l';if(selected&&selected!==key)continue
    const pts=[]
    for(let i=0;i<count;i++){
-    const offset=(s*count+i)*area;let best=-1,index=-1
+    const offset=((neutral?0:s)*count+i)*area;let best=-1,index=-1
     for(let j=0;j<area;j++){const score=data[offset+j];if(Number.isFinite(score)&&score>best){best=score;index=j}}
     if(index<0||best<threshold||best>1.001)break
     const x=index%size,y=Math.floor(index/size);let sx=0,sy=0,total=0
@@ -103,6 +107,7 @@ import bones from './bones.js'
   const base=new URL('joint-ai/',document.baseURI),get=async path=>{const res=await fetch(new URL(path,base),{signal,cache:'no-cache'});if(!res.ok)throw Error('joint AI asset '+res.status);return res}
   const manifest=await (await get('manifest.json')).json(),entry=manifest.models?.[spec.kind]
   if(manifest.schema!==1||!specialistGate(entry,spec))return null
+  const neutral=entry.layout==='region-heatmaps-v2'
   const bytes=await (await get(entry.file)).arrayBuffer()
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
   if(hash!==entry.sha256||signal?.aborted)throw Error('Joint AI model verification failed')
@@ -114,6 +119,7 @@ import bones from './bones.js'
   const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),plane=192*192,data=new Float32Array(3*plane)
   let closed=false
   return {
+   requiresSide:neutral,
    async run(input,selected){
     if(closed)return null
     const k=192/Math.max(input.width,input.height),w=input.width*k,h=input.height*k,x=(192-w)/2,y=(192-h)/2
@@ -122,8 +128,8 @@ import bones from './bones.js'
     for(let c=0;c<3;c++)for(let i=0;i<plane;i++)data[c*plane+i]=(rgba[i*4+c]/255-mean[c])/sd[c]
     const result=await session.run({image:new ort.Tensor('float32',data,[1,3,192,192])}),out=result.heatmaps
     try{
-     if(!out||out.dims.join(',')!==[1,2*spec.ids.length,48,48].join(','))throw Error('Joint AI heatmap dimensions')
-     return specialistDecode(out.data,spec,{x,y,w,h,iw:input.width,ih:input.height},entry.threshold,selected)
+     if(!out||out.dims.join(',')!==[1,(neutral?1:2)*spec.ids.length,48,48].join(','))throw Error('Joint AI heatmap dimensions')
+     return specialistDecode(out.data,spec,{x,y,w,h,iw:input.width,ih:input.height},entry.threshold,selected,neutral)
     }finally{for(const v of Object.values(result))v.dispose?.()}
    },
    close(){if(!closed){closed=true;Promise.resolve(session.release()).catch(console.warn)}}
@@ -140,7 +146,7 @@ import bones from './bones.js'
   action.type=reset.type='button';action.textContent='Đặt mốc';reset.textContent='Tìm lại';bar.append(side,action,reset);article.append(bar)
   let previous=null,points=null,lockedSide='',manual=false,taps=null,attempt=0,lastPose=0,lastFrame=0,flowReady=false,frameCanvas=null,pad=document.createElement('canvas'),transform=null,view=null,status='Đưa vùng khớp và hai đoạn liền kề vào khung'
   const clear=()=>{previous=points=null;lockedSide='';manual=false;taps=null;lastPose=lastFrame=0;flowReady=false;attempt=0;action.textContent='Đặt mốc';status='Đang tìm khớp cận cảnh…'}
-  let specialist=null,specialistState='loading',disposed=false,lastInference=0
+  let specialist=null,specialistState='loading',disposed=false,lastInference=0,inferenceMs=0
   const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),8000)
   openJointSpecialist(spec,abort.signal).then(model=>{
    if(disposed){model?.close();return}
@@ -169,9 +175,10 @@ import bones from './bones.js'
    async infer(input,now){
     if(!specialist)return {handled:false}
     transform=null
-    if(points&&flowReady&&now-lastInference<90)return {handled:true,result:null}
+    if(specialist.requiresSide&&!side.value)return {handled:true,result:null}
+    if(now-lastInference<Math.max(70,inferenceMs*1.25)&&(flowReady||!points))return {handled:true,result:null}
     lastInference=now
-    try{return {handled:true,result:await specialist.run(input,side.value||lockedSide)}}catch(e){
+    try{const t=performance.now(),result=await specialist.run(input,side.value||lockedSide);inferenceMs=inferenceMs*.65+(performance.now()-t)*.35;return {handled:true,result}}catch(e){
      console.warn('Joint AI inference failed',e);specialist?.close();specialist=null;specialistState='missing';clear();action.hidden=false;action.style.display='';return {handled:false}
     }
    },
@@ -232,7 +239,7 @@ import bones from './bones.js'
     for(let i=0;i<taps.length;i++){const p=taps[i],x=w/2+(.5-p.x)*vw*k,y=h/2+(p.y-.5)*vh*k;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();ctx.fillText(String(i+1),x+10,y-10)}
     ctx.restore()
    },
-   get status(){return specialistState==='loading'?'Đang kiểm tra AI chuyên biệt · '+status:specialistState==='missing'?'Chưa có model chuyên biệt · '+status:status},
+   get status(){if(specialist?.requiresSide&&!side.value)return 'Chọn bên trái hoặc bên phải của bệnh nhân';return specialistState==='loading'?'Đang kiểm tra AI chuyên biệt · '+status:specialistState==='missing'?'Chưa có model chuyên biệt · '+status:status},
    close(){disposed=true;abort.abort();clearTimeout(deadline);specialist?.close();specialist=null;canvas.removeEventListener('pointerdown',tap,true);bar.remove();clear()}
   }
  }
@@ -375,7 +382,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
- let pendingRatio=0,inputLimit=720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
+ let pendingRatio=0,inputLimit=localJoint?512:720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
  async function frame(now){
  if(id!==session)return
  try{
@@ -390,9 +397,11 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
  }
  capture.drawImage(video,0,0);if(++exposureTick%5===0){probeCtx.drawImage(raw,0,0,32,24);const pixels=probeCtx.getImageData(0,0,32,24).data;let shadows=0;for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)shadows++;const ratio=shadows/(pixels.length/4);exposureFilter=ratio>.38?'brightness(1.28) contrast(1.06)':ratio>.2?'brightness(1.14) contrast(1.03)':'none'}small.filter=exposureFilter;small.drawImage(raw,0,0,input.width,input.height);small.filter='none'
- if(pose&&!handOnly){
+ if((pose||localJoint)&&!handOnly){
  let specialty=localJoint?await localJoint.infer(input,now):null
  if(id!==session)return
+ if(specialty?.handled&&pose){pose.close();pose=null;running=null}
+ if(!specialty?.handled&&!pose){await localPose();if(id!==session){pose.close();return}running=pose}
  let result=specialty?.result,poseInput=specialty?.handled?null:localJoint?localJoint.prepare(input,now):input
  if(poseInput&&pose.run){
   try{[result]=await pose.run(poseInput,now,false)}
@@ -467,8 +476,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const fps=frames*1000/(performance.now()-mark)
  $('#rate').textContent=Math.round(fps)+' fps'
  const density=r.getPixelRatio()
- if(fps<17)inputLimit=Math.max(512,inputLimit-104)
- if(fps>27)inputLimit=Math.min(720,inputLimit+104)
+ if(fps<17)inputLimit=Math.max(localJoint?384:512,inputLimit-104)
+ if(fps>27)inputLimit=Math.min(localJoint?512:720,inputLimit+104)
  if(fps<17&&density>.8)pendingRatio=Math.max(.8,density-.2)
  if(fps>27&&density<Math.min(devicePixelRatio,1.25))pendingRatio=Math.min(density+.1,devicePixelRatio,1.25)
  frames=0;mark=performance.now()
