@@ -87,7 +87,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  function stop(message=''){
  $('#torsoFit').hidden=true;running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
  video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null
- $('#adjust').hidden=true;overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
+ state.classList.remove('busy');$('#adjust').hidden=true;overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
  $('article').classList.remove('live');tags.replaceChildren()
  overlay.style.maskImage='';overlay.style.opacity='';canvas.style.maskImage='';canvas.style.opacity=''
  $('#region').disabled=false;button.textContent='Bật camera';state.hidden=!message;state.textContent=message
@@ -97,7 +97,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  button.onclick=async()=>{
  if(active)return stop()
  $('#region').disabled=true;active=true;const id=++session
- state.hidden=false;state.textContent='Đang chờ quyền camera…';button.textContent='Hủy'
+ state.hidden=false;state.classList.add('busy');state.textContent='Đang mở camera và bộ theo dõi…';button.textContent='Đang tải…'
  try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('HTTPS')
  const stream=await(window.smartXrayPendingStream||navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:false}));window.smartXrayPendingStream=null;const videoTrack=stream.getVideoTracks()[0];try{const caps=videoTrack.getCapabilities?.(),advanced=[];if(caps?.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});if(caps?.exposureMode?.includes('continuous'))advanced.push({exposureMode:'continuous'});if(advanced.length)await videoTrack.applyConstraints({advanced})}catch{}
@@ -126,7 +126,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  await geometryReady
  if(!pool)await fallback()
  if(id!==session)return
- rotate(false);orbit.enabled=false;setLive(true)
+ rotate(false);orbit.enabled=false;setLive(true);state.classList.remove('busy')
  $('#torsoFit').hidden=!body.active;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
