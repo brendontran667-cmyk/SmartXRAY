@@ -171,6 +171,8 @@ button,select,input{touch-action:manipulation}button{min-height:42px}#clinicGrid
 @media(max-width:900px){aside{background:rgba(25,26,31,.72);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}}
 @media(max-width:720px){main{display:flex;flex-direction:column;flex:1;min-height:0;height:auto;overflow:hidden}article{flex:1 1 auto;min-height:0;height:auto}aside{flex:0 0 min(40dvh,330px);height:min(40dvh,330px);max-height:min(40dvh,330px);min-height:190px;border-left:0;border-top:1px solid rgba(255,255,255,.13);padding:14px 16px max(12px,env(safe-area-inset-bottom));background:rgba(25,26,31,.74);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}#state,#tip:not(:empty){max-width:calc(100% - 28px);font-size:12px}}
 
+/* Preserve the desktop title while keeping it tappable as a drawer handle on phones. */
+#mobilePanelToggle{display:flex;width:auto;min-height:0;margin:0 0 18px;padding:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none;justify-content:flex-start;text-align:left;font-size:20px;font-weight:650;pointer-events:none}
 /* Compact camera-first workspace */
 .camera-actions{display:flex;align-items:center;gap:7px;flex:none}
 #flipCamera{min-width:112px;min-height:44px;background:rgba(255,255,255,.64);color:#2b4350;border-color:rgba(104,130,145,.24)}
@@ -197,7 +199,7 @@ button,select,input{touch-action:manipulation}button{min-height:42px}#clinicGrid
  article{position:absolute;inset:0;width:100%;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none}
  aside{position:absolute;z-index:15;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:min(62dvh,520px);max-height:calc(100dvh - 126px);min-height:0;flex:none;overflow:auto;overscroll-behavior:contain;transform:translateY(calc(100% - 56px));transition:transform .22s ease;padding:8px 14px max(12px,env(safe-area-inset-bottom));border:1px solid rgba(255,255,255,.75);border-radius:20px;background:rgba(242,248,251,.88);box-shadow:0 14px 42px rgba(22,42,55,.20);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%)}
  aside.controlsOpen{transform:translateY(0)}
- aside .title,#mobilePanelToggle{position:sticky;top:0;z-index:2;display:flex;width:100%;justify-content:flex-start;min-height:44px;margin:0 0 4px;padding:0 8px;border:0;border-radius:12px;background:rgba(242,248,251,.95);color:#2b4350;text-align:left;font-size:14px}
+ aside .title,#mobilePanelToggle{pointer-events:auto;position:sticky;top:0;z-index:2;display:flex;width:100%;justify-content:flex-start;min-height:44px;margin:0 0 4px;padding:0 8px;border:0;border-radius:12px;background:rgba(242,248,251,.95);color:#2b4350;text-align:left;font-size:14px}
  #mobilePanelToggle:after{content:"⌃";margin-left:auto;color:#96703e;font-size:18px;transition:transform .2s}
  aside.controlsOpen #mobilePanelToggle:after{transform:rotate(180deg)}
  aside details{margin-top:12px;padding-top:12px}
