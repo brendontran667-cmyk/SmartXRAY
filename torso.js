@@ -44,14 +44,14 @@ export function torsoFit(){
  return {values,measure:(w,h)=>{span=w;length=h}}
 }
 // Joint centres in the atlas coordinate frame (millimetres), relative to z=1.27 m.
-export function fitMatrix([a,b,c,d],v){
+export function fitMatrix([a,b,c,d],v,body=0){
  // Monocular depth has a different error scale from screen coordinates.
- for(const p of [a,b,c,d])p.z*=.42
+ for(const p of [a,b,c,d])p.z*=body?.8:.42
  // The trunk length says how wide the shoulders and hips should look when facing the
  // camera. Depth beyond the missing width is detector error and turns the chest too far.
- const unit=Math.hypot(a.x+b.x-c.x-d.x,a.y+b.y-c.y-d.y)/2/523
+ const unit=body||Math.hypot(a.x+b.x-c.x-d.x,a.y+b.y-c.y-d.y)/2/523
  for(const [p,q,width] of [[a,b,344],[c,d,196]]){
-  const flat=Math.hypot(p.x-q.x,p.y-q.y),limit=Math.sqrt(Math.max(0,(1.05*width*unit)**2-flat**2)),gap=p.z-q.z
+  const flat=Math.hypot(p.x-q.x,p.y-q.y),limit=Math.sqrt(Math.max(0,((body?.97:1.05)*width*unit)**2-flat**2)),gap=p.z-q.z
   if(Math.abs(gap)>limit){const cut=(gap-Math.sign(gap)*limit)/2;p.z-=cut;q.z+=cut}
  }
  const top=a.clone().lerp(b,.5),bottom=c.clone().lerp(d,.5)
@@ -60,7 +60,7 @@ export function fitMatrix([a,b,c,d],v){
  const length=up.length(),span=across.length()
  if(length<25||span<20||hip.length()<8)return
  const height=length/523
- const width=clamp(.84*span/345+.16*hip.length()/197,height*.72,height*1.35)
+ const width=clamp(.84*span/345+.16*hip.length()/197,body?body*.85:height*.72,body?body*1.25:height*1.35)
  const side=across.normalize().lerp(hip.normalize(),.14).normalize()
  const y=up.normalize(),z=new Vector3().crossVectors(side,y)
  if(z.length()<.35)return
@@ -71,7 +71,7 @@ export function fitMatrix([a,b,c,d],v){
   const delta=left.clone().sub(right).applyMatrix4(inverse).divideScalar(span)
   delta.x=clamp(delta.x-1,-.35,.40)
   delta.y=clamp(delta.y,-.45,.45)
-  delta.z=clamp(delta.z,-.45,.45)
+  delta.z=clamp(delta.z,-.6,.6)
   return delta
  }
  const shape={shoulders:correction(a,b,344),pelvis:correction(c,d,196),ratio:(height/width)**2}
@@ -104,16 +104,21 @@ function spineCurve({shoulders,pelvis,ratio=1},matrix,ears){
 export function torsoWarp(){
  const shoulders=new Vector3(),pelvis=new Vector3(),bend=new Vector3(),neck=new Vector3()
  let initialized=false
+ const materials=[]
  return {
-  attach(mesh,girdle=false){
+  set neckGirth(v){for(const m of materials)m.uniforms.neckGirth.value=v},
+  attach(mesh,girdle=''){
    if(mesh.userData.torsoWarpActive)return
    const source=mesh.material,m=source.clone(),active={value:1}
    mesh.userData.torsoWarpActive=active
-   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},torsoWarpActive:active}
-   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck;uniform float torsoWarpActive;
+   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},torsoWarpActive:active}
+   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck;uniform float torsoWarpActive,neckGirth;
    vec3 torsoShift(vec3 p){
-    vec3 d=p.x*mix(pelvis,shoulders,smoothstep(-410.,113.,p.y))*(1.-smoothstep(125.,242.,p.y));
-    ${girdle?`d.x+=p.x*${(SHOULDER_OUT/172).toFixed(4)};`:`
+    vec3 k=mix(pelvis,shoulders,smoothstep(-410.,113.,p.y))*(1.-smoothstep(125.,242.,p.y));
+    // Turn the slice instead of shearing it, so that nothing flattens.
+    vec3 d=p.x*k;d.x-=p.z*k.z;
+    ${girdle?`d.x-=(p.y-${girdle==='pelvis'?'(-410.)':'113.'})*k.y;${girdle==='shoulder'?`d.x+=p.x*${(SHOULDER_OUT/172).toFixed(4)};`:''}`:`
+    d.x+=p.x*(neckGirth-1.)*smoothstep(150.,200.,p.y)*(1.-smoothstep(60.,130.,abs(p.x)));
     float t=clamp((p.y+410.)/523.,0.,1.),u=clamp(p.y/${C1}.,0.,1.1);
     float near=1.-smoothstep(60.,150.,abs(p.x));
     d.x+=near*(523.*(spineBend.y*(t*t*t-2.*t*t+t)+spineBend.x*(t*t*t-t*t))+spineBend.y*min(p.y+410.,0.)+spineBend.x*max(p.y-113.,0.));
@@ -122,6 +127,7 @@ export function torsoWarp(){
     return d;
    }
    `+source.vertexShader.replace('vec4(position,1.)','vec4(position+torsoWarpActive*torsoShift(position),1.)')
+   materials.push(m)
    mesh.material=m
   },
   // Where a midline atlas point is drawn after the curve above.
@@ -146,14 +152,14 @@ export function earCentre(lm,point){
  return lm&&[7,8].every(i=>lm[i]?.visibility>.5&&inFrame(lm[i]))?point(lm[7]).lerp(point(lm[8]),.5):null
 }
 // Infer the reference frame from one visible pair. Never invent distal joints.
-export function partialFit(lm,point,v,full,region='',strict=false,preferred=''){
+export function partialFit(lm,point,v,full,region='',strict=false,preferred='',body=0){
  if(!lm)return
  const torso=[[11,12,344,113],[23,24,196,-410]]
  const upper=[[11,13,285],[12,14,285],[13,15,250],[14,16,250],[15,19,150],[16,20,150]]
  const lower=[[23,25,430],[24,26,430],[25,27,364],[26,28,364],[27,31,165],[28,32,165]]
  const n=region.toLowerCase()
  // Shoulder and hip views need the whole girdle, which only the left-right pair can place.
- const girdle=/^vai$/.test(n)?[torso[0]]:/^hông$/.test(n)?[torso[1]]:[]
+ const girdle=/^(vai|cánh tay)$/.test(n)?[torso[0]]:/^hông$/.test(n)?[torso[1]]:[]
  const priority=/cổ chân/.test(n)?lower.slice(4).concat(lower.slice(2,4)):/bàn chân/.test(n)?lower.slice(4):/gối/.test(n)?lower.slice(0,4):/chân|đùi|hông|chi dưới/.test(n)?lower:/khuỷu|cánh tay|cẳng tay|vai|chi trên/.test(n)?upper:[]
  const candidates=/cột sống/.test(n)?torso:strict?girdle.concat(priority):full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
  // Stay on the pair already in use. Another pair gives a slightly different scale and
@@ -164,7 +170,7 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred=''){
   const a=point(lm[i]),b=point(lm[j])
   const axis=b.clone().sub(a);axis.z=0
   if(axis.length()<12)continue
-  const span=axis.length(),scale=span/width
+  const span=axis.length(),scale=y===undefined&&body||span/width
   const x=y===undefined?new Vector3(1,0,0):axis.normalize()
   const up=new Vector3(-x.y,x.x,0),center=a.lerp(b,.5)
   // The pair alone reads upside down when the subject faces away from the camera.
@@ -179,31 +185,34 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred=''){
    // One raised shoulder or hip must not swing the far end of the spine, so lean
    // towards the vertical and the neck. A subject lying down keeps the measured axis.
    const top=i===11,mid=a.clone().setZ(0),guide=new Vector3(0,1,0)
-   let height=scale
+   let height=body||scale
    const ears=earCentre(lm,point)
    if(top&&ears){
     const neck=ears.setZ(0).sub(mid),length=neck.length()
     // The neck keeps its length when the subject turns and the shoulder width shrinks.
-    if(length>scale*60){guide.add(neck.normalize()).normalize();height=clamp(.75*length/189,scale,1.4*scale)}
+    if(length>height*60){guide.add(neck.normalize()).normalize();if(!body)height=clamp(.75*length/189,scale,1.4*scale)}
    }
    const angle=up.angleTo(guide),w=.65*(1-clamp((angle-.45)/.35,0,1))
    const axisUp=up.clone().lerp(guide,w).normalize(),side=new Vector3(axisUp.y,-axisUp.x,0)
    if(side.dot(x)<0)side.negate()
    const far=mid.clone().addScaledVector(axisUp,(top?-523:523)*height),half=(top?98:172)*scale
    const other=[far.clone().addScaledVector(side,-half),far.clone().addScaledVector(side,half)]
-   const own=[point(lm[i]).setZ(0),point(lm[j]).setZ(0)]
+   const own=[point(lm[i]),point(lm[j])]
+   // Without the other pair in view, the whole trunk turns with this one.
+   const turn=body?(own[1].z-own[0].z)/2:0,share=top?98/172:172/98
+   own[0].z=-turn;own[1].z=turn;other[0].z=-turn*share;other[1].z=turn*share
    frame=top?[...own,...other]:[...other,...own]
   }
-  const result=fitMatrix(frame,v)
+  const result=fitMatrix(frame,v,body)
   if(result)return {...result,pair:i+'-'+j,partial:i===11&&j===12?'upper':i===23&&j===24?'lower':'local'}
  }
 }
 
 // Shoulder blade, collarbone and pelvis for the views centred on those joints. With one
 // side in view the trunk is assumed upright and hung from that joint. When the elbow or knee
-// is outside the picture the bone keeps its atlas resting direction, for these two views only.
+// is outside the picture, the shoulder and hip views keep the bone in its resting direction.
 export function reanchor(root,points,partial,view,joints){
- const chain=view===0?'arm':view===5?'thigh':null,trunks={chain}
+ const chain=view===0||view===1?'arm':view===5?'thigh':null,trunks={chain}
  if(!root||!chain)return trunks
  const [start,end,a,b]=joints[chain]
  for(const [right,side] of ['l','r'].entries()){
@@ -211,7 +220,7 @@ export function reanchor(root,points,partial,view,joints){
   if(!p)continue
   const at=v=>new Vector3(right?-v[0]:v[0],v[1],v[2]).applyMatrix4(root)
   const origin=at(chain==='arm'?[a[0]+SHOULDER_OUT,a[1],a[2]]:a),joint=at(a)
-  if(!points[end+right])points[end+right]=Object.assign(p.clone().add(at(b)).sub(joint),{fade:p.fade,held:p.held,estimated:true})
+  if(view!==1&&!points[end+right])points[end+right]=Object.assign(p.clone().add(at(b)).sub(joint),{fade:p.fade,held:p.held,estimated:true})
   if(partial==='local')trunks[side]=new Matrix4().makeTranslation(p.clone().sub(origin)).multiply(root)
  }
  return trunks

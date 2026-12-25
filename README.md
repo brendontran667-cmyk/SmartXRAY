@@ -163,3 +163,11 @@ Cột sống không còn là một khối thẳng. Đường giữa cong theo tr
 Mốc vai của MediaPipe nằm vào phía trong khớp vai. Mô hình đưa khớp vai ra ngoài 17 mm theo tỉ lệ cơ thể. Con số này được ước lượng từ ảnh của một người, chưa kiểm chứng trên nhiều vóc dáng.
 
 Camera không thấy cột sống. Vị trí từng đốt là ước tính từ tai, vai và hông.
+
+## Tự co giãn theo cơ thể
+
+sizing.js giữ một tỉ lệ cơ thể chung cho mọi bộ phận, lấy từ các đoạn dài nhất nhìn thấy, vì khi xoay người hay chĩa tay về camera thì các đoạn chỉ có thể trông ngắn đi. Phần bị ngắn trên ảnh được hiểu là hướng về phía camera, nên xương quay trong không gian thay vì bị ép dẹt.
+
+docs/outline.js chạy trong worker và đọc đường viền người từ mặt nạ của MediaPipe Pose. Nó đo khoảng cách từ trục mỗi đoạn chi tới hai mép, và bề rộng cổ. Từ đó mô hình chỉnh độ dày của cơ và đưa xương về giữa chi. Độ dày là ước lượng chậm, chỉ học khi đoạn chi nhìn rõ và gần song song với ảnh. Khi hai đùi dính nhau, tay áp sát thân hoặc quần áo rộng, số đo có thể thiếu hoặc sai và mô hình giữ giá trị đã học. Nếu worker không chạy được, mô hình dùng độ dày chuẩn của atlas.
+
+Khi thay đổi docs/tracker.js hoặc docs/outline.js, tăng số phiên bản trong tracking.js. Kiểm tra bằng node outline-test.mjs.
