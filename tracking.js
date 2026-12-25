@@ -17,7 +17,7 @@ export async function optimize(T,eye){
  eye.clear();eye.add(...output)
 }
 export async function parallel(kinds=['face','hand'],delegate,model){
- const workers=kinds.map(()=>new Worker('./tracker.js?v=4'))
+ const workers=kinds.map(()=>new Worker('./tracker.js?v=6'))
  function request(i,msg){
   const w=workers[i]
   return new Promise((resolve,reject)=>{
@@ -103,6 +103,7 @@ export async function adaptive(kind,video,gl){
  return {
   close(){closed=true;main.close();trial?.close()},
   get gpu(){return !!main.gpu},
+  get light(){return kind==='pose'&&light},
   async run(frame,time){
    const worker=main,reference=worker.run(frame,time,false)
    worker.running=reference

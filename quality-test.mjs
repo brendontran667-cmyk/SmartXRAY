@@ -32,4 +32,8 @@ memory={};q=quality({ratio:2,memory});log=[]
 for(let i=0;i<20;i++){q.update(30,100);log.push(q.rich)}
 assert.deepEqual(state(q),[2,true],'slow detection alone does not cost the full look')
 assert.equal(log.filter(v=>!v).length,4,'after one short comparison');assert(!memory.slow)
+// A picture that skips camera frames is not smooth, even above 20 per second.
+const seen=(q,speed,camera)=>{for(let i=0;i<20;i++)q.update(speed(q),0,camera)}
+memory={};q=quality({ratio:2,memory});seen(q,q=>q.rich?21:30,30);assert.deepEqual(state(q),[1.25,false],'skipped camera frames cost the full look')
+memory={};q=quality({ratio:2,memory});seen(q,()=>15,15);assert.deepEqual(state(q),[2,true],'a camera slow in dim light does not');assert(!memory.slow)
 console.log('quality ok')

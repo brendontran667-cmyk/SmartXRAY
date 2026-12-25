@@ -136,15 +136,17 @@ Chạy node scan-test.cjs khi đang phục vụ docs trên cổng 3100 để ki�
 
 Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc độ của thiết bị trong worker, còn video và mô hình được vẽ theo từng khung hình camera trên trình duyệt hỗ trợ requestVideoFrameCallback. stabilizer.js nối hai nhịp này.
 
-- Lọc rung kiểu One Euro cho từng mốc: lọc mạnh khi đứng yên, nhẹ khi di chuyển, tính theo thời gian thực nên vẫn hoạt động khi AI chậm.
-- Dự đoán ngắn theo vận tốc giữa hai lần nhận diện, không ngoại suy khi đứng yên. Video được trễ tối đa 60 ms để khớp với kết quả AI, và không trễ thêm khi AI đủ nhanh.
+- Mỗi mốc giữ các lần nhận diện gần nhất kèm thời điểm. Vị trí vẽ được đọc từ một đường thẳng khớp với các lần nhận diện quanh thời điểm của khung hình: rộng khi đứng yên để lọc rung, hẹp khi di chuyển để bám sát.
+- Hình camera được trễ một số khung cố định, tối đa khoảng 170 ms, sao cho mỗi khung nằm giữa hai lần nhận diện. Nhờ vậy ứng dụng không phải đoán trước vị trí rồi sửa lại, vốn là nguyên nhân chính làm mô hình giật. Đếm theo khung thay vì mili giây giúp không lặp hoặc bỏ khung.
+- Bàn tay được nhận hoặc bỏ cả bàn, không xét từng ngón, nên ngón tay không bị kéo dài khi vẫy nhanh.
 - Khi mất dấu, giữ mô hình từ 0,45 đến 0,85 giây tùy tốc độ AI, sau đó mờ dần trong 0,35 giây rồi ẩn. Dòng trạng thái báo Đang tìm, Đang bám hoặc Tạm mất dấu.
 - Bỏ qua một mốc nhảy bất thường, và giữ đúng bên trái phải khi AI đổi nhầm trong thời gian ngắn.
 
 - AI bắt đầu bằng bộ xử lý thường. Nếu máy có card đồ họa, ứng dụng thử thêm trên card trong worker thứ hai với cùng khung hình, và chỉ chuyển sang khi kết quả khớp và nhanh hơn ít nhất 25%.
 - Tư thế dùng MediaPipe Pose Landmarker Full (docs/pose-full.task) vì bản Lite rung mạnh khi chỉ thấy nửa người trên. Máy cần hơn 130 ms cho mỗi khung sẽ tự chuyển về bản Lite (docs/pose.task). Nguồn: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
-- Bộ lọc tách chuyển động chung của cơ thể khỏi chuyển động riêng của từng khớp, nên khi người dùng di chuyển, mô hình đi theo mà các khớp ít rung lệch nhau.
 - Vùng Bàn tay và cổ tay bám cùng lúc hai bàn tay, mỗi tay giữ danh tính và bên trái phải riêng.
+
+Để đo trên thiết bị thật, mở trang với ?measure ở cuối địa chỉ rồi chọn một vùng. Bảng nhỏ cho biết số hình mỗi giây, thời gian AI và độ trễ. Nút Tải báo cáo đo lưu thời gian và tọa độ khớp của phút gần nhất, không lưu hình ảnh và không gửi đi đâu.
 
 Kiểm tra logic bằng node stabilizer-test.mjs. Khi đang phục vụ docs trên cổng 3100, chạy node stability-test.cjs để đo số lần chớp tắt, độ rung và độ lệch với bộ nhận diện giả lập có nhiễu. Đặt URL để đo bản dựng khác, LATENCY để giả lập máy chậm và REPORT=1 để chỉ in số liệu. Đây không phải số đo trên điện thoại thật.
 
@@ -170,7 +172,7 @@ Camera không thấy cột sống. Vị trí từng đốt là ước tính từ
 
 sizing.js giữ một tỉ lệ cơ thể chung cho mọi bộ phận, lấy từ các đoạn dài nhất nhìn thấy, vì khi xoay người hay chĩa tay về camera thì các đoạn chỉ có thể trông ngắn đi. Phần bị ngắn trên ảnh được hiểu là hướng về phía camera, nên xương quay trong không gian thay vì bị ép dẹt.
 
-docs/outline.js chạy trong worker và đọc đường viền người từ mặt nạ của MediaPipe Pose. Nó đo khoảng cách từ trục mỗi đoạn chi tới hai mép, và bề rộng cổ. Từ đó mô hình chỉnh độ dày của cơ và đưa xương về giữa chi. Độ dày là ước lượng chậm, chỉ học khi đoạn chi nhìn rõ và gần song song với ảnh. Khi hai đùi dính nhau, tay áp sát thân hoặc quần áo rộng, số đo có thể thiếu hoặc sai và mô hình giữ giá trị đã học. Nếu worker không chạy được, mô hình dùng độ dày chuẩn của atlas.
+outline.js đọc đường viền người từ mặt nạ của MediaPipe Pose do docs/tracker.js gửi về, theo các khớp đã ghép ở skeleton.js. Nó đo khoảng cách từ trục mỗi đoạn chi tới hai mép, và bề rộng cổ. Từ đó mô hình chỉnh độ dày của cơ và đưa xương về giữa chi. Độ dày là ước lượng chậm, chỉ học khi đoạn chi nhìn rõ và gần song song với ảnh. Khi hai đùi dính nhau, tay áp sát thân hoặc quần áo rộng, số đo có thể thiếu hoặc sai và mô hình giữ giá trị đã học. Nếu worker không chạy được, mô hình dùng độ dày chuẩn của atlas.
 
 Khi thay đổi docs/tracker.js hoặc docs/outline.js, tăng số phiên bản trong tracking.js. Kiểm tra bằng node outline-test.mjs.
 
@@ -181,6 +183,12 @@ Khi người dùng đứng nghiêng, hai vai (hoặc hai hông) gần như chồ
 settle trong sizing.js kéo hai khớp lại gần nhau khi gần nghiêng hẳn, vì lúc đó bộ nhận diện chỉ đoán vị trí từng bên. farSide trong full.js làm mờ vai, tay và chân ở phía bị thân che. Tay hoặc chân đưa ra khỏi thân vẫn hiện rõ, và khi chọn riêng một bên thì bên đó không bị mờ. Kiểm tra bằng node fit-test.mjs.
 
 Khi hai hông nằm trong khung hình, cột sống đi theo đường nối giữa hai vai và giữa hai hông. Khi hông ra khỏi khung, hướng cuối cùng được nhớ thêm vài giây. sizing.js nhớ bên nào đang ở phía trước để mô hình không quay ngược khi bộ nhận diện nhầm trước sau trong chốc lát. trunkGlide trong torso.js biến các thay đổi đột ngột của phép khớp thành một chuyển động ngắn, còn chuyển động bình thường không bị trễ.
+
+## Vai theo đường viền cơ thể
+
+Khớp vai do bộ nhận diện trả về thường thấp hơn vai thật. docs/outline.js đọc mép trên của cơ thể và mép ngoài của vai từ mặt nạ người. sizing.js đổi chúng thành độ nâng tại bốn vị trí từ cổ ra mỏm cùng vai và bề rộng của từng vai, rồi torso.js nâng xương đòn, xương bả vai và cơ thang theo. Số đo chỉ được học khi người dùng quay mặt về camera và được giữ lại khi xoay ngang. Tóc dài, cổ áo hoặc áo rộng có thể làm số đo sai.
+
+Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu bám vào xương cánh tay quay theo tay. upright trong sizing.js loại bỏ kết quả có vai thấp hơn hông hoặc đầu thấp hơn vai, giữ tư thế đúng gần nhất tối đa 0,7 giây rồi ẩn mô hình. Các vùng chân không áp dụng điều kiện này. Kiểm tra bằng node outline-test.mjs.
 ## Đồ họa chân thật
 
 surface.js tạo bề mặt xương, cơ, gân, mạch máu và thần kinh bằng công thức, không dùng ảnh chụp hay mô hình bên ngoài. Thớ cơ chạy theo trục dài của từng cơ, gần hai đầu chuyển dần sang màu gân. Đây là ước tính từ hình dạng, không phải hướng thớ đo được. Ánh sáng dùng mô hình GGX, ánh sáng tán xạ trong mô mềm và bóng ở khe hẹp có màu.
@@ -196,3 +204,15 @@ Tham khảo
 - Mikkelsen, Bump Mapping Unparametrized Surfaces on the GPU
 - Jimenez và cộng sự, Practical Realtime Strategies for Accurate Indirect Occlusion
 - Bichlmeier và cộng sự, Contextual Anatomic Mimesis, ISMAR 2007
+
+## Hai bộ nhận diện cơ thể
+
+MediaPipe Pose tìm khuôn mặt trước rồi mới suy ra phần còn lại, nên thường đặt sai khớp khi chỉ thấy chân, khi quay lưng hoặc khi đứng sát camera. Vì vậy ứng dụng chạy thêm MoveNet trong một worker riêng (movenet.js, build ra docs/movenet/worker.js).
+
+- MoveNet quyết định vị trí vai, khuỷu, cổ tay, hông, gối và cổ chân trên ảnh. Nó không cho độ sâu, bàn tay, bàn chân.
+- MediaPipe bổ sung độ sâu, hướng bàn tay, bàn chân và đường viền người, nhưng chỉ khi các khớp của nó trùng với MoveNet. Khi không trùng, skeleton.js nhớ bên nào ở phía trước, và bàn chân giữ hướng cũ rồi về hướng mặc định.
+- Khớp nằm sát mép ảnh được coi là không thấy, vì MoveNet dồn các khớp ngoài khung vào mép.
+- Worker bắt đầu với bản Lightning, thử card đồ họa, rồi chuyển sang bản Thunder nếu mỗi lần chạy không quá 60 ms. Nếu worker lỗi, ứng dụng dùng riêng MediaPipe như trước.
+- Ở vùng khuỷu, gối, cổ chân và bàn chân, cả hai bên được hiển thị cùng lúc khi MoveNet hoạt động. Đặt mốc thủ công vẫn dùng được.
+
+Trọng số MoveNet (Google, Apache 2.0) lấy từ gói npm @vladmandic/human-models 3.0.4. TensorFlow.js 4 (Google, Apache 2.0). Giấy phép: docs/Apache.txt.

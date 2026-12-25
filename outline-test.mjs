@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import {createRequire} from 'node:module'
 import {Vector3 as V} from 'three'
 import {bodySizing,LENGTH} from './sizing.js'
-const outline=createRequire(import.meta.url)('./docs/outline.js')
+import {outline} from './outline.js'
 // A thigh 60 px wide whose landmarks sit 8 px off its middle.
 const w=640,h=480,mask=new Float32Array(w*h)
 for(let y=60;y<440;y++)for(let x=300;x<360;x++)mask[y*w+x]=1
@@ -23,4 +22,18 @@ for(let t=0;t<15;t++)sizes.update(short,point,null,33)
 assert(sizes.unit>before*.5)
 // Two thighs in one blob have no outline of their own.
 mask.fill(1);assert.equal(outline(mask,w,h,lm).limbs['thigh.l'],undefined)
+// A body standing on its head is a wrong detection. Lying down and leaning are not.
+{
+ const {upright}=await import('./sizing.js'),at=(s,h,e)=>{const l=[];for(const [i,[x,y]] of [[11,s],[12,s],[23,h],[24,h],[7,e],[8,e]])l[i]={x,y,z:0,visibility:.9};return l}
+ assert(upright(at([.5,.4],[.5,.8],[.5,.2]),point));assert(upright(at([.3,.5],[.7,.5],[.15,.5]),point))
+ assert(!upright(at([.5,.8],[.5,.4],[.5,.9]),point));assert(!upright(at([.5,.4],[.5,.8],[.5,.6]),point))
+}
+// The shoulder line follows the edge of the body, here 30 mm above a relaxed shoulder.
+{
+ const marks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0})),blob=new Float32Array(w*h),s=bodySizing()
+ marks[11]={x:492/w,y:250/h,z:0,visibility:.9};marks[12]={x:148/w,y:250/h,z:0,visibility:.9}
+ for(let y=0;y<h;y++)for(let x=80;x<560;x++)if(250-y<78-Math.max(0,Math.abs(x-320)-160)*.8)blob[y*w+x]=1
+ for(let t=0;t<90;t++)s.update(marks,point,{...outline(blob,w,h,marks)},33)
+ for(const side of ['l','r'])assert(Math.abs(s.shoulder[side].lift[3]-(113+78-6-155))<4,'shoulder height '+s.shoulder[side].lift)
+}
 console.log('Outline and body sizes OK')
