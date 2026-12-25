@@ -1,0 +1,2189 @@
+{
+  "date": "2026-12-25",
+  "dataset": {
+    "sources": [
+      "COCO 2017 body keypoints",
+      "CMU Human Foot Keypoint Dataset mirror"
+    ],
+    "license_ids": [
+      4,
+      7,
+      8
+    ],
+    "samples": 8793,
+    "originalPhotos": 1275,
+    "uniqueCropHashes": 7343,
+    "crossSplitPhotos": 0,
+    "crossSplitCropHashes": 0,
+    "bySplitUniquePhotos": {
+      "test": 188,
+      "train": 900,
+      "val": 187
+    },
+    "counts": {
+      "elbow": {
+        "train": {
+          "l": 530,
+          "r": 530,
+          "negative": 530
+        },
+        "val": {
+          "l": 105,
+          "r": 105,
+          "negative": 105
+        },
+        "test": {
+          "l": 105,
+          "r": 105,
+          "negative": 105
+        }
+      },
+      "knee": {
+        "train": {
+          "l": 530,
+          "r": 530,
+          "negative": 530
+        },
+        "val": {
+          "l": 105,
+          "r": 105,
+          "negative": 105
+        },
+        "test": {
+          "l": 105,
+          "r": 105,
+          "negative": 105
+        }
+      },
+      "ankle": {
+        "train": {
+          "l": 530,
+          "r": 530,
+          "negative": 530
+        },
+        "val": {
+          "l": 105,
+          "r": 105,
+          "negative": 105
+        },
+        "test": {
+          "l": 105,
+          "r": 105,
+          "negative": 105
+        }
+      },
+      "foot": {
+        "train": {
+          "l": 507,
+          "r": 488,
+          "negative": 530
+        },
+        "val": {
+          "l": 98,
+          "r": 90,
+          "negative": 105
+        },
+        "test": {
+          "l": 105,
+          "r": 105,
+          "negative": 105
+        }
+      }
+    },
+    "scope": "Public photo crops; subject identity unavailable; not clinical/true close-up video benchmark."
+  },
+  "training": "24 epochs, frozen MobileNetV3-Small features, 32-channel head, mirrored/brightness/contrast augmentation, per-region side-neutral model",
+  "models": {
+    "elbow": {
+      "region": "elbow",
+      "source": "COCO/CMU JPEG crop proxies",
+      "counts": {
+        "train": {
+          "l": 530,
+          "negative": 530,
+          "r": 530
+        },
+        "val": {
+          "l": 105,
+          "negative": 105,
+          "r": 105
+        },
+        "test": {
+          "l": 105,
+          "negative": 105,
+          "r": 105
+        }
+      },
+      "epochs": 24,
+      "threshold": 0.65,
+      "val": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.006349206349206349,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.06263179776983128,
+        "accepted": 3
+      },
+      "test": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.0015873015873015873,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.0711330845952034,
+        "accepted": 1
+      },
+      "passed": false,
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.29557404478094473,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1253968253968254,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.034482758620689655,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14351805653558045,
+            "accepted": 116
+          },
+          "seconds": 9.208545165000032
+        },
+        {
+          "epoch": 2,
+          "loss": 0.26066353516792184,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.15555555555555556,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.02877697841726619,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.1419958878997396,
+            "accepted": 139
+          },
+          "seconds": 12.18114143800085
+        },
+        {
+          "epoch": 3,
+          "loss": 0.2458345474147085,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.18888888888888888,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.034482758620689655,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14745318248147937,
+            "accepted": 145
+          },
+          "seconds": 12.166320390999317
+        },
+        {
+          "epoch": 4,
+          "loss": 0.23548120794011584,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.18412698412698414,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.03048780487804878,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.1398682829659478,
+            "accepted": 164
+          },
+          "seconds": 13.645279866999772
+        },
+        {
+          "epoch": 5,
+          "loss": 0.2284567554050417,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1634920634920635,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.01282051282051282,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.15366676270420992,
+            "accepted": 156
+          },
+          "seconds": 9.025178063999192
+        },
+        {
+          "epoch": 6,
+          "loss": 0.22061878376042665,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.173015873015873,
+            "recallLeft": 0,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.018518518518518517,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14670322385330262,
+            "accepted": 162
+          },
+          "seconds": 5.93280015900018
+        },
+        {
+          "epoch": 7,
+          "loss": 0.21683156579288085,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.15396825396825398,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.024844720496894408,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.15137929837580621,
+            "accepted": 161
+          },
+          "seconds": 8.882900352000433
+        },
+        {
+          "epoch": 8,
+          "loss": 0.2136847361255048,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.16507936507936508,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.011976047904191617,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14943919838527703,
+            "accepted": 167
+          },
+          "seconds": 10.829930924999644
+        },
+        {
+          "epoch": 9,
+          "loss": 0.20952114440611938,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.173015873015873,
+            "recallLeft": 0,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.018404907975460124,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.142621032863955,
+            "accepted": 163
+          },
+          "seconds": 12.730290281000634
+        },
+        {
+          "epoch": 10,
+          "loss": 0.20729660476321604,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.16666666666666666,
+            "recallLeft": 0,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.006134969325153374,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.15249825128095115,
+            "accepted": 163
+          },
+          "seconds": 4.04967006699917
+        },
+        {
+          "epoch": 11,
+          "loss": 0.2068728680041299,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.15396825396825398,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.013071895424836602,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.14650842653534707,
+            "accepted": 153
+          },
+          "seconds": 4.509246641000573
+        },
+        {
+          "epoch": 12,
+          "loss": 0.2050347677362499,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.13968253968253969,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.014184397163120567,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.1468981787051574,
+            "accepted": 141
+          },
+          "seconds": 3.8572429080013535
+        },
+        {
+          "epoch": 13,
+          "loss": 0.2008544471281678,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1634920634920635,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0,
+            "precision": 0.0064516129032258064,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.1375755515340115,
+            "accepted": 155
+          },
+          "seconds": 3.837185311000212
+        },
+        {
+          "epoch": 14,
+          "loss": 0.19859311407181754,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.14444444444444443,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.014814814814814815,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.1409498566991569,
+            "accepted": 135
+          },
+          "seconds": 4.020335518000138
+        },
+        {
+          "epoch": 15,
+          "loss": 0.19698767653152124,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.15873015873015872,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.020134228187919462,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.15451385569498277,
+            "accepted": 149
+          },
+          "seconds": 3.902578176001043
+        },
+        {
+          "epoch": 16,
+          "loss": 0.19599841112521157,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1380952380952381,
+            "recallLeft": 0,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.007246376811594203,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.15040586052793145,
+            "accepted": 138
+          },
+          "seconds": 3.47358229099882
+        },
+        {
+          "epoch": 17,
+          "loss": 0.19487121767962157,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.12857142857142856,
+            "recallLeft": 0,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.007575757575757576,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.1493155875142118,
+            "accepted": 132
+          },
+          "seconds": 3.4821616700010054
+        },
+        {
+          "epoch": 18,
+          "loss": 0.1932326635318016,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.15555555555555556,
+            "recallLeft": 0,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.02127659574468085,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.15158630641459114,
+            "accepted": 141
+          },
+          "seconds": 4.438028740998561
+        },
+        {
+          "epoch": 19,
+          "loss": 0.19308712478004283,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1365079365079365,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.014705882352941176,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.1559334792911221,
+            "accepted": 136
+          },
+          "seconds": 4.435185219999767
+        },
+        {
+          "epoch": 20,
+          "loss": 0.19285406661567403,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.14603174603174604,
+            "recallLeft": 0,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.022727272727272728,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.1406182549209475,
+            "accepted": 132
+          },
+          "seconds": 3.717919696999161
+        },
+        {
+          "epoch": 21,
+          "loss": 0.19141657806154508,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.15396825396825398,
+            "recallLeft": 0,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.007194244604316547,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.15499308729450478,
+            "accepted": 139
+          },
+          "seconds": 3.4037203709995083
+        },
+        {
+          "epoch": 22,
+          "loss": 0.18916485425251633,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1349206349206349,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.015748031496062992,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.14808454419048675,
+            "accepted": 127
+          },
+          "seconds": 4.788400278001063
+        },
+        {
+          "epoch": 23,
+          "loss": 0.1885236615120475,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.14126984126984127,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.03333333333333333,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.15457246765468477,
+            "accepted": 120
+          },
+          "seconds": 3.7449110699999437
+        },
+        {
+          "epoch": 24,
+          "loss": 0.18782898472316228,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.13968253968253969,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.014705882352941176,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.1548898024438524,
+            "accepted": 136
+          },
+          "seconds": 3.4250534689999768
+        }
+      ],
+      "valDiagnosticThreshold010": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.23015873015873015,
+        "recallLeft": 0.01904761904761905,
+        "recallRight": 0.0380952380952381,
+        "precision": 0.03015075376884422,
+        "falsePositiveRate": 0.1619047619047619,
+        "meanAcceptedError": 0.15072717309943076,
+        "accepted": 199
+      },
+      "augmentation": true,
+      "laterality": "clinician selects side; detector is side-neutral",
+      "validationScope": "photo-ID held-out crops; not real close-up video or clinical validation",
+      "benchmark": {
+        "bytes": 3949041,
+        "cpu1MedianMs": 2.444652000122005,
+        "cpu1P95Ms": 3.0331578003824684,
+        "onnxParity": true
+      }
+    },
+    "knee": {
+      "region": "knee",
+      "source": "COCO/CMU JPEG crop proxies",
+      "counts": {
+        "train": {
+          "l": 530,
+          "negative": 530,
+          "r": 530
+        },
+        "val": {
+          "l": 105,
+          "negative": 105,
+          "r": 105
+        },
+        "test": {
+          "l": 105,
+          "negative": 105,
+          "r": 105
+        }
+      },
+      "epochs": 24,
+      "threshold": 0.65,
+      "val": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.04126984126984127,
+        "recallLeft": 0.01904761904761905,
+        "recallRight": 0.009523809523809525,
+        "precision": 0.1875,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.08540965445960562,
+        "accepted": 16
+      },
+      "test": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.01746031746031746,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.0901480523093293,
+        "accepted": 10
+      },
+      "passed": false,
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.2834623264732645,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2619047619047619,
+            "recallLeft": 0.0380952380952381,
+            "recallRight": 0.0380952380952381,
+            "precision": 0.04819277108433735,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.11400978719015198,
+            "accepted": 166
+          },
+          "seconds": 4.759026466999785
+        },
+        {
+          "epoch": 2,
+          "loss": 0.2479503757473248,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2698412698412698,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.027932960893854747,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.12591970852346435,
+            "accepted": 179
+          },
+          "seconds": 4.0092610089996015
+        },
+        {
+          "epoch": 3,
+          "loss": 0.23452132273076184,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2841269841269841,
+            "recallLeft": 0.0380952380952381,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.03804347826086957,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.12074125958299571,
+            "accepted": 184
+          },
+          "seconds": 4.9078375449989835
+        },
+        {
+          "epoch": 4,
+          "loss": 0.22543728885365955,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2904761904761905,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.0380952380952381,
+            "precision": 0.03783783783783784,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.11862953387511273,
+            "accepted": 185
+          },
+          "seconds": 5.34195451999949
+        },
+        {
+          "epoch": 5,
+          "loss": 0.21962791836973447,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2746031746031746,
+            "recallLeft": 0.05714285714285714,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.05142857142857143,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.1226943252720581,
+            "accepted": 175
+          },
+          "seconds": 5.308847783000601
+        },
+        {
+          "epoch": 6,
+          "loss": 0.2139725707360168,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.273015873015873,
+            "recallLeft": 0.047619047619047616,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.0446927374301676,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.12261710302174625,
+            "accepted": 179
+          },
+          "seconds": 5.169376534000548
+        },
+        {
+          "epoch": 7,
+          "loss": 0.21021687984466553,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2841269841269841,
+            "recallLeft": 0.08571428571428572,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.05649717514124294,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.12107438609181416,
+            "accepted": 177
+          },
+          "seconds": 5.269859564999933
+        },
+        {
+          "epoch": 8,
+          "loss": 0.20686821372651343,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2904761904761905,
+            "recallLeft": 0.05714285714285714,
+            "recallRight": 0.047619047619047616,
+            "precision": 0.06358381502890173,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.11748911501563411,
+            "accepted": 173
+          },
+          "seconds": 6.018200245000116
+        },
+        {
+          "epoch": 9,
+          "loss": 0.204470870432569,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.25873015873015875,
+            "recallLeft": 0.05714285714285714,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.04597701149425287,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.13157351309503562,
+            "accepted": 174
+          },
+          "seconds": 5.845308875999763
+        },
+        {
+          "epoch": 10,
+          "loss": 0.20253386826657538,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2571428571428571,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.034482758620689655,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.12312178688975292,
+            "accepted": 174
+          },
+          "seconds": 5.305829004999396
+        },
+        {
+          "epoch": 11,
+          "loss": 0.20053752811987008,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2634920634920635,
+            "recallLeft": 0.0380952380952381,
+            "recallRight": 0.05714285714285714,
+            "precision": 0.059880239520958084,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.11778395123660802,
+            "accepted": 167
+          },
+          "seconds": 5.254946250999637
+        },
+        {
+          "epoch": 12,
+          "loss": 0.19899870677670436,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.24285714285714285,
+            "recallLeft": 0.0380952380952381,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.038461538461538464,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.11814128410003474,
+            "accepted": 156
+          },
+          "seconds": 5.204122908999125
+        },
+        {
+          "epoch": 13,
+          "loss": 0.1961272779240537,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.24761904761904763,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.03067484662576687,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.1293282571254459,
+            "accepted": 163
+          },
+          "seconds": 5.2622967079987575
+        },
+        {
+          "epoch": 14,
+          "loss": 0.1952969609801449,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.24444444444444444,
+            "recallLeft": 0.0380952380952381,
+            "recallRight": 0.0380952380952381,
+            "precision": 0.050314465408805034,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.12066378113017948,
+            "accepted": 159
+          },
+          "seconds": 5.151747436999358
+        },
+        {
+          "epoch": 15,
+          "loss": 0.19378575882804927,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2396825396825397,
+            "recallLeft": 0.0380952380952381,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.03550295857988166,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.1300490270096195,
+            "accepted": 169
+          },
+          "seconds": 6.008005415000298
+        },
+        {
+          "epoch": 16,
+          "loss": 0.19290664903263546,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.19523809523809524,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.0380952380952381,
+            "precision": 0.06140350877192982,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.10490288048416202,
+            "accepted": 114
+          },
+          "seconds": 9.56854471600127
+        },
+        {
+          "epoch": 17,
+          "loss": 0.1916417105874019,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.24126984126984127,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.0380952380952381,
+            "precision": 0.044585987261146494,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.11954697591080597,
+            "accepted": 157
+          },
+          "seconds": 6.253960770000049
+        },
+        {
+          "epoch": 18,
+          "loss": 0.1899961359910111,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.23333333333333334,
+            "recallLeft": 0.047619047619047616,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.04294478527607362,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.12600765869389347,
+            "accepted": 163
+          },
+          "seconds": 5.092991636000079
+        },
+        {
+          "epoch": 19,
+          "loss": 0.19003989692054576,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.24444444444444444,
+            "recallLeft": 0.047619047619047616,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.05063291139240506,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.13211570080185017,
+            "accepted": 158
+          },
+          "seconds": 5.1145808170003875
+        },
+        {
+          "epoch": 20,
+          "loss": 0.1881458594727872,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.24444444444444444,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.031446540880503145,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.12068212738571067,
+            "accepted": 159
+          },
+          "seconds": 5.173593364001135
+        },
+        {
+          "epoch": 21,
+          "loss": 0.1876364043399469,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.23015873015873015,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.0273972602739726,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.12370760882401775,
+            "accepted": 146
+          },
+          "seconds": 5.377246464999189
+        },
+        {
+          "epoch": 22,
+          "loss": 0.1884975907073092,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2507936507936508,
+            "recallLeft": 0.0380952380952381,
+            "recallRight": 0.047619047619047616,
+            "precision": 0.05844155844155844,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.1180839572188513,
+            "accepted": 154
+          },
+          "seconds": 5.060844047000501
+        },
+        {
+          "epoch": 23,
+          "loss": 0.18614512059225966,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.20317460317460317,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.028169014084507043,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.12002763836083154,
+            "accepted": 142
+          },
+          "seconds": 5.157381880000685
+        },
+        {
+          "epoch": 24,
+          "loss": 0.18523090810918097,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.24126984126984127,
+            "recallLeft": 0.047619047619047616,
+            "recallRight": 0.047619047619047616,
+            "precision": 0.06451612903225806,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.12544913763200405,
+            "accepted": 155
+          },
+          "seconds": 5.1030331020010635
+        }
+      ],
+      "valDiagnosticThreshold010": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.3142857142857143,
+        "recallLeft": 0.05714285714285714,
+        "recallRight": 0.047619047619047616,
+        "precision": 0.05116279069767442,
+        "falsePositiveRate": 0.10476190476190476,
+        "meanAcceptedError": 0.128613951215764,
+        "accepted": 215
+      },
+      "augmentation": true,
+      "laterality": "clinician selects side; detector is side-neutral",
+      "validationScope": "photo-ID held-out crops; not real close-up video or clinical validation",
+      "benchmark": {
+        "bytes": 3949041,
+        "cpu1MedianMs": 4.278997001165408,
+        "cpu1P95Ms": 6.176954799957455,
+        "onnxParity": true
+      }
+    },
+    "ankle": {
+      "region": "ankle",
+      "source": "COCO/CMU JPEG crop proxies",
+      "counts": {
+        "train": {
+          "l": 530,
+          "negative": 530,
+          "r": 530
+        },
+        "val": {
+          "l": 105,
+          "negative": 105,
+          "r": 105
+        },
+        "test": {
+          "l": 105,
+          "negative": 105,
+          "r": 105
+        }
+      },
+      "epochs": 24,
+      "threshold": 0.65,
+      "val": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.017857142857142856,
+        "recallLeft": 0,
+        "recallRight": 0.009523809523809525,
+        "precision": 0.125,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.058582666591973975,
+        "accepted": 8
+      },
+      "test": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.007142857142857143,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.07120233339567979,
+        "accepted": 3
+      },
+      "passed": false,
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.28741153807782416,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.13214285714285715,
+            "recallLeft": 0,
+            "recallRight": 0,
+            "precision": 0,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.14834745977037023,
+            "accepted": 101
+          },
+          "seconds": 5.294079344999773
+        },
+        {
+          "epoch": 2,
+          "loss": 0.25138189454576865,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.19642857142857142,
+            "recallLeft": 0,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.022058823529411766,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14269927169015217,
+            "accepted": 136
+          },
+          "seconds": 5.199260151999624
+        },
+        {
+          "epoch": 3,
+          "loss": 0.24005218005892057,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2154761904761905,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.013245033112582781,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.1321119898465312,
+            "accepted": 151
+          },
+          "seconds": 5.204244094999012
+        },
+        {
+          "epoch": 4,
+          "loss": 0.23162571952414157,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2369047619047619,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.0380952380952381,
+            "precision": 0.030303030303030304,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.13821855471169497,
+            "accepted": 165
+          },
+          "seconds": 5.1884897660002025
+        },
+        {
+          "epoch": 5,
+          "loss": 0.22561222114669743,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.19523809523809524,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.01935483870967742,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.14568965667773914,
+            "accepted": 155
+          },
+          "seconds": 6.002568337000412
+        },
+        {
+          "epoch": 6,
+          "loss": 0.22104970799453222,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.22142857142857142,
+            "recallLeft": 0,
+            "recallRight": 0.0380952380952381,
+            "precision": 0.02564102564102564,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.14312266078633043,
+            "accepted": 156
+          },
+          "seconds": 5.186049005998939
+        },
+        {
+          "epoch": 7,
+          "loss": 0.2171717831003132,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.22380952380952382,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.022727272727272728,
+            "falsePositiveRate": 0.05714285714285714,
+            "meanAcceptedError": 0.15280639917884187,
+            "accepted": 176
+          },
+          "seconds": 5.626609953998923
+        },
+        {
+          "epoch": 8,
+          "loss": 0.21396079859626826,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2130952380952381,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.02054794520547945,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.13178634410001466,
+            "accepted": 146
+          },
+          "seconds": 5.215920460999769
+        },
+        {
+          "epoch": 9,
+          "loss": 0.2104121577828678,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.21904761904761905,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.017341040462427744,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.14036687102152265,
+            "accepted": 173
+          },
+          "seconds": 5.2741744550003204
+        },
+        {
+          "epoch": 10,
+          "loss": 0.20775704397194422,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.2119047619047619,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.032679738562091505,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.13586422202665985,
+            "accepted": 153
+          },
+          "seconds": 5.2605061439990095
+        },
+        {
+          "epoch": 11,
+          "loss": 0.2050887324027161,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.17142857142857143,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.02142857142857143,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.1376995635193426,
+            "accepted": 140
+          },
+          "seconds": 5.109842883000965
+        },
+        {
+          "epoch": 12,
+          "loss": 0.20289862155914307,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.17976190476190476,
+            "recallLeft": 0,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.013157894736842105,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14184454978414385,
+            "accepted": 152
+          },
+          "seconds": 5.146768441998574
+        },
+        {
+          "epoch": 13,
+          "loss": 0.20253041475566466,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.20238095238095238,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.03592814371257485,
+            "falsePositiveRate": 0.047619047619047616,
+            "meanAcceptedError": 0.13900211224667325,
+            "accepted": 167
+          },
+          "seconds": 6.965206369000953
+        },
+        {
+          "epoch": 14,
+          "loss": 0.20167032262282586,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1988095238095238,
+            "recallLeft": 0.02857142857142857,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.03355704697986577,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14306875034801764,
+            "accepted": 149
+          },
+          "seconds": 9.235633424999833
+        },
+        {
+          "epoch": 15,
+          "loss": 0.1987873616058435,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.19047619047619047,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.02877697841726619,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.13451734361525355,
+            "accepted": 139
+          },
+          "seconds": 5.2037189269995
+        },
+        {
+          "epoch": 16,
+          "loss": 0.1983841308462086,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.17261904761904762,
+            "recallLeft": 0.009523809523809525,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.027210884353741496,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.14274381044226328,
+            "accepted": 147
+          },
+          "seconds": 5.2660004629997275
+        },
+        {
+          "epoch": 17,
+          "loss": 0.19617510086564877,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1773809523809524,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.03546099290780142,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.13514701773667132,
+            "accepted": 141
+          },
+          "seconds": 5.126514801999292
+        },
+        {
+          "epoch": 18,
+          "loss": 0.19573218631210612,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.18571428571428572,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.033783783783783786,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.13900878718752757,
+            "accepted": 148
+          },
+          "seconds": 5.140658081998481
+        },
+        {
+          "epoch": 19,
+          "loss": 0.19401845469403622,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.17142857142857143,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.028169014084507043,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.14065565082784545,
+            "accepted": 142
+          },
+          "seconds": 5.195491585000127
+        },
+        {
+          "epoch": 20,
+          "loss": 0.1933929675550603,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.18571428571428572,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.047619047619047616,
+            "precision": 0.050724637681159424,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.1391117141406174,
+            "accepted": 138
+          },
+          "seconds": 5.056367508001131
+        },
+        {
+          "epoch": 21,
+          "loss": 0.19169290386029145,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.16666666666666666,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.02877697841726619,
+            "falsePositiveRate": 0,
+            "meanAcceptedError": 0.14445572433718515,
+            "accepted": 139
+          },
+          "seconds": 5.285035868000705
+        },
+        {
+          "epoch": 22,
+          "loss": 0.1905412729551543,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.15357142857142858,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.02857142857142857,
+            "precision": 0.03759398496240601,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.1461767636373854,
+            "accepted": 133
+          },
+          "seconds": 5.339014254999711
+        },
+        {
+          "epoch": 23,
+          "loss": 0.19052008950888222,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.14285714285714285,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.01904761904761905,
+            "precision": 0.03278688524590164,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.1351166801779539,
+            "accepted": 122
+          },
+          "seconds": 4.508588049999162
+        },
+        {
+          "epoch": 24,
+          "loss": 0.18957584740510627,
+          "validationThreshold035": {
+            "left": 105,
+            "right": 105,
+            "negatives": 105,
+            "pck5": 0.1488095238095238,
+            "recallLeft": 0.01904761904761905,
+            "recallRight": 0.009523809523809525,
+            "precision": 0.024390243902439025,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.14269502129560957,
+            "accepted": 123
+          },
+          "seconds": 4.49940387100105
+        }
+      ],
+      "valDiagnosticThreshold010": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.2488095238095238,
+        "recallLeft": 0.009523809523809525,
+        "recallRight": 0.047619047619047616,
+        "precision": 0.031578947368421054,
+        "falsePositiveRate": 0.12380952380952381,
+        "meanAcceptedError": 0.14424506956935035,
+        "accepted": 190
+      },
+      "augmentation": true,
+      "laterality": "clinician selects side; detector is side-neutral",
+      "validationScope": "photo-ID held-out crops; not real close-up video or clinical validation",
+      "benchmark": {
+        "bytes": 3949173,
+        "cpu1MedianMs": 2.5937589998648036,
+        "cpu1P95Ms": 4.470228998980018,
+        "onnxParity": true
+      }
+    },
+    "foot": {
+      "region": "foot",
+      "source": "COCO/CMU JPEG crop proxies",
+      "counts": {
+        "train": {
+          "l": 507,
+          "negative": 530,
+          "r": 488
+        },
+        "val": {
+          "l": 98,
+          "negative": 105,
+          "r": 90
+        },
+        "test": {
+          "l": 105,
+          "negative": 105,
+          "r": 105
+        }
+      },
+      "epochs": 24,
+      "threshold": 0.65,
+      "val": {
+        "left": 98,
+        "right": 90,
+        "negatives": 105,
+        "pck5": 0,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": null,
+        "accepted": 0
+      },
+      "test": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": null,
+        "accepted": 0
+      },
+      "passed": false,
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.2998028553556651,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.1400709219858156,
+            "recallLeft": 0.030612244897959183,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.03125,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.2149261544904201,
+            "accepted": 128
+          },
+          "seconds": 4.779254746999868
+        },
+        {
+          "epoch": 2,
+          "loss": 0.26614572247490287,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.07624113475177305,
+            "recallLeft": 0.01020408163265306,
+            "recallRight": 0,
+            "precision": 0.018867924528301886,
+            "falsePositiveRate": 0.009523809523809525,
+            "meanAcceptedError": 0.1628459404873399,
+            "accepted": 53
+          },
+          "seconds": 4.646217881001576
+        },
+        {
+          "epoch": 3,
+          "loss": 0.25055204587988555,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.17198581560283688,
+            "recallLeft": 0.030612244897959183,
+            "recallRight": 0.022222222222222223,
+            "precision": 0.03355704697986577,
+            "falsePositiveRate": 0.05714285714285714,
+            "meanAcceptedError": 0.19621831675451942,
+            "accepted": 149
+          },
+          "seconds": 4.097447848000229
+        },
+        {
+          "epoch": 4,
+          "loss": 0.24050000915303826,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.16489361702127658,
+            "recallLeft": 0.05102040816326531,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.046511627906976744,
+            "falsePositiveRate": 0.047619047619047616,
+            "meanAcceptedError": 0.19386784360595097,
+            "accepted": 129
+          },
+          "seconds": 3.583861030998378
+        },
+        {
+          "epoch": 5,
+          "loss": 0.23162091430276632,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.17553191489361702,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0,
+            "precision": 0.013422818791946308,
+            "falsePositiveRate": 0.06666666666666667,
+            "meanAcceptedError": 0.20074295613940962,
+            "accepted": 149
+          },
+          "seconds": 3.542273903000023
+        },
+        {
+          "epoch": 6,
+          "loss": 0.2254914054647088,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.16843971631205673,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0,
+            "precision": 0.015625,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.18367998419775156,
+            "accepted": 128
+          },
+          "seconds": 3.508354954999959
+        },
+        {
+          "epoch": 7,
+          "loss": 0.2203065804205835,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.15602836879432624,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0.022222222222222223,
+            "precision": 0.030303030303030304,
+            "falsePositiveRate": 0.05714285714285714,
+            "meanAcceptedError": 0.19482717621595988,
+            "accepted": 132
+          },
+          "seconds": 3.5403181239998958
+        },
+        {
+          "epoch": 8,
+          "loss": 0.21563812624663115,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.14184397163120568,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.023622047244094488,
+            "falsePositiveRate": 0.05714285714285714,
+            "meanAcceptedError": 0.19849400137507514,
+            "accepted": 127
+          },
+          "seconds": 3.4899085279994324
+        },
+        {
+          "epoch": 9,
+          "loss": 0.21053637587465346,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.15425531914893617,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0,
+            "precision": 0.013605442176870748,
+            "falsePositiveRate": 0.05714285714285714,
+            "meanAcceptedError": 0.209216129229884,
+            "accepted": 147
+          },
+          "seconds": 3.6344709869990766
+        },
+        {
+          "epoch": 10,
+          "loss": 0.2079399179201573,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.13297872340425532,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0,
+            "precision": 0.015384615384615385,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.21508046381616927,
+            "accepted": 130
+          },
+          "seconds": 4.229495257999588
+        },
+        {
+          "epoch": 11,
+          "loss": 0.2063230243511498,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.1453900709219858,
+            "recallLeft": 0.01020408163265306,
+            "recallRight": 0,
+            "precision": 0.008264462809917356,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.18485290879984834,
+            "accepted": 121
+          },
+          "seconds": 5.16383302199938
+        },
+        {
+          "epoch": 12,
+          "loss": 0.20345716993324459,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.1453900709219858,
+            "recallLeft": 0.04081632653061224,
+            "recallRight": 0,
+            "precision": 0.02962962962962963,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.19703625858352153,
+            "accepted": 135
+          },
+          "seconds": 4.370671695998681
+        },
+        {
+          "epoch": 13,
+          "loss": 0.2016992752905935,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.15425531914893617,
+            "recallLeft": 0.04081632653061224,
+            "recallRight": 0,
+            "precision": 0.029197080291970802,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.19354460311738486,
+            "accepted": 137
+          },
+          "seconds": 4.714813698999933
+        },
+        {
+          "epoch": 14,
+          "loss": 0.1986722198780626,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.13829787234042554,
+            "recallLeft": 0.01020408163265306,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.015503875968992248,
+            "falsePositiveRate": 0.05714285714285714,
+            "meanAcceptedError": 0.19233917717148014,
+            "accepted": 129
+          },
+          "seconds": 4.589422081000521
+        },
+        {
+          "epoch": 15,
+          "loss": 0.19770477595739067,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.1400709219858156,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0,
+            "precision": 0.01652892561983471,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.18373683844508845,
+            "accepted": 121
+          },
+          "seconds": 4.555003413999657
+        },
+        {
+          "epoch": 16,
+          "loss": 0.1955486077349633,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.15070921985815602,
+            "recallLeft": 0.030612244897959183,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.031496062992125984,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.20277168423123657,
+            "accepted": 127
+          },
+          "seconds": 4.808478948001721
+        },
+        {
+          "epoch": 17,
+          "loss": 0.19441417115740478,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.12943262411347517,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.024390243902439025,
+            "falsePositiveRate": 0.047619047619047616,
+            "meanAcceptedError": 0.18267320121748973,
+            "accepted": 123
+          },
+          "seconds": 4.593360044000292
+        },
+        {
+          "epoch": 18,
+          "loss": 0.19366695429198444,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.11347517730496454,
+            "recallLeft": 0,
+            "recallRight": 0,
+            "precision": 0,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.1950429227326359,
+            "accepted": 134
+          },
+          "seconds": 4.599965866000275
+        },
+        {
+          "epoch": 19,
+          "loss": 0.19277208461426198,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.14361702127659576,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.023255813953488372,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.19114951310395764,
+            "accepted": 129
+          },
+          "seconds": 6.562719434999963
+        },
+        {
+          "epoch": 20,
+          "loss": 0.1902926443144679,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.12588652482269502,
+            "recallLeft": 0.01020408163265306,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.016,
+            "falsePositiveRate": 0.02857142857142857,
+            "meanAcceptedError": 0.18902922862290808,
+            "accepted": 125
+          },
+          "seconds": 5.561937600999954
+        },
+        {
+          "epoch": 21,
+          "loss": 0.1898500684183091,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.12056737588652482,
+            "recallLeft": 0,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.009259259259259259,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.1796148662322547,
+            "accepted": 108
+          },
+          "seconds": 5.047547692998705
+        },
+        {
+          "epoch": 22,
+          "loss": 0.1887398506514728,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.11170212765957446,
+            "recallLeft": 0.01020408163265306,
+            "recallRight": 0.011111111111111112,
+            "precision": 0.017857142857142856,
+            "falsePositiveRate": 0.01904761904761905,
+            "meanAcceptedError": 0.19311000326733022,
+            "accepted": 112
+          },
+          "seconds": 7.171572661000027
+        },
+        {
+          "epoch": 23,
+          "loss": 0.18670302210375667,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.13652482269503546,
+            "recallLeft": 0.02040816326530612,
+            "recallRight": 0,
+            "precision": 0.017391304347826087,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.17862632935943626,
+            "accepted": 115
+          },
+          "seconds": 8.842225131000305
+        },
+        {
+          "epoch": 24,
+          "loss": 0.18638086249120533,
+          "validationThreshold035": {
+            "left": 98,
+            "right": 90,
+            "negatives": 105,
+            "pck5": 0.11524822695035461,
+            "recallLeft": 0,
+            "recallRight": 0.022222222222222223,
+            "precision": 0.019801980198019802,
+            "falsePositiveRate": 0.0380952380952381,
+            "meanAcceptedError": 0.19296815638195186,
+            "accepted": 101
+          },
+          "seconds": 10.663786299001003
+        }
+      ],
+      "valDiagnosticThreshold010": {
+        "left": 98,
+        "right": 90,
+        "negatives": 105,
+        "pck5": 0.19858156028368795,
+        "recallLeft": 0.02040816326530612,
+        "recallRight": 0,
+        "precision": 0.011235955056179775,
+        "falsePositiveRate": 0.14285714285714285,
+        "meanAcceptedError": 0.20391986391969893,
+        "accepted": 178
+      },
+      "augmentation": true,
+      "laterality": "clinician selects side; detector is side-neutral",
+      "validationScope": "photo-ID held-out crops; not real close-up video or clinical validation",
+      "benchmark": {
+        "bytes": 3949041,
+        "cpu1MedianMs": 7.447592999596964,
+        "cpu1P95Ms": 11.05556200054707,
+        "onnxParity": true
+      }
+    }
+  },
+  "exportedOnnxHeldout": {
+    "elbow": {
+      "testAtValidationThreshold": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.0015873015873015873,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.07113343228896458,
+        "accepted": 1
+      },
+      "exploratoryTestAt035": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.22857142857142856,
+        "recallLeft": 0.047619047619047616,
+        "recallRight": 0.047619047619047616,
+        "precision": 0.06756756756756757,
+        "falsePositiveRate": 0.009523809523809525,
+        "meanAcceptedError": 0.13044367900145687,
+        "accepted": 148
+      },
+      "exploratoryCenterPck5At035": 0.23333333333333334,
+      "cpuWholeTestMedianMs": 2.9689860002690693,
+      "cpuWholeTestP95Ms": 5.546128499918269,
+      "testFrames": 315
+    },
+    "knee": {
+      "testAtValidationThreshold": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.01746031746031746,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.09014816344715655,
+        "accepted": 10
+      },
+      "exploratoryTestAt035": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.22857142857142856,
+        "recallLeft": 0.02857142857142857,
+        "recallRight": 0.009523809523809525,
+        "precision": 0.023529411764705882,
+        "falsePositiveRate": 0.02857142857142857,
+        "meanAcceptedError": 0.1254370490650455,
+        "accepted": 170
+      },
+      "exploratoryCenterPck5At035": 0.20476190476190476,
+      "cpuWholeTestMedianMs": 2.8413059990270995,
+      "cpuWholeTestP95Ms": 4.294505800316985,
+      "testFrames": 315
+    },
+    "ankle": {
+      "testAtValidationThreshold": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.007142857142857143,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": 0.07120232284069061,
+        "accepted": 3
+      },
+      "exploratoryTestAt035": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.21071428571428572,
+        "recallLeft": 0.009523809523809525,
+        "recallRight": 0.02857142857142857,
+        "precision": 0.024844720496894408,
+        "falsePositiveRate": 0.01904761904761905,
+        "meanAcceptedError": 0.14124989357473822,
+        "accepted": 161
+      },
+      "exploratoryCenterPck5At035": 0.21904761904761905,
+      "cpuWholeTestMedianMs": 2.8100089984945953,
+      "cpuWholeTestP95Ms": 4.688922701097909,
+      "testFrames": 315
+    },
+    "foot": {
+      "testAtValidationThreshold": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0,
+        "recallLeft": 0,
+        "recallRight": 0,
+        "precision": 0,
+        "falsePositiveRate": 0,
+        "meanAcceptedError": null,
+        "accepted": 0
+      },
+      "exploratoryTestAt035": {
+        "left": 105,
+        "right": 105,
+        "negatives": 105,
+        "pck5": 0.14761904761904762,
+        "recallLeft": 0.009523809523809525,
+        "recallRight": 0.01904761904761905,
+        "precision": 0.022222222222222223,
+        "falsePositiveRate": 0.01904761904761905,
+        "meanAcceptedError": 0.18123637080743424,
+        "accepted": 135
+      },
+      "exploratoryCenterPck5At035": 0.05714285714285714,
+      "cpuWholeTestMedianMs": 4.285058999812463,
+      "cpuWholeTestP95Ms": 8.450671700848034,
+      "testFrames": 315
+    }
+  },
+  "wasmNode": {
+    "engine": "onnxruntime-web WASM in Node.js, one thread, not mobile device",
+    "models": {
+      "elbow": {
+        "medianMs": 15.089300999999978,
+        "p95Ms": 34.67290700000012,
+        "outputDims": [
+          1,
+          3,
+          48,
+          48
+        ]
+      },
+      "knee": {
+        "medianMs": 14.455890000000181,
+        "p95Ms": 47.59852099999989,
+        "outputDims": [
+          1,
+          3,
+          48,
+          48
+        ]
+      },
+      "ankle": {
+        "medianMs": 14.582720000000336,
+        "p95Ms": 16.781712999999854,
+        "outputDims": [
+          1,
+          4,
+          48,
+          48
+        ]
+      },
+      "foot": {
+        "medianMs": 15.414804999999888,
+        "p95Ms": 30.658954999999878,
+        "outputDims": [
+          1,
+          3,
+          48,
+          48
+        ]
+      }
+    }
+  },
+  "localTrackingSyntheticBenchmark": {
+    "oldMs": 82.54,
+    "newMs": 23.72,
+    "runs": 50,
+    "scope": "V8 synthetic 4-point optical flow; not a phone measurement"
+  },
+  "mobilePhysicalTest": "not performed; Chromium emulator could not start because executable unavailable",
+  "productionDecision": "No model passed technical gate; all research weights excluded from production. Existing tracking fallback only."
+}
