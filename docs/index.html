@@ -4599,7 +4599,44 @@ function render(){const isDept=step==="dept";$("#clinicStep").textContent=lookup
 grid.innerHTML="";
 const list=isDept?depts.filter(d=>d[0].toLowerCase().includes(search.value.toLowerCase())):current[3].map((n,i)=>[n,"Mở vùng giải phẫu",["◎","◉","◇","⌘","◌","✚"][i%6]]);
 list.forEach(item=>{const b=document.createElement("button");b.innerHTML='<span class="ico">'+item[2]+'</span><strong>'+item[0]+'</strong><small>'+item[1]+'</small>';b.onclick=()=>{if(isDept){current=item;$("#clinicCurrent").textContent=item[0];lookup=false;step="area";render()}else openRegion(item[0])};grid.append(b)});}
-function openRegion(name){gate.hidden=true;let mode="full";if(/não/i.test(name))mode="brain";else if(/đầu|mặt|hàm/i.test(name))mode="head";else if(/ngực|bụng/i.test(name))mode="body";const control=$("#region");if(control){control.value=mode;control.dispatchEvent(new Event("change",{bubbles:true}));}const btn=document.querySelector('[data-region="'+mode+'"]');if(btn)btn.click();if(mode==="full")setTimeout(()=>{const q=$("#findPart");if(q&&/gối|vai|cổ tay|bàn tay|hông|đùi|cổ chân|bàn chân|cột sống/i.test(name)){q.value=name;q.dispatchEvent(new Event("input",{bubbles:true}));q.focus()}},700)}
+async function openRegion(name){
+ gate.hidden=true;
+ const n=name.toLowerCase();
+ let mode="full";
+ if(/não/.test(n))mode="brain";
+ else if(/đầu|mặt|hàm|răng|tai|mũi/.test(n))mode="head";
+ else if(/ngực|bụng/.test(n))mode="body";
+ const control=$("#region");
+ if(control){control.value=mode;if(control.onchange)await control.onchange();else control.dispatchEvent(new Event("change",{bubbles:true}));}
+ if(mode==="body"){
+  const system=$("#system");
+  const target=/bụng|tiêu hóa/.test(n)?"Tiêu hóa":/tim|phổi|ngực|hô hấp/.test(n)?"Tim và phổi":"Tổng quan";
+  const option=[...system.options].find(o=>o.text===target);
+  if(option){system.value=option.value;system.dispatchEvent(new Event("input",{bubbles:true}));}
+ }
+ if(mode==="full"){
+  const menu=$("#wholeView");
+  const title=/gối/.test(n)?"Khớp gối":/cổ tay|bàn tay/.test(n)?"Bàn tay và cổ tay":/cổ chân|bàn chân/.test(n)?"Bàn chân và cổ chân":/chi trên|cánh tay|vai|khuỷu/.test(n)?"Tay và bàn tay":/chi dưới|hông|đùi|cẳng chân/.test(n)?"Chân và bàn chân":/đầu và cổ/.test(n)?"Đầu và cổ":/ngực|bụng|chậu/.test(n)?"Thân và chậu":/toàn thân/.test(n)?"Toàn thân":"";
+  const option=[...menu.options].find(o=>o.text===title);
+  if(option){menu.value=option.value;menu.dispatchEvent(new Event("input",{bubbles:true}));}
+  else{
+   const custom={
+    "vai":["Dây chằng và đĩa khớp vai","Cơ sâu vùng vai"],
+    "khuỷu":["Dây chằng khuỷu","Cánh tay","Cẳng tay"],
+    "hông":["Dây chằng hông","Khung chậu","Đùi"],
+    "cột sống":["Đốt sống cổ","Lồng ngực và cột sống","Khung chậu"]
+   };
+   const key=Object.keys(custom).find(k=>n.includes(k));
+   if(key){
+    const rows=[...document.querySelectorAll("#whole .part")];
+    for(const row of rows){const label=row.querySelector("label")?.textContent.trim();const input=row.querySelector("input");if(input)input.checked=custom[key].includes(label);}
+    menu.value="-1";
+    const input=document.querySelector("#whole .part input");
+    input?.dispatchEvent(new Event("input",{bubbles:true}));
+   } else {const all=[...menu.options].find(o=>o.text==="Toàn thân");if(all){menu.value=all.value;menu.dispatchEvent(new Event("input",{bubbles:true}));}}
+  }
+ }
+}
 $("#clinicOther").onclick=()=>{step="dept";lookup=true;search.value="";gate.hidden=false;render()};
 $("#clinicBack").onclick=()=>{step="dept";render()};
 $("#clinicSkip").onclick=()=>openRegion("Toàn thân");
