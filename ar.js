@@ -61,7 +61,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  ['opacity','Độ đậm lớp phủ',10,100,56],['radius','Bán kính vùng soi',10,75,41],['edge','Mờ viền',0,60,9],
  ['jawWidth','Độ rộng góc hàm',75,145,100],['jawDrop','Hạ góc hàm',-15,18,0],
  ['size','Kích thước đầu',65,140,100],['width','Chiều rộng',65,140,100],['height','Chiều cao',65,140,100],['depth','Chiều sâu',65,140,100],
- ['dx','Trái / phải',-30,30,0],['dy','Lên / xuống',-30,30,0],['handSize','Độ dày xương tay',50,170,100]]){
+ ['dx','Trái / phải',-30,30,0],['dy','Lên / xuống',-30,30,0],['handSize','Kích thước chi tiết bàn tay',50,170,84]]){
  const label=document.createElement('label'),input=document.createElement('input')
  label.htmlFor=key;label.innerHTML=title+'<output></output>'
  Object.assign(input,{type:'range',min,max,defaultValue:String(initial),id:key})
@@ -248,7 +248,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   arMaterials[0].uniforms.ink.value=boneBlue
  }
  for(const k of ['x','ink','brightness','strength'])handMaterial.uniforms[k].value=arMaterials[0].uniforms[k].value
- handMaterial.uniforms.ink.value=ivory;handMaterial.uniforms.strength.value*=1.65
+ handMaterial.uniforms.ink.value=ivory;handMaterial.uniforms.strength.value*=1.65;for(const k of ['x','ink','brightness','strength'])handTissue.uniforms[k].value=arMaterials[2].uniforms[k].value;handTissue.uniforms.strength.value*=.38
  if(lm&&matrix){
  const now=performance.now()
  if(!head.visible)opening=null
@@ -331,7 +331,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  })
  handDetails.forEach((detail,i)=>{
   const landmarks=h[i]
-  detail.group.visible=!!landmarks&&($('#hands').checked||window.smartXrayHandMode)
+  detail.group.visible=!!landmarks&&window.smartXrayHandMode
   if(!detail.group.visible)return
   const P=landmarks.map(point),wrist=P[0],middle=P[9]
   const transverse=P[5].clone().sub(P[17]),width=transverse.length()
