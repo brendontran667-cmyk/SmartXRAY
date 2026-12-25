@@ -17,7 +17,7 @@ export async function optimize(T,eye){
  eye.clear();eye.add(...output)
 }
 export async function parallel(kinds=['face','hand'],delegate){
- const workers=kinds.map(()=>new Worker('./tracker.js?v=2'))
+ const workers=kinds.map(()=>new Worker('./tracker.js?v=3'))
  function request(i,msg){
   const w=workers[i]
   return new Promise((resolve,reject)=>{

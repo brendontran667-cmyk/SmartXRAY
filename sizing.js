@@ -1,0 +1,82 @@
+import {Vector3} from 'three'
+import {inFrame} from './stabilizer.js'
+// Body sizes do not change while a person moves, so they are slow running estimates.
+// Only the distance to the camera may change quickly.
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+// Atlas length between joint centres, and width including skin, in mm.
+export const LENGTH={arm:287,fore:248,thigh:428,leg:363}
+const WIDTH={arm:82,fore:88,thigh:155,leg:99},NECK=104
+const JOINTS={arm:[11,13],fore:[13,15],thigh:[23,25],leg:[25,27]}
+const usual={arm:1,fore:1,thigh:1,leg:1,neck:1}
+export function bodySizing(){
+ let unit=0,quiet=0,girth,count,shift,target,last=null
+ function reset(){unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null}
+ reset()
+ function measure(lm,point){
+  const at=i=>lm?.[i]?.visibility>.5&&inFrame(lm[i])?point(lm[i]).setZ(0):null
+  const span=(a,b)=>a&&b?a.distanceTo(b):0,mid=(a,b)=>a&&b?a.clone().lerp(b,.5):null
+  const shoulders=mid(at(11),at(12)),hips=mid(at(23),at(24)),ears=mid(at(7),at(8))
+  // Turning or pointing at the camera only ever shortens a part, so trust the longest.
+  const list=[span(at(11),at(12))/344,span(shoulders,hips)/523,.75*span(ears,shoulders)/189]
+  for(const k of ['arm','thigh'])for(const s of [0,1])list.push(span(at(JOINTS[k][0]+s),at(JOINTS[k][1]+s))/LENGTH[k])
+  const spare=[span(at(23),at(24))/196*.95]
+  for(const k of ['fore','leg'])for(const s of [0,1])spare.push(.93*span(at(JOINTS[k][0]+s),at(JOINTS[k][1]+s))/LENGTH[k])
+  const top=a=>a.filter(v=>v>.01).sort((p,q)=>q-p).slice(0,2)
+  let best=top(list)
+  if(!best.length)best=top(spare)
+  return best.length?best.reduce((s,v)=>s+v,0)/best.length:0
+ }
+ return {
+  reset,
+  get unit(){return unit},
+  get girth(){return girth},
+  shift:key=>shift[key],
+  update(lm,point,outline,dt){
+   const now=measure(lm,point)
+   if(!now){quiet+=dt;if(quiet>1500)reset();return}
+   quiet=0
+   // Slower downwards: a part that turns away looks smaller, a person rarely shrinks.
+   unit=unit?unit*Math.exp((Math.log(now/unit))*(1-Math.exp(-dt/(now>unit?350:1100)))):now
+   if(outline&&outline!==last){
+    last=outline
+    const width=Math.abs(point({x:0,y:0,z:0}).x-point({x:1,y:0,z:0}).x)
+    const learn=(key,value)=>{
+     if(!(value>.55&&value<1.8))return
+     count[key]=(count[key]||0)+1
+     girth[key]+=(clamp(value,.7,1.45)-girth[key])*Math.max(.03,1/(count[key]+1))
+    }
+    if(outline.neck)learn('neck',outline.neck*width/unit/NECK)
+    target={}
+    for(const [key,o] of Object.entries(outline.limbs)){
+     const part=key.split('.')[0]
+     // A foreshortened limb shows its girth badly and its middle well.
+     if(o.length*width>.75*LENGTH[part]*unit)learn(part,(o.left+o.right)*width/unit/WIDTH[part])
+     target[key]={n:new Vector3(-o.nx,-o.ny,0),d:clamp((o.right-o.left)/2*width/unit,-40,40)}
+    }
+   }
+   const ease=1-Math.exp(-dt/280)
+   for(const key of new Set([...Object.keys(shift),...Object.keys(target)])){
+    const goal=target[key],s=shift[key]??={n:goal.n.clone(),d:0}
+    if(goal)s.n.lerp(goal.n,ease)
+    s.d+=((goal?.d||0)-s.d)*ease
+   }
+  },
+  // Moves joints to the middle of the visible limb. Two limbs meeting at a joint
+  // each constrain it across their own direction.
+  centre(points,girdle){
+   for(const [joint,parts] of [[11,['arm']],[13,['arm','fore']],[15,['fore']],[25,['thigh','leg']],[27,['leg']]])for(const s of [0,1]){
+    const p=points[joint+s]
+    // In the shoulder view the head of the humerus stays in its socket.
+    if(!p||girdle&&joint===11)continue
+    let a=.35,b=0,c=.35,u=0,v=0
+    for(const part of parts){
+     const o=shift[part+'.'+'lr'[s]]
+     if(!o)continue
+     a+=o.n.x*o.n.x;b+=o.n.x*o.n.y;c+=o.n.y*o.n.y;u+=o.n.x*o.d;v+=o.n.y*o.d
+    }
+    const det=a*c-b*b,k=unit*(joint===11?.6:1)
+    p.x+=(c*u-b*v)/det*k;p.y+=(a*v-b*u)/det*k
+   }
+  }
+ }
+}
