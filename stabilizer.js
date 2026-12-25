@@ -5,8 +5,8 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 const ramp=(v,a,b)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
 const alpha=(hz,dt)=>1-Math.exp(-2*Math.PI*hz*dt/1000)
 const ENTER=.55,KEEP=.35
-const MIN_HZ=.9,SPEED_HZ=26,DEPTH_HZ=.6
-const REACH=180,BLEND=55,FADE_IN=140,FADE_OUT=350,MAX_GAP=1200
+const MIN_HZ=.6,SPEED_HZ=40,DEPTH_HZ=.6
+const REACH=350,BLEND=35,FADE_IN=140,FADE_OUT=350,MAX_GAP=1200
 
 export const inFrame=(p,margin=.12)=>!!p&&[p.x,p.y,p.z].every(Number.isFinite)&&p.x>=-margin&&p.x<=1+margin&&p.y>=-margin&&p.y<=1+margin
 
@@ -72,7 +72,7 @@ export function stabilizer(count,{sides=false,margin=.12}={}){
     const slow=alpha(1.2,dt),fast=alpha(3,dt),rx=(p.x-s.x)*rate,ry=(p.y-s.y)*rate
     const dx=s.dx+(rx-s.dx)*slow,dy=s.dy+(ry-s.dy)*slow
     const trust=ramp(p.confidence,.2,.7)
-    const k=alpha((MIN_HZ+SPEED_HZ*Math.max(0,Math.hypot(dx*ax,dy*ay)-.02))*(.35+.65*trust),dt)
+    const k=alpha((MIN_HZ+SPEED_HZ*Math.max(0,Math.hypot(dx*ax,dy*ay)-.04))*(.35+.65*trust),dt)
     const n={x:s.x+(p.x-s.x)*k,y:s.y+(p.y-s.y)*k,z:s.z+(p.z-s.z)*alpha(DEPTH_HZ+5*Math.hypot(dx*ax,dy*ay),dt)}
     const next={...n,confidence:p.confidence,dx,dy,vx:s.vx+((n.x-s.x)*rate-s.vx)*fast,vy:s.vy+((n.y-s.y)*rate-s.vy)*fast,time,shown:s.shown,jump:null}
     // Spread the correction over a few displayed frames.
@@ -99,36 +99,77 @@ export function stabilizer(count,{sides=false,margin=.12}={}){
  }
 }
 
-// Follows one hand. All 21 landmarks appear and disappear together.
-export function handTracker(){
- const filter=stabilizer(21,{margin:.3})
- let palm=null,seen=-Infinity,votes=0,side=null
+// Follows up to two hands. The 21 landmarks of a hand appear and disappear together.
+export function handTracker(limit=2){
+ let slots=[],last=-Infinity,interval=80
+ const reach=(slot,pts,time,w,h)=>{
+  const palm=slot.at(time),d=Math.hypot((pts[9].x-palm.x)*w,(pts[9].y-palm.y)*h)/Math.max(w,h)
+  return d<.2+(time-slot.seen)*.0006?d:Infinity
+ }
+ const create=()=>{
+  const filter=stabilizer(21,{margin:.3})
+  // Continue the last movement briefly, so crossing hands keep their identity.
+  const slot={filter,palm:null,vx:0,vy:0,seen:-Infinity,votes:0,side:null}
+  slot.at=time=>{const t=Math.min(200,time-slot.seen);return {x:slot.palm.x+slot.vx*t,y:slot.palm.y+slot.vy*t}}
+  return slot
+ }
+ function feed(slot,{pts,label},time,w,h){
+  const dt=time-slot.seen
+  if(slot.palm&&dt<400){
+   slot.vx+=((pts[9].x-slot.palm.x)/dt-slot.vx)*.5
+   slot.vy+=((pts[9].y-slot.palm.y)/dt-slot.vy)*.5
+  }else slot.vx=slot.vy=0
+  slot.palm=pts[9];slot.seen=time
+  if(label?.categoryName)slot.votes=clamp(slot.votes+(/left/i.test(label.categoryName)?1:-1)*(label.score??1),-8,8)
+  // Mirroring the model on a single uncertain frame looks like a flash.
+  if(!slot.side||(slot.side==='l'?slot.votes<-4:slot.votes>4))slot.side=slot.votes>0?'l':'r'
+  slot.filter.observe(pts.map(p=>({x:p.x,y:p.y,z:p.z,visibility:1})),time,w,h)
+ }
  return {
-  get interval(){return filter.interval},
   observe(result,time,w,h){
-   const size=Math.max(w,h)
-   if(time-seen>MAX_GAP)palm=null
-   let best=-1,distance=Infinity
-   const list=result?.landmarks||[]
-   list.forEach((pts,i)=>{
-    // Fingertips may leave the picture while the palm is still well tracked.
-    if(pts.length!==21||!pts.every(p=>inFrame(p,.3))||![0,5,9,17].every(j=>inFrame(pts[j],.05)))return
-    const d=palm?Math.hypot((pts[9].x-palm.x)*w,(pts[9].y-palm.y)*h)/size:0
-    if(d<distance&&d<.2+(time-seen)*.0006){best=i;distance=d}
+   if(time<=last)return
+   if(Number.isFinite(last))interval+=(clamp(time-last,16,600)-interval)*.2
+   last=time
+   slots=slots.filter(s=>time-s.seen<=MAX_GAP)
+   const names=result?.handednesses||result?.handedness
+   // Fingertips may leave the picture while the palm is still well tracked.
+   const found=(result?.landmarks||[]).map((pts,i)=>({pts,label:names?.[i]?.[0]||names?.[i]}))
+    .filter(({pts})=>pts.length===21&&pts.every(p=>inFrame(p,.3))&&[0,5,9,17].every(j=>inFrame(pts[j],.05))).slice(0,limit)
+   // Compare whole assignments: greedy matching exchanges hands that pass closely.
+   let best=null
+   const assign=(i,used,picks,matched,cost)=>{
+    if(i===found.length){
+     if(!best||matched>best.matched||matched===best.matched&&cost<best.cost)best={picks,matched,cost}
+     return
+    }
+    slots.forEach(s=>{
+     const d=used.includes(s)?Infinity:reach(s,found[i].pts,time,w,h)
+     if(d<Infinity)assign(i+1,[...used,s],[...picks,s],matched+1,cost+d)
+    })
+    assign(i+1,used,[...picks,null],matched,cost)
+   }
+   assign(0,[],[],0,0)
+   const matched=new Set(best.picks.filter(Boolean))
+   best.picks.forEach((slot,i)=>{if(slot)feed(slot,found[i],time,w,h)})
+   for(const s of slots)if(!matched.has(s))s.filter.observe(null,time,w,h)
+   best.picks.forEach((slot,i)=>{
+    if(slot)return
+    const p=found[i].pts[9],size=Math.hypot((p.x-found[i].pts[0].x)*w,(p.y-found[i].pts[0].y)*h)
+    // The detector sometimes reports the same hand twice.
+    if(slots.some(s=>time-s.seen<=interval*3&&Math.hypot((p.x-s.palm.x)*w,(p.y-s.palm.y)*h)<size*.45))return
+    if(slots.length>=limit){
+     const stale=slots.find(s=>!matched.has(s))
+     if(!stale)return
+     slots.splice(slots.indexOf(stale),1)
+    }
+    const next=create();slots.push(next);feed(next,found[i],time,w,h)
    })
-   if(best<0)return filter.observe(null,time,w,h)
-   const category=(result.handednesses||result.handedness)?.[best],label=category?.[0]||category
-   if(!palm&&time-seen>2500){side=null;votes=0}
-   palm=list[best][9];seen=time
-   if(label?.categoryName)votes=clamp(votes+(/left/i.test(label.categoryName)?1:-1)*(label.score??1),-8,8)
-   // Mirroring the model on a single uncertain frame looks like a flash.
-   if(!side||(side==='l'?votes<-4:votes>4))side=votes>0?'l':'r'
-   filter.observe(list[best].map(p=>({x:p.x,y:p.y,z:p.z,visibility:1})),time,w,h)
   },
   sample(time){
-   const hand=filter.sample(time)
-   if(!hand.every(Boolean))return {hand:null,side,fade:0,held:false}
-   return {hand,side,fade:Math.min(...hand.map(p=>p.fade)),held:hand[9].held}
+   return slots.map(({filter,side})=>{
+    const hand=filter.sample(time)
+    return hand.every(Boolean)?{hand,side,fade:Math.min(...hand.map(p=>p.fade)),held:hand[9].held}:null
+   }).filter(Boolean)
   }
  }
 }

@@ -123,10 +123,10 @@ export function launch(){
 }
 const hints=['vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','gối, cổ chân và bàn chân','hai vai hoặc hai hông']
 let phase='',since=0
-function report(next){
+function report(next,count=0){
  const el=$('#trackState'),now=performance.now()
  if(next!==phase){phase=next;since=now}
- const text=next==='tracking'?'Đang bám':next==='recovering'?'Tạm mất dấu, đang tìm lại…':next==='searching'?(now-since>2500?'Đưa '+hints[settings.index]+' vào khung hình':'Đang tìm '+hints[settings.index]+'…'):''
+ const text=next==='tracking'?'Đang bám'+(count>1?' '+count+' bàn tay':''):next==='recovering'?'Tạm mất dấu, đang tìm lại…':next==='searching'?(now-since>2500?'Đưa '+hints[settings.index]+' vào khung hình':'Đang tìm '+hints[settings.index]+'…'):''
  if(el.textContent===text)return
  el.textContent=text;el.dataset.phase=next
 }
@@ -138,7 +138,7 @@ const anchors=[
  [23,25,0,'Đầu trên xương đùi','Đầu dưới xương đùi'],[25,27,.38,'Khớp gối','Xương chày và mác'],
  [25,27,0,'Đầu trên xương chày','Mắt cá chân'],[27,31,1.32,'Khớp cổ chân','Bàn chân']
 ]
-export function frameUI(points,hand,cam,root){
+export function frameUI(points,hands,cam,root){
  const i=settings.index,notes=$('#notes'),canvas=$('#model')
  if(i<0||!notes)return
  const masks=[],items=[]
@@ -161,11 +161,16 @@ export function frameUI(points,hand,cam,root){
   note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng')
  }else if(root){
   const [a,b,r,title,end]=anchors[i]
-  for(const j of hand?[0]:[0,1]){
-   const p=(hand||points)[a+j],q=(hand||points)[b+j]
+  for(const [set,j,hand] of hands?hands.map(h=>[h,0,h]):[[points,0],[points,1]]){
+   const p=set[a+j],q=set[b+j]
    if(!p||!q)continue
    const f=use(p,q)
    if(r)mask(p,q,r,f)
+   else if(hands?.length>1&&hands.some(h=>h[0].fade<1)){
+    // One hand fades without dimming the other.
+    const c=hand[9],reach=1.4*Math.max(...hand.map(v=>Math.hypot(v.x-c.x,v.y-c.y)))
+    mask(c,c.clone().setX(c.x+reach),1,f)
+   }
    note(p,title)
    note(r?p.clone().lerp(q,Math.min(.8,r*.73)):q,end)
    if(hand){note(hand[4],'Đốt xa ngón cái');note(hand[8],'Đốt xa ngón trỏ');note(hand[20],'Đốt xa ngón út')}
@@ -178,7 +183,7 @@ export function frameUI(points,hand,cam,root){
  const flat=i===10||anchors[i]?.[2]?0:shown
  canvas.style.maskImage=masks.join(',')||(flat>=1?'none':`linear-gradient(rgba(0,0,0,${flat.toFixed(3)}),rgba(0,0,0,${flat.toFixed(3)}))`)
  notes.style.opacity=shown
- report(!shown&&held?'searching':held?'recovering':'tracking')
+ report(!shown&&held?'searching':held?'recovering':'tracking',hands?.length)
  while(notes.children.length>items.length)notes.lastChild.remove()
  const used=[]
  const limit=cam.right-($('#controls').hidden?0:330)
