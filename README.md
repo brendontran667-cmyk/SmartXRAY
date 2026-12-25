@@ -131,3 +131,9 @@ Khi thiếu mốc vai hoặc hông, hệ thống thử căn theo một cặp m�
 Chọn Quét tự do tại màn hình chọn khoa hoặc trong bảng điều khiển. Chế độ này mở camera và vẽ mô hình giải phẫu mà không cần nhận diện khớp. Chọn vùng, kéo mô hình, dùng hai ngón hoặc con lăn để phóng to rồi chỉnh góc và độ đậm. Khi bật Di chuyển kính soi, thao tác kéo di chuyển kính trên mô hình đã căn. Tắt tùy chọn này để di chuyển mô hình. Khi thay đổi vị trí người hay camera, cần căn lại. Đây là phép ghép hình thủ công phục vụ minh họa, không dùng để xác định cấu trúc giải phẫu của người trước camera.
 
 Chạy node scan-test.cjs khi đang phục vụ docs trên cổng 3100 để kiểm tra với luồng video trống.
+
+## Bám chuyển động
+
+Chế độ tự động xử lý theo khung hình video mới trên trình duyệt hỗ trợ requestVideoFrameCallback. Bộ lọc giảm rung thích ứng theo độ dịch chuyển, không cộng thêm bước làm trễ riêng cho thân.
+
+Trong Quét tự do, căn mô hình, bật kính soi và đặt kính lên vùng có họa tiết ổn định trước khi bật Bám vùng ảnh đã căn. Nếu tắt kính, vùng bám ban đầu ở giữa màn hình. Theo dõi 2D ước tính dịch chuyển, xoay và tỷ lệ. Khi mất dấu, mô hình dừng ở vị trí cuối. Căn lại và bật lại công tắc. Vải, bóng đổ và vật che có thể làm sai vị trí. Không dùng để xác định vị trí giải phẫu thực tế.

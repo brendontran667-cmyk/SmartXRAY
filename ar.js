@@ -1,3 +1,4 @@
+import {response,smoothPose} from './motion.js'
 import {scanner} from './scan.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,smoothHands} from './tracking.js'
@@ -14,7 +15,9 @@ import bones from './bones.js'
   return null
  }
  function jointImage(canvas,previous){
-  const size=288,w=Math.max(1,Math.round(canvas.width*size/Math.max(canvas.width,canvas.height))),h=Math.max(1,Math.round(canvas.height*size/Math.max(canvas.width,canvas.height)))
+  const width=canvas.videoWidth||canvas.width,height=canvas.videoHeight||canvas.height
+  const ratio=288/Math.max(width,height)
+  const w=Math.max(1,Math.round(width*ratio)),h=Math.max(1,Math.round(height*ratio))
   const c=previous||document.createElement('canvas');if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0,w,h)
   const rgba=ctx.getImageData(0,0,w,h).data,gray=new Uint8Array(w*h)
@@ -381,7 +384,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   handDetector=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task'},runningMode:'VIDEO',numHands:1})
   return handDetector
  }
- const scan=scanner({T,canvas,scene,body,net,r})
+ const scan=scanner({T,canvas,scene,body,net,r,video,jointImage,jointFlow})
  const toggle=$('#scanToggle'),panel=$('#scanPanel'),facing=$('#scanFacing')
  let manual=false
  function stop(message=''){
@@ -461,6 +464,11 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
  let pendingRatio=0,inputLimit=localJoint?512:720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
+ function schedule(){
+  if(id!==session)return
+  if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(frame)
+  else requestAnimationFrame(frame)
+ }
  async function frame(now){
  if(id!==session)return
  try{
@@ -495,17 +503,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  if(localJoint)result=localJoint.track(result,input,now)
  const current=result?.landmarks?.[0],dt=Math.max(1,now-timestamp)
  if(!localJoint&&current?.length){
-  if(poseHistory.length===current.length&&dt<180){
-   result.landmarks[0]=current.map((point,index)=>{
-    const previous=poseHistory[index]
-    if(!previous)return point
-            if((point.visibility??1)<.35)return {...point,x:previous.x,y:previous.y,z:previous.z}
-    const movement=Math.hypot(point.x-previous.x,point.y-previous.y)
-    const gain=Math.min(.72,Math.max(.22,1-Math.exp(-dt*(.008+movement*.35))))
-    return {...point,x:previous.x+(point.x-previous.x)*gain,y:previous.y+(point.y-previous.y)*gain,z:previous.z+(point.z-previous.z)*gain}
-   })
-  }
-  poseHistory=result.landmarks[0].map(point=>({...point}))
+  result.landmarks[0]=smoothPose(current,poseHistory,dt,vw,vh)
+  poseHistory=result.landmarks[0]
  }else poseHistory=[]
  const w=canvas.clientWidth,H=canvas.clientHeight,k=(body.full?Math.min:Math.max)(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
@@ -561,10 +560,10 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  frames=0;mark=performance.now()
  }
  }
- requestAnimationFrame(frame)
+ schedule()
  }catch(e){if(id!==session)return;console.error(e);stop('Lỗi theo dõi. Hãy bật lại camera.')}
  }
- requestAnimationFrame(frame)
+ schedule()
  }catch(e){if(id!==session)return
  console.error(e)
  stop(e.name==='NotAllowedError'?'Hãy cho phép truy cập camera trong trình duyệt.':!video.srcObject?'Không mở được camera. Kiểm tra thiết bị và HTTPS.':'Không tải được bộ theo dõi. Hãy thử lại trên GitHub Pages.')
@@ -628,8 +627,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  $('#calibrate').textContent=locked?'Đã căn · Căn lại':calibrating?'Nhìn thẳng, khép miệng…':'Căn theo mặt tôi'
  const travel=Math.hypot(mid.x+unit*150*val('dx')-head.position.x,mid.y-unit*200*val('dy')-head.position.y)/unit
- const smooth=head.visible?1-Math.exp(-dt*(.014+travel*.015+head.quaternion.angleTo(q)*.65)):1
- const sizeGain=head.visible?1-Math.exp(-dt*(.009+Math.abs(head.scale.z/(val('size')*val('depth')*unit)-1)*.6)):1
+ const smooth=head.visible?response(unit*(travel+head.quaternion.angleTo(q)*80),dt,2.2):1
+ const sizeGain=head.visible?response(Math.abs(head.scale.z-unit*val('size')*val('depth'))*95,dt,2.5):1
  head.quaternion.slerp(q,smooth)
  head.position.lerp(new V(mid.x+unit*150*val('dx'),mid.y-unit*200*val('dy'),0),smooth)
  head.scale.lerp(new V(val('width')*neutral.width,val('height')*neutral.height,val('depth')).multiplyScalar(unit*val('size')),sizeGain)

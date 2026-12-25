@@ -99,10 +99,8 @@ export function bodyViewer(material,update,head){
   fit.measure(solution?.span||0,solution?.length||0)
   if(solution){
    const {matrix,span}=solution
-   const prev=pose.matrix.elements,next=matrix.elements
-   const shift=Math.hypot(prev[12]-next[12],prev[13]-next[13])/span
-   const gain=pose.userData.found?1-Math.exp(-dt*(.022+shift*.75)):1
-   for(let i=0;i<16;i++)prev[i]+=(next[i]-prev[i])*gain
+   // Points are already filtered. Keep torso and limb anchors on the same frame.
+   pose.matrix.copy(matrix)
    pose.matrixWorldNeedsUpdate=true
    if(!solution.partial&&document.querySelector('#guides').checked){
     const canvas=document.querySelector('#expression'),ctx=canvas.getContext('2d')
