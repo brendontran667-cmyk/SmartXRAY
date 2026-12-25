@@ -130,7 +130,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  $('#torsoFit').hidden=!body.active;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
- let pendingRatio=0,inputLimit=720,history=[],timestamp=0,frames=0,mark=performance.now()
+ let pendingRatio=0,inputLimit=720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
  async function frame(now){
  if(id!==session)return
  try{
@@ -158,6 +158,19 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  }
  if(id!==session)return
  result??=pose.detectForVideo(input,now)
+ const current=result?.landmarks?.[0],dt=Math.max(1,now-timestamp)
+ if(current?.length){
+  if(poseHistory.length===current.length&&dt<180){
+   result.landmarks[0]=current.map((point,index)=>{
+    const previous=poseHistory[index]
+    if(!previous||(point.visibility??1)<.28)return point
+    const movement=Math.hypot(point.x-previous.x,point.y-previous.y)
+    const gain=Math.min(.72,Math.max(.22,1-Math.exp(-dt*(.008+movement*.35))))
+    return {...point,x:previous.x+(point.x-previous.x)*gain,y:previous.y+(point.y-previous.y)*gain,z:previous.z+(point.z-previous.z)*gain}
+   })
+  }
+  poseHistory=result.landmarks[0].map(point=>({...point}))
+ }else poseHistory=[]
  const w=canvas.clientWidth,H=canvas.clientHeight,k=body.full?Math.min(w/vw,H/vh):Math.max(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
