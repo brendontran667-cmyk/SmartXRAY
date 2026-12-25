@@ -121,7 +121,7 @@ export function launch(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settings.index>=0)$('#home').click()})
  sync()
 }
-const hints=['vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','gối, cổ chân và bàn chân','hai vai hoặc hai hông']
+const hints=['hai vai hoặc vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hai hông hoặc hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','gối, cổ chân và bàn chân','hai vai hoặc hai hông']
 let phase='',since=0
 function report(next,count=0){
  const el=$('#trackState'),now=performance.now()
@@ -138,10 +138,11 @@ const anchors=[
  [23,25,0,'Đầu trên xương đùi','Đầu dưới xương đùi'],[25,27,.38,'Khớp gối','Xương chày và mác'],
  [25,27,0,'Đầu trên xương chày','Mắt cá chân'],[27,31,1.32,'Khớp cổ chân','Bàn chân']
 ]
-export function frameUI(points,hands,cam,root){
+const parts={0:[['Xương đòn',80,150,0],['Xương bả vai',100,40,-95]],5:[['Xương chậu',85,-300,-20]]}
+export function frameUI(points,hands,cam,root,trunks={}){
  const i=settings.index,notes=$('#notes'),canvas=$('#model')
  if(i<0||!notes)return
- const masks=[],items=[]
+ const masks=[],items=[],unit=root?.elements?Math.hypot(...root.elements.slice(4,7)):0
  let shown=0,held=true
  // The more reliable side decides the status; each side fades on its own.
  function use(...joints){
@@ -158,26 +159,28 @@ export function frameUI(points,hands,cam,root){
   const f=pair.length?Math.max(...pair.map(p=>use(...p))):0
   const at=y=>new cam.position.constructor(0,y,0).applyMatrix4(root)
   for(let y=-400;y<=240;y+=80)mask(at(y),at(y+100),1.08,f)
-  note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng')
+  note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng');note(at(-355),'Xương cùng')
  }else if(root){
   const [a,b,r,title,end]=anchors[i]
   for(const [set,j,hand] of hands?hands.map(h=>[h,0,h]):[[points,0],[points,1]]){
    const p=set[a+j],q=set[b+j]
    if(!p||!q)continue
    const f=use(p,q)
-   if(r)mask(p,q,r,f)
+   // Wide enough for the whole shoulder blade, collarbone or half pelvis.
+   if(r)mask(p,q,r,f,i===0?235*unit:i===5?225*unit:0)
    else if(hands?.length>1&&hands.some(h=>h[0].fade<1)){
     // One hand fades without dimming the other.
     const c=hand[9],reach=1.4*Math.max(...hand.map(v=>Math.hypot(v.x-c.x,v.y-c.y)))
     mask(c,c.clone().setX(c.x+reach),1,f)
    }
    note(p,title)
+   for(const [label,...v] of parts[i]||[])note(new cam.position.constructor(j?-v[0]:v[0],v[1],v[2]).applyMatrix4(trunks[j?'r':'l']||root),label)
    note(r?p.clone().lerp(q,Math.min(.8,r*.73)):q,end)
    if(hand){note(hand[4],'Đốt xa ngón cái');note(hand[8],'Đốt xa ngón trỏ');note(hand[20],'Đốt xa ngón út')}
   }
  }
- function mask(a,b,r,f){
-  const radius=Math.max(16,a.distanceTo(b)*r)
+ function mask(a,b,r,f,least=0){
+  const radius=Math.max(16,least,a.distanceTo(b)*r)
   masks.push(`radial-gradient(circle ${radius}px at ${a.x}px ${cam.top-a.y}px,rgba(0,0,0,${f.toFixed(3)}) 78%,transparent)`)
  }
  const flat=i===10||anchors[i]?.[2]?0:shown

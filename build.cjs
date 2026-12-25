@@ -45,7 +45,7 @@ fs.writeFileSync('docs/preview.bin',z.gzipSync(Buffer.concat(out.map(a=>Buffer.f
   p+=12+limbs.readUInt32LE(p)+7*n+2*limbs.readUInt32LE(p+8)
  }
  for(let p=0;p<body.length;){
-  const keep=[8,9].includes(body.readUInt32LE(p)),n=body.readUInt32LE(p+8)
+  const keep=[8,9,16].includes(body.readUInt32LE(p)),n=body.readUInt32LE(p+8)
   const end=p+16+body.readUInt32LE(p+4)+7*n+2*body.readUInt32LE(p+12)
   if(keep)trunk.push(body.subarray(p,end))
   takeLOD(n,keep)
