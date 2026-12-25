@@ -4,7 +4,7 @@ const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
 const latency=+(process.env.LATENCY||120),check=!process.env.REPORT
 ;(async()=>{
- await Promise.all([[4,'hand'],[3,'forearm'],[7,'knee']].map(async([region,title])=>{
+ await Promise.all([[4,'hand'],[3,'forearm'],[7,'knee'],[0,'shoulder'],[10,'spine']].map(async([region,title])=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
   try{
    const p=await browser.newPage({viewport:{width:640,height:480},deviceScaleFactor:.4})

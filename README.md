@@ -155,3 +155,11 @@ Vùng Vai hiển thị xương đòn, xương bả vai và xương cánh tay. V�
 Lớp Cơ có thêm cơ ngực, cơ thang ở vùng Vai và cơ mông ở vùng Hông. Động mạch, tĩnh mạch và thần kinh của phần thân được vẽ ở các vùng Vai, Hông và Cột sống. Các vùng Cánh tay, Cẳng tay, Đùi và Cẳng chân không vẽ dây chằng, vì các xương mà dây chằng bám vào không có trong vùng đó. Xem dây chằng ở vùng khớp tương ứng.
 
 Vùng Bàn tay và cổ tay chưa có đầu dưới xương quay và xương trụ, vì bộ nhận diện bàn tay không cho biết hướng cẳng tay.
+
+## Cột sống bám theo cơ thể
+
+Cột sống không còn là một khối thẳng. Đường giữa cong theo trục vai và trục hông, và đốt cổ trên cùng được kéo về đúng dưới nền sọ theo vị trí hai tai. Khi hông ở ngoài khung, hướng thân lấy từ phương thẳng đứng, hướng cổ và trục vai, nên một bên vai nhô cao không làm cột sống lệch hẳn sang bên. Góc xoay của thân được giới hạn theo tỉ lệ dài và rộng, vì độ sâu do AI ước tính thường quá lớn.
+
+Mốc vai của MediaPipe nằm vào phía trong khớp vai. Mô hình đưa khớp vai ra ngoài 17 mm theo tỉ lệ cơ thể. Con số này được ước lượng từ ảnh của một người, chưa kiểm chứng trên nhiều vóc dáng.
+
+Camera không thấy cột sống. Vị trí từng đốt là ước tính từ tai, vai và hông.

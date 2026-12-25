@@ -36,7 +36,7 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
 
 // Shoulder and hip views: a whole girdle from the joint pair, or one side hung from its joint.
 {
- const {partialFit,reanchor}=await import('./torso.js')
+ const {partialFit,reanchor,torsoWarp,earCentre}=await import('./torso.js')
  const values={width:100,height:100,depth:100,dx:0,dy:0}
  const point=p=>new V((.5-p.x)*1000,(.5-p.y)*1000,0)
  const joints={arm:[11,13,[172,113,-25],[222,-169,-30]],thigh:[23,25,[98,-410,-22],[82,-837,-25]]}
@@ -59,8 +59,25 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
   ;[pose,points]=fit([[a,.45,.35],[b,.5,.8]],region)
   const trunks=reanchor(pose.matrix,points,pose.partial,view,joints)
   assert.equal(pose.partial,'local');assert(trunks.l&&!trunks.r)
-  near(trunks.l,atlas,points[a])
+  near(trunks.l,view?atlas:[atlas[0]+17,atlas[1],atlas[2]],points[a])
   assert(!Object.keys(reanchor(pose.matrix,points,pose.partial,2,joints)).includes('l'))
  }
  console.log('Shoulder and pelvic girdle placement OK')
+}
+
+// Spine: straight down from uneven shoulders, and a neck that ends under the skull.
+{
+ const {partialFit,torsoWarp,earCentre}=await import('./torso.js')
+ const point=p=>new V((.5-p.x)*1000,(.5-p.y)*1000,0)
+ for(const [ears,drop] of [[.5,0],[.5,.06],[.56,0],[.44,-.06]]){
+  const lm=[];for(const [i,x,y] of [[0,ears,.14],[7,ears+.05,.12],[8,ears-.05,.12],[11,.68,.45+drop],[12,.32,.45-drop]])lm[i]={x,y,z:0,visibility:.9}
+  const pose=partialFit(lm,point,defaults,true,'Cột sống',true),warp=torsoWarp()
+  warp.update(pose.shape,16,pose.matrix,earCentre(lm,point))
+  const at=y=>warp.midline(y).applyMatrix4(pose.matrix)
+  const skull=at(273),waist=at(-300)
+  assert(Math.abs(skull.x-point({x:ears,y:0}).x)<16,'neck beside the head')
+  assert(skull.y<380&&skull.y>300,'neck does not reach the skull base')
+  assert(Math.abs(waist.x-at(113).x)<100,'spine swings with one raised shoulder')
+ }
+ console.log('Spine curve OK')
 }

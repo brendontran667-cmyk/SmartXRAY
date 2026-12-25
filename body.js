@@ -1,6 +1,6 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
-import {torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
+import {earCentre,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
 import {inFrame} from './stabilizer.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
@@ -96,7 +96,7 @@ export function bodyViewer(material,update,head){
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
   const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair)
   pose.userData.pair=solution?.pair
-  warp.update(solution?.shape,dt)
+  warp.update(solution?.shape,dt,solution?.matrix,solution&&earCentre(lm,point))
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
   if(solution){
