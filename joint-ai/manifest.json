@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "models": {},
+  "note": "No trained or benchmarked close-up weights are installed. Existing body-pose fallback remains available. Only populate with successful outputs of training/joint_ai.py."
+}
