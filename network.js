@@ -242,7 +242,7 @@ export function networks(body,update,surfaceVolume){
    if(limb&&m.visible){m.matrix.copy(anchor.matrix);m.matrixWorldNeedsUpdate=true}
    applyHandDeformation(T,m,activeSkin)
    m.material.uniforms.sideFade.value=sideFade(anchor.userData.sideFade,...m.userData.zone.split('.'))
-   if(m.userData.zone==='core'&&anchor.userData.torsoWarp)anchor.userData.torsoWarp.attach(m)
+   if(m.userData.zone==='core'&&anchor.userData.torsoWarp)anchor.userData.torsoWarp.attach(m,'vessel')
    if(m.userData.torsoWarpActive)m.userData.torsoWarpActive.value=anchor.userData.torsoWarp?1:0
   }
  }

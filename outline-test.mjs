@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import {createRequire} from 'node:module'
 import {Vector3 as V} from 'three'
 import {bodySizing,LENGTH} from './sizing.js'
-const outline=createRequire(import.meta.url)('./docs/outline.js')
+import {outline} from './outline.js'
 // A thigh 60 px wide whose landmarks sit 8 px off its middle.
 const w=640,h=480,mask=new Float32Array(w*h)
 for(let y=60;y<440;y++)for(let x=300;x<360;x++)mask[y*w+x]=1

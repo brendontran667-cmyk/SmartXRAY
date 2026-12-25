@@ -1,6 +1,6 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
-import {earCentre,trunkGlide,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
+import {earCentre,chinPoint,trunkGlide,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
 import {bodySizing,upright} from './sizing.js'
 import {inFrame} from './stabilizer.js'
 import * as T from 'three'
@@ -104,6 +104,7 @@ export function bodyViewer(material,update,head){
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
   sizing.update(lm,point,result?.outline,dt)
   warp.neckGirth=sizing.girth.neck;warp.shoulder=sizing.shoulder
+  warp.chin=chinPoint(lm,point)
   lm=sizing.settle(lm,point,dt)
   trunk.age+=dt
   const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values(),sizing.unit)||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair,sizing.unit,trunk)

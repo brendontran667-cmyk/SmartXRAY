@@ -1,7 +1,7 @@
 // Reduces the person mask to a few numbers: how far the body edge is from each limb
 // axis on both sides, and how wide the neck is. Distances are fractions of image width.
 const LIMBS=[['arm',11,13,.4],['fore',13,15,.38],['thigh',23,25,.3],['leg',25,27,.27]]
-function outline(mask,w,h,lm){
+export function outline(mask,w,h,lm){
  const inside=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&mask[Math.floor(y)*w+Math.floor(x)]>.5
  // Null when the scan leaves the picture or runs into another part of the body.
  function reach(x,y,nx,ny,limit){
@@ -70,4 +70,3 @@ function outline(mask,w,h,lm){
  }
  return {limbs,neck,top,edge}
 }
-if(typeof module!=='undefined')module.exports=outline

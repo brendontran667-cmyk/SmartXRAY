@@ -143,7 +143,7 @@ const parts={0:[['Xương đòn',80,150,0],['Xương bả vai',100,40,-95]],5:[[
 export function frameUI(points,hands,cam,root,trunks={}){
  const i=settings.index,notes=$('#notes'),canvas=$('#model')
  if(i<0||!notes)return
- const masks=[],items=[],unit=root?.elements?Math.hypot(...root.elements.slice(4,7)):0
+ const masks=[],items=[],unit=root?.elements?Math.max(Math.hypot(...root.elements.slice(0,3)),Math.hypot(...root.elements.slice(4,7))):0
  let shown=0,held=true
  // The more reliable side decides the status; each side fades on its own.
  function use(...joints){
@@ -168,7 +168,7 @@ export function frameUI(points,hands,cam,root,trunks={}){
    if(!p||!q)continue
    const f=use(p,q)
    // Wide enough for the whole shoulder blade, collarbone or half pelvis.
-   if(r)mask(p,q,r,f,i===0?235*unit:i===5?225*unit:r*unit*({2:248,7:363,9:165}[i]||0))
+   if(r)mask(p,q,r,f,i===0?250*unit:i===5?225*unit:r*unit*({2:248,7:363,9:165}[i]||0))
    else if(hands?.length>1&&hands.some(h=>h[0].fade<1)){
     // One hand fades without dimming the other.
     const c=hand[9],reach=1.4*Math.max(...hand.map(v=>Math.hypot(v.x-c.x,v.y-c.y)))
@@ -194,14 +194,17 @@ export function frameUI(points,hands,cam,root,trunks={}){
  items.forEach(([p,label],j)=>{
   const el=notes.children[j]||notes.appendChild(document.createElement('span'))
   if(!el.firstChild)el.append(document.createTextNode(''),document.createElement('i'))
-  if(el.firstChild.data!==label)el.firstChild.data=label
+  if(el.firstChild.data!==label){el.firstChild.data=label;el.beside=undefined}
   const x=document.body.classList.contains('rear')?cam.right-p.x:p.x,y=cam.top-p.y
   const width=el.offsetWidth
   const left=Math.max(3,Math.min(limit-width-4,x-width/2))
-  const top=Array.from({length:22},(_,k)=>y-12+(k%2?-1:1)*(48+Math.floor(k/2)*29))
-   .find(t=>t>73&&t<cam.top-25&&used.every(([l,r,h])=>Math.abs(t-h)>26||left>r||left+width<l))
+  // Keep the place next to the point from the last picture while it is free.
+  const offsets=Array.from({length:22},(_,k)=>-12+(k%2?-1:1)*(48+Math.floor(k/2)*29))
+  if(el.beside!==undefined)offsets.unshift(el.beside)
+  const top=offsets.map(d=>y+d).find(t=>t>73&&t<cam.top-25&&used.every(([l,r,h])=>Math.abs(t-h)>26||left>r||left+width<l))
   el.style.visibility=top===undefined?'hidden':'visible'
   if(top===undefined)return
+  el.beside=top-y
   used.push([left,left+width,top])
   el.style.left=left+'px';el.style.top=top+'px'
   const start=top>y?0:el.offsetHeight,dx=x-left-width/2,dy=y-top-start

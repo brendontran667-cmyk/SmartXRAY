@@ -5,6 +5,7 @@ import {quality,remembered,drawsInSoftware} from './quality.js'
 import {roomLight} from './roomlight.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,adaptive,smoothHands} from './tracking.js'
+import {skeleton} from './skeleton.js'
 import {rig,trace} from './expression.js'
 import bones from './bones.js'
 
@@ -292,6 +293,7 @@ import bones from './bones.js'
     for(let i=0;i<taps.length;i++){const p=taps[i],x=w/2+(.5-p.x)*vw*k,y=h/2+(p.y-.5)*vh*k;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();ctx.fillText(String(i+1),x+10,y-10)}
     ctx.restore()
    },
+   get manual(){return manual||!!taps},
    get status(){if(specialist?.requiresSide&&!side.value)return 'Chọn bên trái hoặc bên phải của bệnh nhân';return specialistState==='loading'?'Đang kiểm tra AI chuyên biệt · '+status:specialistState==='missing'?'Chưa có model chuyên biệt · '+status:status},
    close(){disposed=true;abort.abort();clearTimeout(deadline);specialist?.close();specialist=null;canvas.removeEventListener('pointerdown',tap,true);bar.remove();clear()}
   }
@@ -451,7 +453,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false}),probeCtx=probe.getContext('2d',{willReadFrequently:true});probe.width=32;probe.height=24;let exposureFilter='none',exposureTick=0
  const preview=back.getContext('2d',{alpha:false})
  const handOnly=!!window.smartXrayHandMode||/bàn tay|cổ tay|ngón tay/i.test(window.smartXrayRegionLabel||'')
- let pose=body.active&&!handOnly?await adaptive('pose',video,r.getContext()).catch(()=>null):null
+ let pose=body.active&&!handOnly?await skeleton(video,r.getContext()).catch(()=>null):null
  async function localPose(){
  const mp=await import('./vision_bundle.mjs')
  pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
@@ -469,7 +471,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
- let outline=null
+ let outline=null,wholePose=false
  const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true,patience:800})
  let shadow=0,busy=false,shownAt=0,latency=0,recent=[]
  const sun=roomLight()
@@ -518,7 +520,9 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(id!==session)return
   if(specialty?.handled&&pose){pose.close();pose=null;running=null}
   if(!specialty?.handled&&!pose){await localPose();if(id!==session){pose.close();return}running=pose}
-  const poseInput=specialty?.handled?null:localJoint?localJoint.prepare(input,now):input
+  // Joints found one by one need neither a search around the picture nor a chosen side.
+  const direct=!localJoint||wholePose&&!localJoint.manual
+  const poseInput=specialty?.handled?null:direct?input:localJoint.prepare(input,now)
   let result=specialty?.result
   if(poseInput&&pose.run){
    try{[result]=await pose.run(poseInput,now,false)}
@@ -532,7 +536,9 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(id!==session)return
   if(poseInput)result??=pose.detectForVideo(poseInput,now)
   outline=poseInput===input?result?.outline:null
-  if(localJoint)result=localJoint.track(result,input,now)
+  // Once the second detector has answered it stays in charge until it fails for good.
+  if(poseInput===input&&result?.landmarks?.length)wholePose=!!result.skeleton
+  if(localJoint&&(!wholePose||localJoint.manual))result=localJoint.track(result,input,now)
   tracker.observe(result?.landmarks?.[0],now,w,h)
  }
  // Show the picture slightly late, by at most 60 ms, so that the detector has already
@@ -570,10 +576,10 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
    return
   }
   const points=tracker.sample(now)
-  const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint,outline}
+  const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint&&(!wholePose||localJoint.manual),outline}
   const seen=body.track(result,cam,point,r,dt,net)
   localJoint?.draw(ctx,w,H,vw,vh,k)
-  state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
+  state.textContent=localJoint&&(!wholePose||localJoint.manual)?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  }
  function adapt(){
   frames++

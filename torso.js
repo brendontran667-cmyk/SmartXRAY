@@ -106,19 +106,22 @@ function spineCurve({shoulders,pelvis,ratio=1},matrix,ears){
 // Offsets per unit of lateral distance in the atlas.
 export function torsoWarp(){
  const shoulders=new Vector3(),pelvis=new Vector3(),bend=new Vector3(),neck=new Vector3()
- const liftL=new Vector4(),liftR=new Vector4(),wide=new Vector3(SHOULDER_OUT,SHOULDER_OUT,0)
- let initialized=false
+ const cut=new Vector3(1e3,0,0),liftL=new Vector4(),liftR=new Vector4(),wide=new Vector3(SHOULDER_OUT,SHOULDER_OUT,0)
+ let initialized=false,chin=null
  const materials=[]
  return {
   set neckGirth(v){for(const m of materials)m.uniforms.neckGirth.value=v},
+  // Seen from the front, the face covers the muscles that climb to the base of the skull.
+  // chin is where it ends on the screen, or null with the head out of the picture.
+  set chin(p){chin=p},
   // Measured shoulder height and breadth, in atlas mm.
   set shoulder({l,r}){liftL.fromArray(l.lift);liftR.fromArray(r.lift);wide.set(l.out,r.out,0)},
   attach(mesh,girdle=''){
    if(mesh.userData.torsoWarpActive)return
    const source=mesh.material,m=source.clone(),active={value:1}
    mesh.userData.torsoWarpActive=active
-   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},liftL:{value:liftL},liftR:{value:liftR},wide:{value:wide},torsoWarpActive:active}
-   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck,wide;uniform vec4 liftL,liftR;uniform float torsoWarpActive,neckGirth;
+   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},liftL:{value:liftL},liftR:{value:liftR},wide:{value:wide},cut:{value:cut},torsoWarpActive:active}
+   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck,wide,cut;varying float above;uniform vec4 liftL,liftR;uniform float torsoWarpActive,neckGirth;
    vec3 torsoShift(vec3 p){
     vec3 k=mix(pelvis,shoulders,smoothstep(-410.,113.,p.y))*(1.-smoothstep(125.,242.,p.y));
     // Turn the slice instead of shearing it, so that nothing flattens.
@@ -135,7 +138,8 @@ export function torsoWarp(){
     d.y-=near*p.x*spineNeck.x*(4.*u-3.*u*u)/${C1}.;`}
     return d;
    }
-   `+source.vertexShader.replace('vec4(position,1.)','vec4(position+torsoWarpActive*torsoShift(position),1.)')
+   `+source.vertexShader.replace('vec4(position,1.)','vec4(position+torsoWarpActive*torsoShift(position),1.)').replace('void main(){','void main(){above=torsoWarpActive*cut.y*smoothstep(-16.,4.,position.y+torsoShift(position).y-cut.x);')
+   if(girdle==='ridge'||girdle==='vessel')m.fragmentShader='varying float above;'+source.fragmentShader.replace(/}\s*$/,'if(above>.98)discard;gl_FragColor.a*=1.-above;}')
    materials.push(m)
    mesh.material=m
   },
@@ -147,6 +151,10 @@ export function torsoWarp(){
   },
   update(shape,dt,matrix,ears){
    if(!shape){initialized=false;for(const v of [shoulders,pelvis,bend,neck])v.set(0,0,0);return}
+   const z=matrix.elements[10]/Math.hypot(matrix.elements[8],matrix.elements[9],matrix.elements[10])
+   const line=chin?chin.clone().setZ(0).applyMatrix4(matrix.clone().setPosition(matrix.elements[12],matrix.elements[13],0).invert()).y:cut.x<999?cut.x:215
+   const covered=clamp((z-.25)/.35,0,1),ease=initialized&&cut.x<999?1-Math.exp(-dt/150):1
+   cut.x+=(clamp(line,150,260)-cut.x)*ease;cut.y+=(covered-cut.y)*ease
    const gain=initialized?1-Math.exp(-dt/70):1,curve=spineCurve(shape,matrix,ears)
    shoulders.lerp(shape.shoulders,gain)
    pelvis.lerp(shape.pelvis,gain)
@@ -196,6 +204,12 @@ export function trunkGlide(){
  }
 }
 
+// Nose tip to chin is about one and a half times the distance from the eyes to the nose.
+export function chinPoint(lm,point){
+ if(!lm||![0,2,5].every(i=>lm[i]?.visibility>.5&&inFrame(lm[i])))return null
+ const nose=point(lm[0]),eyes=point(lm[2]).lerp(point(lm[5]),.5)
+ return nose.clone().addScaledVector(nose.clone().sub(eyes),1.5)
+}
 export function earCentre(lm,point){
  return lm&&[7,8].every(i=>lm[i]?.visibility>.5&&inFrame(lm[i]))?point(lm[7]).lerp(point(lm[8]),.5):null
 }
