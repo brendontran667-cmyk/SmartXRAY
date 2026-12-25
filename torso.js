@@ -101,14 +101,14 @@ export function torsoWarp(){
 }
 
 // Infer the reference frame from one visible pair. Never invent distal joints.
-export function partialFit(lm,point,v,full,region=''){
+export function partialFit(lm,point,v,full,region='',strict=false){
  if(!lm)return
  const torso=[[11,12,344,113],[23,24,196,-410]]
  const upper=[[11,13,285],[12,14,285],[13,15,250],[14,16,250],[15,19,150],[16,20,150]]
  const lower=[[23,25,430],[24,26,430],[25,27,364],[26,28,364],[27,31,165],[28,32,165]]
  const n=region.toLowerCase()
- const priority=/cổ chân|bàn chân/.test(n)?lower.slice(4).concat(lower.slice(2,4)):/gối/.test(n)?lower.slice(0,4):/chân|đùi|hông|chi dưới/.test(n)?lower:/khuỷu|cánh tay|cẳng tay|vai|chi trên/.test(n)?upper:[]
- const pairs=full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
+ const priority=/cổ chân/.test(n)?lower.slice(4).concat(lower.slice(2,4)):/bàn chân/.test(n)?lower.slice(4):/gối/.test(n)?lower.slice(0,4):/chân|đùi|hông|chi dưới/.test(n)?lower:/khuỷu|cánh tay|cẳng tay|vai|chi trên/.test(n)?upper:[]
+ const pairs=strict?priority:full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
  for(const [i,j,width,y] of pairs){
   if(![i,j].every(k=>lm[k]?.visibility>.5&&lm[k].x>=0&&lm[k].x<=1&&lm[k].y>=0&&lm[k].y<=1))continue
   const a=point(lm[i]),b=point(lm[j])
