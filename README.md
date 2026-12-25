@@ -187,3 +187,18 @@ Khi hai hông nằm trong khung hình, cột sống đi theo đường nối gi�
 Khớp vai do bộ nhận diện trả về thường thấp hơn vai thật. docs/outline.js đọc mép trên của cơ thể và mép ngoài của vai từ mặt nạ người. sizing.js đổi chúng thành độ nâng tại bốn vị trí từ cổ ra mỏm cùng vai và bề rộng của từng vai, rồi torso.js nâng xương đòn, xương bả vai và cơ thang theo. Số đo chỉ được học khi người dùng quay mặt về camera và được giữ lại khi xoay ngang. Tóc dài, cổ áo hoặc áo rộng có thể làm số đo sai.
 
 Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu bám vào xương cánh tay quay theo tay. upright trong sizing.js loại bỏ kết quả có vai thấp hơn hông hoặc đầu thấp hơn vai, giữ tư thế đúng gần nhất tối đa 0,7 giây rồi ẩn mô hình. Các vùng chân không áp dụng điều kiện này. Kiểm tra bằng node outline-test.mjs.
+## Đồ họa chân thật
+
+surface.js tạo bề mặt xương, cơ, gân, mạch máu và thần kinh bằng công thức, không dùng ảnh chụp hay mô hình bên ngoài. Thớ cơ chạy theo trục dài của từng cơ, gần hai đầu chuyển dần sang màu gân. Đây là ước tính từ hình dạng, không phải hướng thớ đo được. Ánh sáng dùng mô hình GGX, ánh sáng tán xạ trong mô mềm và bóng ở khe hẹp có màu.
+
+post.js vẽ mô hình kèm độ sâu, tính bóng tiếp xúc ở nửa độ phân giải rồi phủ lên video cùng một lớp bóng mềm trên da. roomlight.js lấy màu, độ sáng và hướng sáng gần đúng từ ảnh camera 32 x 24 điểm, chỉ xử lý trên thiết bị.
+
+quality.js chọn mức vẽ theo số khung hình đo được. Máy tính bắt đầu ở mức cao nhất, điện thoại bắt đầu ở mức nhẹ và chỉ thử mức cao một lần khi chạy mượt. Khi chậm, ứng dụng chuyển ngay về mức nhẹ (không có bóng tiếp xúc, lưới rút gọn) và ghi nhớ cho lần mở sau. Nếu AI nhận diện chậm, ứng dụng so sánh một lần với mức nhẹ và giữ mức nhẹ khi AI nhanh hơn rõ. Kiểm tra bằng node quality-test.mjs.
+
+Kiểu xem Chân thật (trước đây là Khối đặc) là mặc định. Ở kiểu này lớp cơ che xương bên dưới như thật. Kéo độ trong suốt của lớp Cơ để nhìn xuyên qua.
+
+Tham khảo
+- Barré-Brisebois và Bouchard, Approximating Translucency, GDC 2011
+- Mikkelsen, Bump Mapping Unparametrized Surfaces on the GPU
+- Jimenez và cộng sự, Practical Realtime Strategies for Accurate Indirect Occlusion
+- Bichlmeier và cộng sự, Contextual Anatomic Mimesis, ISMAR 2007

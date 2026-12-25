@@ -5,6 +5,7 @@ import catalog from './catalog.js'
 import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
 import {reanchor,SHOULDER_OUT} from './torso.js'
+import {grain} from './surface.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -57,7 +58,7 @@ async function limbs(){
   g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(6*n)),v=>v/25),3))
   g.setIndex(new T.BufferAttribute(new Uint16Array(read(f*2)),1))
   g.setAttribute('ao',new T.BufferAttribute(new Uint8Array(read(n)),1,true))
-  g.computeVertexNormals()
+  g.computeVertexNormals();grain(T,g,/M$|^(face|core|back|cuff)$/.test(name.split('.')[0]))
   if(!sets.has(name))sets.set(name,[])
   sets.get(name).push(g)
  }
@@ -147,7 +148,7 @@ function articulate(mesh,root,points,base,dt){
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
    geo.setAttribute('ao',new T.Float32BufferAttribute(new Float32Array(pos.length/3).fill(1),1))
-   geo.setIndex(indices);geo.computeVertexNormals()
+   geo.setIndex(indices);geo.computeVertexNormals();grain(T,geo)
    const mesh=new T.Mesh(geo);mesh.visible=false;mesh.renderOrder=2
    group.add(mesh)
    return {mesh,end,start,length}
@@ -377,7 +378,7 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
     const girth=sizing?.girth[key]||1
     // Never thicker than the muscles around them, and a little behind, or joints show through.
     const bones=segment.place(Math.min(girth,T.MathUtils.clamp(girth**.4,.88,1.15)))
-    bones.elements[14]-=6*unit
+    bones.elements[14]-=(key==='arm'?30:6)*unit
     poses.set(key+'.'+side,bones)
     return segment.place(girth)
    })
@@ -485,6 +486,11 @@ export function wholeBody(head,torso,material,update,warp){
   if(['core','chest','girdle','sternum','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle'?'shoulder':['trap','back'].includes(key)?'ridge':['hip','sacrum'].includes(key)?'pelvis':'')
   copy.geometry=light
   mesh.scanGeometry=light
+  // Same vertices with every triangle, for devices that can draw them.
+  const whole=new T.BufferGeometry()
+  for(const [name,attr] of Object.entries(mesh.geometry.attributes))whole.setAttribute(name,attr)
+  whole.setIndex(mesh.geometry.index)
+  copy.levels=[light,whole]
   copy.matrixAutoUpdate=false;copy.visible=false
   ar.add(copy)
  }
@@ -511,6 +517,7 @@ export function wholeBody(head,torso,material,update,warp){
   for(const source of torso.children){
    const {layer:i,side}=source.userData,m=source.clone()
    m.material=m.material.clone()
+   if(!m.geometry.attributes.fibre)grain(T,m.geometry,[7,15,16,17].includes(i))
    const key=i===0?'sternum':i===8?'girdle':i===16?'pecs':[9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
    add(m,key,['girdle','pecs'].includes(key)?side:'',lod(m.geometry))
    m.name=source.name
@@ -526,7 +533,7 @@ export function wholeBody(head,torso,material,update,warp){
    const single=picked?.mesh===m
    if(m.geometry.drawRange.count!==Infinity||single){
     m.geometry.setDrawRange(single?picked.start:0,single?picked.count:Infinity)
-    ar.children[i].geometry.setDrawRange(single?picked.offset:0,single?picked.small:Infinity)
+    ar.children[i].geometry.setDrawRange(single?from(picked):0,single?size(picked):Infinity)
    }
    const key=m.userData.key
    m.visible=(!picked||single)&&checks[key].checked&&(!side||!m.userData.side||m.userData.side===side)
@@ -535,8 +542,9 @@ export function wholeBody(head,torso,material,update,warp){
    m.visible=m.visible&&settings.enabled[layer]&&settings.opacity[layer]>0
    u.layerAlpha.value=settings.opacity[layer]
    if(!['core','organs'].includes(key)&&!/đĩa|intervertebral/i.test(m.name))u.ink.value.set(isBone?(x?'#b6e5ff':'#f3e6ce'):isMuscle?'#bf5445':'#ef91a6')
+   if(/đĩa/i.test(m.name))u.ink.value.set(x?'#91b4bf':'#b9c6c4')
    if(binding[key])u.ink.value.set(key==='cartilage'?'#60ccdb':'#f3bf65')
-   u.x.value=x;u.brightness.value=light;u.strength.value=alpha*(isMuscle?.56:1)
+   u.x.value=x;u.brightness.value=light;u.strength.value=alpha*(isMuscle?.42:1)
    m.material.depthWrite=!x&&u.layerAlpha.value===1
    m.renderOrder=binding[key]?4:isMuscle?3:isBone?2:1
    if(!m.visible)continue
@@ -560,7 +568,21 @@ export function wholeBody(head,torso,material,update,warp){
  let handRig=null
  const anchor=new T.Group()
  anchor.matrixAutoUpdate=false
+ let detail=0
+ function sharpen(level){
+  if(level===detail)return
+  detail=level
+  for(const m of ar.children){
+   const next=m.levels?.[level]
+   if(!next)continue
+   // Skin weights are added while tracking, so carry them over.
+   for(const [name,attr] of Object.entries(m.geometry.attributes))next.setAttribute(name,attr)
+   m.geometry=next
+  }
+ }
+ const from=e=>detail?e.start:e.offset,size=e=>detail?e.count:e.small
  function track(lm,point,root,r,cam,dt,net,offset,partial,handData,details,pass,sizing){
+  sharpen(net.rich?1:0)
   for(const rig of Object.values(fingerRigs))rig.hide()
   handRig?.hide()
   const picked=matches.value?entries[+matches.value]:null
@@ -638,15 +660,15 @@ export function wholeBody(head,torso,material,update,warp){
       rigVisible=fingers.update(hands[side],base.material,selected)||rigVisible
      }
      if(single)m.visible=m.visible&&selected===null
-     else m.geometry.setDrawRange(0,entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null).reduce((sum,e)=>sum+e.small,0))
+     else m.geometry.setDrawRange(0,entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null).reduce((sum,e)=>sum+size(e),0))
     }else if(partial==='hand'&&tracked){
      const selected=single?handBoneEnd(picked.name):null
      if(base.visible&&!handRig){handRig=createArticulatedHand(T,fingerBones);ar.add(handRig.group)}
      if(base.visible&&handRig&&(!single||selected!==null))rigVisible=handRig.update(handData,base.material,selected)
      // Retain eight carpal meshes; never draw the rigid duplicate long bones.
-     if(single){m.geometry.setDrawRange(picked.offset,picked.small);m.visible=m.visible&&selected===null}
-     else{const carpal=entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null);m.geometry.setDrawRange(0,carpal.reduce((sum,e)=>sum+e.small,0))}
-    }else if(partial!=='hand')m.geometry.setDrawRange(single?picked.offset:0,single?picked.small:Infinity)
+     if(single){m.geometry.setDrawRange(from(picked),size(picked));m.visible=m.visible&&selected===null}
+     else{const carpal=entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null);m.geometry.setDrawRange(0,carpal.reduce((sum,e)=>sum+size(e),0))}
+    }else if(partial!=='hand')m.geometry.setDrawRange(single?from(picked):0,single?size(picked):Infinity)
    }
    if(partial==='hand'&&key==='handM'&&!skin)m.visible=false
    if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,key==='pecs'?tendon:key==='cuff'?insertion:partial==='hand'&&key==='wrist');m.material.depthWrite=base.material.depthWrite}
