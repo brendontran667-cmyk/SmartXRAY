@@ -2,6 +2,162 @@ import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,smoothHands} from './tracking.js'
 import {rig,trace} from './expression.js'
 import bones from './bones.js'
+
+ // Local joint mode: strict landmark subset + short-range image motion, no face/torso dependency.
+ function localJointSpec(region){
+  const n=String(region||'').toLowerCase()
+  if(/khuỷu/.test(n))return {kind:'elbow',ids:[11,13,15],links:[[0,1],[1,2]],prompts:['Điểm dọc cánh tay','Giữa khuỷu tay','Điểm dọc cẳng tay']}
+  if(/gối/.test(n))return {kind:'knee',ids:[23,25,27],links:[[0,1],[1,2]],prompts:['Điểm dọc đùi','Giữa đầu gối','Điểm dọc cẳng chân']}
+  if(/cổ chân/.test(n))return {kind:'ankle',ids:[25,27,31,29],links:[[0,1],[1,2],[1,3]],prompts:['Điểm dọc cẳng chân','Giữa cổ chân','Đầu bàn chân','Gót chân']}
+  if(/bàn chân/.test(n))return {kind:'foot',ids:[27,29,31],links:[[0,1],[0,2]],prompts:['Giữa cổ chân','Gót chân','Đầu bàn chân']}
+  return null
+ }
+ function jointImage(canvas,previous){
+  const size=288,w=Math.max(1,Math.round(canvas.width*size/Math.max(canvas.width,canvas.height))),h=Math.max(1,Math.round(canvas.height*size/Math.max(canvas.width,canvas.height)))
+  const c=previous||document.createElement('canvas');if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0,w,h)
+  const rgba=ctx.getImageData(0,0,w,h).data,gray=new Uint8Array(w*h)
+  for(let i=0;i<gray.length;i++)gray[i]=(rgba[4*i]*77+rgba[4*i+1]*150+rgba[4*i+2]*29)>>8
+  return {w,h,gray,canvas:c}
+ }
+ // Zero-mean normalized patch matching; reject flat patches, ambiguous matches and reverse mismatch.
+ function jointMatch(a,b,p,radius=15){
+  if(!a||a.w!==b.w||a.h!==b.h)return null
+  const {w,h}=a,x=Math.round(p.x*w),y=Math.round(p.y*h),half=6
+  if(x<half||x>=w-half||y<half||y>=h-half)return null
+  let samples=[],sum=0,sq=0
+  for(let dy=-half;dy<=half;dy+=2)for(let dx=-half;dx<=half;dx+=2){const n=a.gray[(y+dy)*w+x+dx];samples.push([dx,dy,n]);sum+=n;sq+=n*n}
+  const count=samples.length,mean=sum/count,variance=sq-sum*mean
+  if(variance<count*20)return null
+  let best={score:-1},second=-1,results=[]
+  for(let yy=Math.max(half,y-radius);yy<=Math.min(h-half-1,y+radius);yy++)for(let xx=Math.max(half,x-radius);xx<=Math.min(w-half-1,x+radius);xx++){
+   let s=0,ss=0,cross=0
+   for(const [dx,dy,n] of samples){const z=b.gray[(yy+dy)*w+xx+dx];s+=z;ss+=z*z;cross+=(n-mean)*z}
+   const v=ss-s*s/count;if(v<count*20)continue
+   const score=cross/Math.sqrt(variance*v);results.push({x:xx,y:yy,score})
+   if(score>best.score)best={x:xx,y:yy,score}
+  }
+  for(const c of results)if(Math.hypot(c.x-best.x,c.y-best.y)>3)second=Math.max(second,c.score)
+  if(best.score<.84||best.score-second<.035)return null
+  return {...p,x:best.x/w,y:best.y/h,visibility:.9,score:best.score}
+ }
+ function jointFlow(a,b,points){
+  const mapped=points.map(p=>{
+   if(!p)return null
+   function checked(q){
+    const next=jointMatch(a,b,q),back=next&&jointMatch(b,a,next,15)
+    return back&&Math.hypot((back.x-q.x)*a.w,(back.y-q.y)*a.h)<2.6?next:null
+   }
+   const direct=checked(p);if(direct)return direct
+   // Nearby texture can be more stable than the centre of a smooth joint.
+   const moves=[]
+   for(const [dx,dy] of [[-7,0],[7,0],[0,-7],[0,7]]){
+    const q={...p,x:p.x+dx/a.w,y:p.y+dy/a.h},next=checked(q)
+    if(next)moves.push([(next.x-q.x)*a.w,(next.y-q.y)*a.h])
+   }
+   let group=[]
+   for(const m of moves){const near=moves.filter(n=>Math.hypot(n[0]-m[0],n[1]-m[1])<=2.5);if(near.length>group.length)group=near}
+   if(group.length<2)return null
+   return {...p,x:p.x+group.reduce((s,m)=>s+m[0],0)/group.length/a.w,y:p.y+group.reduce((s,m)=>s+m[1],0)/group.length/a.h,visibility:.85}
+  })
+  return mapped
+ }
+ function jointValid(spec,points,w,h){
+  if(!points||points.length!==spec.ids.length||points.some(p=>!p||![p.x,p.y,p.z].every(Number.isFinite)||p.x<.012||p.x>.988||p.y<.012||p.y>.988))return false
+  return spec.links.every(([a,b])=>Math.hypot((points[a].x-points[b].x)*w,(points[a].y-points[b].y)*h)>9)
+ }
+ function createLocalJointTracker(spec,canvas,state,sideControl){
+  if(!spec)return null
+  const article=canvas.closest('article'),bar=document.createElement('div'),side=document.createElement('select'),action=document.createElement('button'),reset=document.createElement('button')
+  bar.setAttribute('aria-label','Theo dõi khớp cận cảnh');bar.style.cssText='position:absolute;z-index:21;top:8px;left:8px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 16px);padding:5px;border-radius:12px;background:rgba(18,28,38,.76);backdrop-filter:blur(10px);color:white;font:12px system-ui'
+  for(const [value,label] of [['','Tự chọn bên'],['l','Bên trái'],['r','Bên phải']])side.add(new Option(label,value))
+  side.setAttribute('aria-label','Bên cơ thể');side.value=sideControl?.value||''
+  for(const el of [side,action,reset])el.style.cssText='font:600 12px system-ui;color:white;background:#263b49;border:1px solid #7b929e;border-radius:8px;padding:9px;min-height:36px;cursor:pointer'
+  action.type=reset.type='button';action.textContent='Đặt mốc';reset.textContent='Tìm lại';bar.append(side,action,reset);article.append(bar)
+  let previous=null,points=null,lockedSide='',manual=false,taps=null,attempt=0,lastPose=0,lastFrame=0,flowReady=false,frameCanvas=null,pad=document.createElement('canvas'),transform=null,view=null,status='Đưa vùng khớp và hai đoạn liền kề vào khung'
+  const clear=()=>{previous=points=null;lockedSide='';manual=false;taps=null;lastPose=lastFrame=0;flowReady=false;attempt=0;action.textContent='Đặt mốc';status='Đang tìm khớp cận cảnh…'}
+  function startManual(){
+   if(!side.value)side.value=lockedSide||'l'
+   if(sideControl){sideControl.value=side.value;sideControl.dispatchEvent(new Event('input',{bubbles:true}))}
+   clear();manual=true;taps=[];action.textContent='Hủy đặt mốc';status='Chạm 1/'+spec.ids.length+': '+spec.prompts[0]
+  }
+  action.onclick=()=>taps?clear():startManual();reset.onclick=clear
+  side.onchange=()=>{if(sideControl){sideControl.value=side.value;sideControl.dispatchEvent(new Event('input',{bubbles:true}))}clear()}
+  function tap(e){
+   if(!taps||!view)return
+   e.preventDefault();e.stopImmediatePropagation()
+   const box=canvas.getBoundingClientRect(),sx=(e.clientX-box.left)*view.w/box.width,sy=(e.clientY-box.top)*view.h/box.height
+   const x=.5-(sx-view.w/2)/(view.vw*view.k),y=.5+(sy-view.h/2)/(view.vh*view.k)
+   if(x<.012||x>.988||y<.012||y>.988)return
+   taps.push({x,y,z:0,visibility:.9})
+   if(taps.length<spec.ids.length){status='Chạm '+(taps.length+1)+'/'+spec.ids.length+': '+spec.prompts[taps.length];return}
+   if(!jointValid(spec,taps,view.vw,view.vh)){taps=[];status='Mốc quá gần nhau. Chạm lại: '+spec.prompts[0];return}
+   points=taps;taps=null;lockedSide=side.value;previous=null;lastFrame=0;action.textContent='Đặt lại mốc';status='Theo dõi theo mốc · ước tính 2D'
+  }
+  canvas.addEventListener('pointerdown',tap,true)
+  return {
+   prepare(input,now){
+    transform=null
+    if(manual)return null
+    if(points&&flowReady&&now-lastPose<75)return null
+    if(++attempt%3===0){
+     const w=Math.round(input.width*1.65),h=Math.round(input.height*1.65)
+     if(pad.width!==w||pad.height!==h){pad.width=w;pad.height=h}
+     const ctx=pad.getContext('2d',{alpha:false}),x=Math.round((w-input.width)/2),y=Math.round((h-input.height)/2)
+     ctx.fillStyle='#808080';ctx.fillRect(0,0,w,h);ctx.drawImage(input,x,y)
+     transform={x,y,w,h,iw:input.width,ih:input.height};return pad
+    }
+    return input
+   },
+   track(result,input,now){
+    const img=jointImage(input,frameCanvas);frameCanvas=img.canvas
+    let detected=null,detectedSide='',best=-Infinity
+    if(!manual&&result){
+     const lm=result.landmarks?.[0]
+     for(const s of ['l','r']){
+      if((side.value&&side.value!==s)||(lockedSide&&lockedSide!==s))continue
+      const off=s==='r'?1:0,pts=spec.ids.map(id=>{
+       const p=lm?.[id+off];if(!p||Math.min(p.visibility??0,p.presence??1)<.57)return null
+       return transform?{...p,x:(p.x*transform.w-transform.x)/transform.iw,y:(p.y*transform.h-transform.y)/transform.ih,z:p.z*transform.w/transform.iw}:p
+      })
+      if(!jointValid(spec,pts,img.w,img.h))continue
+      const score=pts.reduce((a,p)=>a+p.visibility,0)- (points?pts.reduce((a,p,i)=>a+Math.hypot(p.x-points[i].x,p.y-points[i].y),0)*3:0)
+      if(score>best){best=score;detected=pts;detectedSide=s}
+     }
+    }
+    const flow=points&&previous&&now-lastFrame<220?jointFlow(previous,img,points):null
+    const goodFlow=jointValid(spec,flow,img.w,img.h)&&spec.links.every(([a,b])=>{
+     const dist=(p)=>Math.hypot((p[a].x-p[b].x)*img.w,(p[a].y-p[b].y)*img.h)
+     const ratio=dist(flow)/dist(points);return ratio>.65&&ratio<1.55
+    })
+    flowReady=!!goodFlow
+    if(detected){
+     if(points&&goodFlow&&detectedSide===lockedSide&&detected.some((p,i)=>Math.hypot((p.x-flow[i].x)*img.w,(p.y-flow[i].y)*img.h)>img.w*.20))detected=null
+    }
+    if(detected){
+     points=detected.map((p,i)=>goodFlow?{...p,x:flow[i].x*.35+p.x*.65,y:flow[i].y*.35+p.y*.65}:p)
+     lockedSide=detectedSide;lastPose=now;status='Theo dõi khớp cận cảnh · tự động'
+    }else if(goodFlow&&(manual||now-lastPose<650)){points=flow;status=manual?'Theo dõi theo mốc · ước tính 2D':'Theo dõi chuyển động cục bộ'}
+    else if(points&&!previous){status='Đang khóa mốc theo hình ảnh…'}
+    else if(!taps){points=null;lockedSide='';if(manual){manual=false;action.textContent='Đặt mốc';status='Mất mốc. Chạm Đặt mốc hoặc giữ camera ổn định'}else status='Chưa đủ mốc. Đưa khớp vào khung hoặc chọn Đặt mốc'}
+    previous=img;lastFrame=now
+    if(!points||taps)return {landmarks:[],localRegion:true}
+    const landmarks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0})),offset=lockedSide==='r'?1:0
+    points.forEach((p,i)=>landmarks[spec.ids[i]+offset]={...p,visibility:Math.max(.7,p.visibility)})
+    return {landmarks:[landmarks],localRegion:true}
+   },
+   draw(ctx,w,h,vw,vh,k){
+    view={w,h,vw,vh,k}
+    if(!taps)return
+    ctx.save();ctx.strokeStyle='#8deaff';ctx.fillStyle='#8deaff';ctx.lineWidth=2
+    for(let i=0;i<taps.length;i++){const p=taps[i],x=w/2+(.5-p.x)*vw*k,y=h/2+(p.y-.5)*vh*k;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();ctx.fillText(String(i+1),x+10,y-10)}
+    ctx.restore()
+   },
+   get status(){return status},
+   close(){canvas.removeEventListener('pointerdown',tap,true);bar.remove();clear()}
+  }
+ }
+
 export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const $=s=>document.querySelector(s),video=$('video'),button=$('#camera'),state=$('#state'),ring=$('#ring'),mode=$('#mode'),fit=$('#fit'),tags=$('#tags')
  const V=T.Vector3,world=new T.Scene(),cam=new T.OrthographicCamera(0,1,1,0,-5000,5000)
@@ -68,7 +224,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const val=k=>controls[k].value/100
  const reset=document.createElement('button');reset.textContent='Đặt lại căn chỉnh';fit.append(reset)
  reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput();i.onchange?.()}drag=[.5,.5]}
- let detectors,handDetector,session=0,active=false,drag=[.5,.5],last=-1
+ let localJoint,detectors,handDetector,session=0,active=false,drag=[.5,.5],last=-1
  function move(e){
  if(!active||mode.value!=='drag')return
  const b=canvas.getBoundingClientRect()
@@ -91,6 +247,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   return handDetector
  }
  function stop(message=''){
+ localJoint?.close();localJoint=null
  $('#torsoFit').hidden=true;running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
  video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;handDetector?.close();handDetector=null
  state.classList.remove('busy');$('#tip').classList.remove('busy');$('#adjust').hidden=true;overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
@@ -138,6 +295,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('#torsoFit').hidden=!body.active||handOnly;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
+ localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
  let pendingRatio=0,inputLimit=720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
  async function frame(now){
  if(id!==session)return
@@ -154,9 +312,9 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  capture.drawImage(video,0,0);if(++exposureTick%5===0){probeCtx.drawImage(raw,0,0,32,24);const pixels=probeCtx.getImageData(0,0,32,24).data;let shadows=0;for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)shadows++;const ratio=shadows/(pixels.length/4);exposureFilter=ratio>.38?'brightness(1.28) contrast(1.06)':ratio>.2?'brightness(1.14) contrast(1.03)':'none'}small.filter=exposureFilter;small.drawImage(raw,0,0,input.width,input.height);small.filter='none'
  if(pose&&!handOnly){
- let result
- if(pose.run){
-  try{[result]=await pose.run(input,now,false)}
+ let result,poseInput=localJoint?localJoint.prepare(input,now):input
+ if(poseInput&&pose.run){
+  try{[result]=await pose.run(poseInput,now,false)}
   catch(e){
    if(id!==session)return
    pose.close();await localPose()
@@ -165,9 +323,10 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   }
  }
  if(id!==session)return
- result??=pose.detectForVideo(input,now)
+ if(poseInput)result??=pose.detectForVideo(poseInput,now)
+ if(localJoint)result=localJoint.track(result,input,now)
  const current=result?.landmarks?.[0],dt=Math.max(1,now-timestamp)
- if(current?.length){
+ if(!localJoint&&current?.length){
   if(poseHistory.length===current.length&&dt<180){
    result.landmarks[0]=current.map((point,index)=>{
     const previous=poseHistory[index]
@@ -188,7 +347,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
  ctx.clearRect(0,0,w,H)
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
- timestamp=now;state.textContent=(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
+ localJoint?.draw(ctx,w,H,vw,vh,k)
+ timestamp=now;state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  }else{
  const trackHands=handOnly||$('#hands').checked||mode.value==='finger'
  let result
