@@ -1,4 +1,4 @@
-import {volume,finish} from './surface.js'
+import {volume,finish,lighting,studio} from './surface.js'
 import {networks} from './network.js'
 import {bodyViewer} from './body.js'
 import {setupAR} from './ar.js'
@@ -19,10 +19,11 @@ async function start(){
  const layers=[...document.querySelectorAll('#headLayers input,#labels')]
  const surfaceVolume=volume(T)
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
- transparent:true,uniforms:{layerAlpha:{value:1},sideFade:{value:1},surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
- vertexShader:`attribute float ao;varying float shade;varying vec3 N,V,P;
- void main(){P=position;shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
- fragmentShader:`uniform float layerAlpha,sideFade;uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ transparent:true,uniforms:{layerAlpha:{value:1},sideFade:{value:1},room:{value:studio(T)},surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
+ vertexShader:`attribute float ao;attribute vec4 fibre;varying float shade;varying vec3 N,V,P;varying vec4 F;
+ void main(){P=position;F=fibre;shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`uniform float layerAlpha,sideFade;uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;varying vec4 F;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ ${lighting}
  void main(){
  vec3 n=normalize(N),v=isOrthographic?vec3(0.,0.,1.):normalize(V);
  if(!gl_FrontFacing)n=-n;
@@ -57,7 +58,7 @@ async function start(){
 
  const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
  const body=bodyViewer(mats[0],update,scene)
- const net=networks(body,update)
+ const net=networks(body,update,surfaceVolume)
  const panel=$('#networks').closest('details')
  const home=panel.parentNode,after=panel.nextSibling
  const region=$('#region')

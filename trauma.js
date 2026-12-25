@@ -4,7 +4,7 @@ const regions=[
  ['Hông',22,'thigh core'],['Đùi',20,'thigh'],['Gối',12,'thigh leg'],['Cẳng chân',21,'leg'],['Cổ chân và bàn chân',14,'leg foot'],['Cột sống',9,'core']
 ]
 const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa']
-export const settings={index:-1,labels:false,opacity:[1,.75,.95,.95,.95,.95,.85],enabled:[true,false,false,false,false,false,false]}
+export const settings={index:-1,labels:false,opacity:[1,1,.95,.95,.95,.95,.85],enabled:[true,false,false,false,false,false,false]}
 const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${d}"/></svg>`
 const arrow=icon('M5 12h14m-6-6 6 6-6 6')
 export function launch(){
@@ -14,7 +14,7 @@ export function launch(){
  <div id="actions"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
  <button id="adjustments" aria-label="Điều khiển" aria-expanded="true">${icon('M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z')}</button></div>
- <div id="controls"><div id="looks"><button class="selected">X-ray</button><button>Khối đặc</button></div>
+ <div id="controls"><div id="looks"><button>X-ray</button><button class="selected">Chân thật</button></div>
  ${layers.map((name,i)=>`<div class="layer"><label><input type="checkbox" ${i?'':'checked'}>${name}</label><button aria-label="Xem riêng ${name}">Xem riêng</button><input aria-label="Độ trong suốt ${name}" type="range" value="${100*settings.opacity[i]}"></div>`).join('')}
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
@@ -95,6 +95,7 @@ export function launch(){
    $('#netRegion').replaceChildren(new Option(name,zones,true,true))
    $('#opacity').value=100
    sync()
+   looks.find(b=>b.classList.contains('selected')).onclick()
    window.smartXrayPendingStream=Promise.resolve(stream);pending=null
    await camera.onclick()
    if(id===epoch){

@@ -179,3 +179,19 @@ Khi thay đổi docs/tracker.js hoặc docs/outline.js, tăng số phiên bản 
 Khi người dùng đứng nghiêng, hai vai (hoặc hai hông) gần như chồng lên nhau trên ảnh. Độ dốc của đoạn nối rất ngắn này không còn cho biết hướng thẳng đứng, nên torso.js lấy hướng đứng từ cổ và phương thẳng đứng, còn góc xoay lấy từ bề rộng bị thiếu so với kích cỡ cơ thể đã biết. Độ sâu của MediaPipe chỉ dùng để biết bên nào ở phía trước.
 
 settle trong sizing.js kéo hai khớp lại gần nhau khi gần nghiêng hẳn, vì lúc đó bộ nhận diện chỉ đoán vị trí từng bên. farSide trong full.js làm mờ vai, tay và chân ở phía bị thân che. Tay hoặc chân đưa ra khỏi thân vẫn hiện rõ, và khi chọn riêng một bên thì bên đó không bị mờ. Kiểm tra bằng node fit-test.mjs.
+
+## Đồ họa chân thật
+
+surface.js tạo bề mặt xương, cơ, gân, mạch máu và thần kinh bằng công thức, không dùng ảnh chụp hay mô hình bên ngoài. Thớ cơ chạy theo trục dài của từng cơ, gần hai đầu chuyển dần sang màu gân. Đây là ước tính từ hình dạng, không phải hướng thớ đo được. Ánh sáng dùng mô hình GGX, ánh sáng tán xạ trong mô mềm và bóng ở khe hẹp có màu.
+
+post.js vẽ mô hình kèm độ sâu, tính bóng tiếp xúc ở nửa độ phân giải rồi phủ lên video cùng một lớp bóng mềm trên da. roomlight.js lấy màu, độ sáng và hướng sáng gần đúng từ ảnh camera 32 x 24 điểm, chỉ xử lý trên thiết bị.
+
+quality.js chọn mức vẽ theo số khung hình đo được. Máy tính bắt đầu ở mức cao nhất, điện thoại bắt đầu ở mức nhẹ và chỉ thử mức cao một lần khi chạy mượt. Khi chậm, ứng dụng giảm độ nét, rồi bỏ bóng tiếp xúc và lưới chi tiết. Kiểm tra bằng node quality-test.mjs.
+
+Kiểu xem Chân thật (trước đây là Khối đặc) là mặc định. Ở kiểu này lớp cơ che xương bên dưới như thật. Kéo độ trong suốt của lớp Cơ để nhìn xuyên qua.
+
+Tham khảo
+- Barré-Brisebois và Bouchard, Approximating Translucency, GDC 2011
+- Mikkelsen, Bump Mapping Unparametrized Surfaces on the GPU
+- Jimenez và cộng sự, Practical Realtime Strategies for Accurate Indirect Occlusion
+- Bichlmeier và cộng sự, Contextual Anatomic Mimesis, ISMAR 2007

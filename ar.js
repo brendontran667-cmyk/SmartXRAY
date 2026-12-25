@@ -1,6 +1,8 @@
 import {stabilizer,handTracker,inFrame} from './stabilizer.js'
 import {response} from './motion.js'
 import {scanner} from './scan.js'
+import {quality,remembered,drawsInSoftware} from './quality.js'
+import {roomLight} from './roomlight.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,adaptive,smoothHands} from './tracking.js'
 import {rig,trace} from './expression.js'
@@ -361,6 +363,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const val=k=>controls[k].value/100
  const reset=document.createElement('button');reset.textContent='Đặt lại căn chỉnh';fit.append(reset)
  reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput();i.onchange?.()}drag=[.5,.5]}
+ // What this device could keep up with. Remembered while the page is open.
+ const budget=quality({light:matchMedia('(max-width:720px)').matches||navigator.maxTouchPoints>1,software:drawsInSoftware(r.getContext()),ratio:devicePixelRatio,memory:remembered})
  let localJoint,detectors,handDetector,session=0,active=false,drag=[.5,.5],last=-1
  function move(e){
  if(!active||mode.value!=='drag')return
@@ -388,6 +392,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  let manual=false
  window.endTrauma=()=>{if(active)stop()}
  function stop(message=''){
+ net.rich=false;net.room=null
  scan.stop();panel.hidden=true;manual=false
  toggle.textContent='◎ Quét tự do';toggle.setAttribute('aria-pressed','false')
  video.style.transform=video.style.objectFit=''
@@ -466,8 +471,10 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
  let outline=null
  const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true,patience:800})
- let shadow=0,busy=false,shownAt=0,latency=0,recent=[],ceiling=Math.min(devicePixelRatio,1.25)
- let pendingRatio=0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
+ let shadow=0,busy=false,shownAt=0,latency=0,recent=[]
+ const sun=roomLight()
+ net.rich=live&&budget.rich
+ let pendingRatio=live?budget.density:0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
  function schedule(){
   if(id!==session)return
   const next=live?liveFrame:frame
@@ -485,6 +492,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(++exposureTick%5)return
   probeCtx.drawImage(video,0,0,32,24)
   const pixels=probeCtx.getImageData(0,0,32,24).data
+  sun.read(pixels,32,24)
   let dark=0
   for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)dark++
   shadow+=(dark/(pixels.length/4)-shadow)*.2
@@ -550,6 +558,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   cam.right=w;cam.top=H;cam.updateProjectionMatrix()
   if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
   const point=p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k)
+  net.room=sun.step(now)
   preview.drawImage(shot.canvas,0,0)
   canvas.style.opacity=val('opacity')
   ctx.clearRect(0,0,w,H)
@@ -572,9 +581,9 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(frames<4||elapsed<1000)return
   const fps=frames*1000/elapsed,density=r.getPixelRatio()
   $('#rate').textContent=Math.round(fps)+' fps'
-  // Remember the density that was too slow, otherwise sharpness keeps pulsing.
-  if(fps<20&&density>.8){pendingRatio=Math.max(.8,density-.2);ceiling=pendingRatio}
-  else if(fps>27&&density<ceiling)pendingRatio=Math.min(density+.1,ceiling)
+  budget.update(fps)
+  if(budget.density!==density)pendingRatio=budget.density
+  net.rich=budget.rich
   frames=0;mark=performance.now()
  }
  function liveFrame(now){
