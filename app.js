@@ -1,3 +1,4 @@
+import {volume,finish} from './surface.js'
 import {networks} from './network.js'
 import {bodyViewer} from './body.js'
 import {setupAR} from './ar.js'
@@ -14,13 +15,15 @@ async function start(){
  const orbit=new OrbitControls(cam,canvas)
  orbit.enablePan=false;orbit.minDistance=160;orbit.maxDistance=950;orbit.autoRotateSpeed=1.2
  const layers=[...document.querySelectorAll('#headLayers input,#labels')]
+ const surfaceVolume=volume(T)
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
- transparent:true,uniforms:{tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
+ transparent:true,uniforms:{surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
  vertexShader:`attribute float ao;varying float shade;varying vec3 N,V,P;
  void main(){P=position;shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
- fragmentShader:`varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ fragmentShader:`uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
  void main(){
- vec3 n=normalize(N),v=normalize(V);
+ vec3 n=normalize(N),v=isOrthographic?vec3(0.,0.,1.):normalize(V);
+ if(!gl_FrontFacing)n=-n;
  float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
  float key=max(0.,dot(n,normalize(vec3(-.45,.7,.65))));
  float side=max(0.,dot(n,normalize(vec3(.85,.3,-.35))));
@@ -42,42 +45,7 @@ async function start(){
  gl_FragColor=vec4(color*brightness,x?clamp(strength*(.22+.42*openness+rim),0.,1.):1.);`)
  // Local-space texture stays attached to the anatomy during rotation.
  for(const material of mats){
-  material.fragmentShader=material.fragmentShader.replace('#include <colorspace_fragment>',`
-  if(x){
-   float density=smoothstep(.08,.93,shade);
-   vec3 edgeTint=mix(ink,vec3(.82,.95,1.),.36);
-   float edge=pow(1.-clamp(dot(n,v),0.,1.),3.);
-   gl_FragColor.rgb=gl_FragColor.rgb*(.58+.42*density)+brightness*edgeTint*edge*.32;
-   gl_FragColor.a*=.74+.26*max(edge,density);
-  }else{
-   vec3 light=normalize(vec3(-.48,.72,.65));
-   float gloss=pow(max(dot(n,normalize(light+v)),0.),tissueType>0.?58.:24.);
-   float band=sin(dot(P,vec3(.32,.63,.17))+2.*sin(.41*P.x+.22*P.z));
-   float vein=sin(1.87*P.x+1.45*P.z+band*1.6+.65*sin(P.y));
-   float grain=sin(P.y*4.6+P.x*2.3)*sin(P.z*3.8-P.y*1.6);
-   float detailWeight=1.-smoothstep(.48,2.4,length(fwidth(P)));
-   float textureGain=tissueType==2.? .12*vein : .033*vein+.028*grain;
-   vec3 fill=vec3(.10,.15,.21)*side+vec3(.19,.105,.082)*rim;
-   vec3 sheen=vec3(1.,.94,.87)*gloss*(tissueType>0.?.32:.075);
-   // Filter fine fibres when they become narrower than a pixel.
-   float strand=P.x*2.85+.45*sin(P.y*.23)+.8*sin(P.z*.19)+.22*band;
-   float fibres=sin(strand)*.68+.32*sin(strand*2.07);
-   float softRim=pow(1.-clamp(dot(n,v),0.,1.),2.5);
-   float warm=clamp(dot(n,normalize(vec3(.55,-.45,.4))),0.,1.);
-   if(tissueType==2.){
-    textureGain=.14*fibres+.055*grain;
-    fill+=vec3(.22,.045,.021)*softRim*(.4+warm);
-   }else if(tissueType==3.){
-    textureGain=.10*fibres;
-    sheen+=vec3(.22,.26,.3)*pow(max(dot(n,normalize(light+v)),0.),19.);
-   }else if(tissueType==0.){
-    textureGain+=.04*grain*band;
-    fill+=vec3(.09,.063,.042)*warm;
-   }
-   vec3 edgeLight=vec3(.19,.29,.38)*softRim*clamp(.55+.45*n.y,0.,1.);
-   gl_FragColor.rgb=brightness*(color*(1.+.026*band+textureGain*detailWeight)+(fill+sheen+edgeLight)*(.18+.82*shade));
-  }
-  #include <colorspace_fragment>`)
+  material.fragmentShader=material.fragmentShader.replace('#include <colorspace_fragment>',finish)
  }
  async function loadMesh(target,preview){
  const model=await fetch(preview?'./preview.bin':'./head.bin')
