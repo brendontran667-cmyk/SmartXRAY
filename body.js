@@ -1,7 +1,7 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
-import {earCentre,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
-import {bodySizing,settle} from './sizing.js'
+import {earCentre,trunkGlide,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
+import {bodySizing} from './sizing.js'
 import {inFrame} from './stabilizer.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
@@ -90,16 +90,20 @@ export function bodyViewer(material,update,head){
  const ar=new T.Scene(),pose=new T.Group()
  ar.add(pose)
  pose.matrixAutoUpdate=false
- const fit=torsoFit(),sizing=bodySizing()
+ const fit=torsoFit(),sizing=bodySizing(),glide=trunkGlide(),trunk={age:0}
  function track(result,cam,point,r,dt,net){
   let lm=result?.landmarks?.[0]
   const ids=[11,12,23,24]
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
   sizing.update(lm,point,result?.outline,dt)
   warp.neckGirth=sizing.girth.neck
-  lm=settle(lm,point,sizing.unit)
-  const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values(),sizing.unit)||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair,sizing.unit)
+  lm=sizing.settle(lm,point,dt)
+  trunk.age+=dt
+  const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values(),sizing.unit)||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair,sizing.unit,trunk)
   pose.userData.pair=solution?.pair
+  // Views hung from a single joint have no trunk to smooth.
+  if(solution?.partial&&solution.partial!=='local')glide.apply(solution.matrix,solution.pivot,dt,solution.mode)
+  else glide.reset()
   warp.update(solution?.shape,dt,solution?.matrix,solution&&earCentre(lm,point))
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
