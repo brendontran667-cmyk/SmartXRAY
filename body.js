@@ -122,15 +122,19 @@ export function bodyViewer(material,update,head){
   return pose.visible
  }
  function trackHand(hand,side,point,r,cam,dt,net){
-  if(!hand||hand.length<18){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},false);return false}
+  if(!hand||hand.length!==21||!hand.every(p=>[p.x,p.y,p.z].every(Number.isFinite))){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},false);return false}
   const right=side==='r',offset=right?1:0
   const lm=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0}))
   lm[15+offset]={...hand[0],visibility:1}
   lm[19+offset]={...hand[5],visibility:1}
   const wrist=point(hand[0]),index=point(hand[5]),pinky=point(hand[17])
+  for(const p of [index,pinky])p.z=(p.z-wrist.z)*.42
+  wrist.z=0
   const across=pinky.clone().sub(index),along=index.clone().sub(wrist),alongLength=along.length()
   if(across.length()<2||alongLength<2){whole.track(lm,point,null,r,cam,dt,net,{x:0,y:0},false);return false}
-  const sx=across.normalize(),sy=along.normalize(),sz=new T.Vector3().crossVectors(sx,sy).normalize()
+  const sy=along.normalize(),sx=across.addScaledVector(sy,-across.dot(sy))
+  if(sx.length()<2){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},'hand');return false}
+  sx.normalize();const sz=new T.Vector3().crossVectors(sx,sy).normalize()
   const sign=right?-1:1,a=new T.Vector3(263*sign,-411,17),b=new T.Vector3(305*sign,-544,80)
   const ly=b.clone().sub(a).normalize(),lx=new T.Vector3(sign,0,0)
   lx.addScaledVector(ly,-lx.dot(ly)).normalize()
@@ -140,7 +144,7 @@ export function bodyViewer(material,update,head){
   const root=dst.multiply(src.invert())
   const translated=new T.Vector3().copy(a).applyMatrix4(root)
   root.elements[12]+=wrist.x-translated.x;root.elements[13]+=wrist.y-translated.y;root.elements[14]+=-translated.z
-  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},false)
+  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand')
  }
  return {
   get scene(){return full?whole.scene:scene},get group(){return full?whole.group:group},
