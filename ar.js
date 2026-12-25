@@ -68,7 +68,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const val=k=>controls[k].value/100
  const reset=document.createElement('button');reset.textContent='Đặt lại căn chỉnh';fit.append(reset)
  reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput();i.onchange?.()}drag=[.5,.5]}
- let detectors,session=0,active=false,drag=[.5,.5],last=-1
+ let detectors,handDetector,session=0,active=false,drag=[.5,.5],last=-1
  function move(e){
  if(!active||mode.value!=='drag')return
  const b=canvas.getBoundingClientRect()
@@ -84,9 +84,15 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  try{return [face,await mp.HandLandmarker.createFromOptions(files,{...options('hand'),numHands:2})]}
  catch(e){face.close();throw e}
  }
+ async function loadHand(){
+  const mp=await import('./vision_bundle.mjs')
+  const files=await mp.FilesetResolver.forVisionTasks('./wasm')
+  handDetector=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task'},runningMode:'VIDEO',numHands:1})
+  return handDetector
+ }
  function stop(message=''){
  $('#torsoFit').hidden=true;running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
- video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null
+ video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;handDetector?.close();handDetector=null
  state.classList.remove('busy');$('#tip').classList.remove('busy');$('#adjust').hidden=true;overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
  $('article').classList.remove('live');tags.replaceChildren()
  overlay.style.maskImage='';overlay.style.opacity='';canvas.style.maskImage='';canvas.style.opacity=''
@@ -109,11 +115,12 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  state.textContent=body.active?'Đang tải bộ theo dõi thân người…':'Đang tải bộ theo dõi đầu và tay…'
  if(!body.active)geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{shapeJaw=sculptJaw(eye);faceRig=rig(T,eye)})
  const fallback=()=>detectors??=load().catch(e=>{detectors=null;throw e})
+ const handFallback=()=>handDetector?Promise.resolve(handDetector):loadHand().catch(e=>{handDetector=null;throw e})
  if(id!==session)return
  const raw=document.createElement('canvas'),input=document.createElement('canvas'),probe=document.createElement('canvas')
  const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false}),probeCtx=probe.getContext('2d',{willReadFrequently:true});probe.width=32;probe.height=24;let exposureFilter='none',exposureTick=0
  const preview=back.getContext('2d',{alpha:false})
- const handOnly=!!window.smartXrayHandMode
+ const handOnly=!!window.smartXrayHandMode||/bàn tay|cổ tay|ngón tay/i.test(window.smartXrayRegionLabel||'')
  let pose=body.active&&!handOnly?await parallel(['pose']).catch(()=>null):null
  async function localPose(){
  const mp=await import('./vision_bundle.mjs')
@@ -125,7 +132,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  running=pool
  $('#rate').textContent=''
  await geometryReady
- if(!pool)await fallback()
+ if(!pool){if(handOnly)await handFallback();else await fallback()}
  if(id!==session)return
  rotate(false);orbit.enabled=false;setLive(true);state.classList.remove('busy');$('#tip').classList.remove('busy');$('#tip').textContent=''
  $('#torsoFit').hidden=!body.active||handOnly;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
@@ -187,7 +194,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  let result
  if(pool)try{result=await pool.run(input,now,trackHands)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
  if(id!==session)return
- const [face,hand]=result?[]:await fallback()
+ const [face,hand]=result?[]:handOnly?[null,await handFallback()]:await fallback()
  if(id!==session)return
  const [f,h]=handOnly?(result?[null,result[0]]:[null,hand.detectForVideo(input,now)]):result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
  const dt=Math.max(1,now-timestamp);timestamp=now
