@@ -97,3 +97,23 @@ export function torsoWarp(){
   }
  }
 }
+
+// Infer the reference frame from one visible pair. Never invent distal joints.
+export function partialFit(lm,point,v,full){
+ if(!lm)return
+ const pairs=[[11,12,344,113],[23,24,196,-410]]
+ if(full)pairs.push([7,8,145,302],[13,15,250],[14,16,250],[11,13,285],[12,14,285],[25,27,364],[26,28,364],[23,25,430],[24,26,430],[15,19,150],[16,20,150],[27,31,165],[28,32,165])
+ for(const [i,j,width,y] of pairs){
+  if(![i,j].every(k=>lm[k]?.visibility>.5&&lm[k].x>=0&&lm[k].x<=1&&lm[k].y>=0&&lm[k].y<=1))continue
+  const a=point(lm[i]),b=point(lm[j])
+  const axis=b.clone().sub(a);axis.z=0
+  if(axis.length()<12)continue
+  const scale=axis.length()/width
+  const x=y===undefined?new Vector3(1,0,0):axis.normalize()
+  const up=new Vector3(-x.y,x.x,0)
+  const center=a.lerp(b,.5).addScaledVector(up,-(y||0)*scale)
+  const p=(dx,dy)=>center.clone().addScaledVector(x,dx*scale).addScaledVector(up,dy*scale)
+  const result=fitMatrix([p(-172,113),p(172,113),p(-98,-410),p(98,-410)],v)
+  if(result)return {...result,partial:i===11&&j===12?'upper':i===23&&j===24?'lower':'local'}
+ }
+}

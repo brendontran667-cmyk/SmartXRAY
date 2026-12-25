@@ -1,3 +1,5 @@
+import catalog from './catalog.js'
+import {indexName,fold} from './lookup.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -15,7 +17,7 @@ const views=[
  ['Toàn thân',bone+' brain organs '+ligaments],['Bộ xương',bone],['Cơ và xương',bone+' '+muscle+' '+ligaments],
  ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest hip organs core back'],
  ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
- ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','foot footM ankle']
+ ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','foot footM ankle'],['Hệ cơ',muscle]
 ]
 async function readLOD(){
  const res=await fetch('./full-ar.bin?v=2')
@@ -108,8 +110,36 @@ export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
  const controls=document.querySelector('#whole'),menu=document.querySelector('#wholeView')
- const checks={}
+ const checks={},entries=[]
+ const find=document.querySelector('#findPart'),matches=document.querySelector('#matchPart')
+ function clear(){find.value='';matches.hidden=true;matches.replaceChildren()}
+ find.oninput=()=>{
+  const words=fold(find.value.trim()).split(/\s+/)
+  matches.hidden=!find.value.trim()
+  matches.replaceChildren(new Option('Chọn kết quả…',''))
+  entries.forEach(({text,name},i)=>{if(words.every(w=>text.includes(w)))matches.add(new Option(name,String(i)))})
+  if(matches.options.length===1)matches.options[0].text='Không tìm thấy cấu trúc'
+ }
+ matches.oninput=()=>{
+  if(!matches.value)return
+  const entry=entries[+matches.value]
+  menu.value='-1'
+  document.querySelector('#netSolo').checked=false
+  document.querySelectorAll('#networks input').forEach(i=>i.checked=false)
+  document.querySelector('#bodySide').value=''
+  for(const [k,input] of Object.entries(checks))input.checked=k===entry.mesh.userData.key
+ }
+ function register(mesh,labels,parts,low){
+  let start=0,offset=0
+  labels.forEach((name,i)=>{
+   const count=parts[i].index.count,small=low[i].index.count
+   const text=indexName(name+' '+mesh.name)
+   entries.push({mesh,name:name.replace(/\.l$/,' (T)').replace(/\.r$/,' (P)'),text,start,count,offset,small})
+   start+=count;offset+=small
+  })
+ }
  function choose(keys){
+  clear()
   for(const [k,input] of Object.entries(checks))input.checked=keys.split(' ').includes(k)
  }
  views.forEach(([title],i)=>menu.add(new Option(title,i)))
@@ -119,7 +149,7 @@ export function wholeBody(head,torso,material,update,warp){
   row.className='part'
   row.innerHTML='<label>'+title+'<input type="checkbox"></label><button>Xem riêng</button>'
   checks[key]=row.querySelector('input')
-  checks[key].oninput=()=>menu.value='-1'
+  checks[key].oninput=()=>{clear();menu.value='-1'}
   row.querySelector('button').onclick=()=>{menu.value='-1';choose(key);update()}
   controls.append(row)
  }
@@ -140,9 +170,10 @@ export function wholeBody(head,torso,material,update,warp){
    m.uniforms.tissueType.value=muscle.split(' ').includes(key)?2:binding[key]?3:0
    if(binding[key])m.side=T.DoubleSide
    const geo=mergeGeometries(parts)
-   const small=mergeGeometries(parts.map(lod))
+   const low=parts.map(lod),small=mergeGeometries(low)
    for(const [name,attr] of Object.entries(geo.attributes))small.setAttribute(name,attr)
    add(new T.Mesh(geo,m),key,side,small)
+   register(group.children.at(-1),catalog[name],parts,low)
   }
   for(const [i,key] of ['head','brain','face'].entries()){
    const geo=mergeGeometries(head.children.filter(m=>m.userData.layer===i).map(m=>m.geometry))
@@ -150,21 +181,30 @@ export function wholeBody(head,torso,material,update,warp){
    const m=material.clone()
    m.uniforms.tissueType.value=i
    add(new T.Mesh(geo,m),key)
+   const parts=head.children.filter(o=>o.userData.layer===i)
+   register(group.children.at(-1),parts.map(o=>o.name),parts.map(o=>o.geometry),parts.map(o=>o.geometry))
   }
   for(const source of torso.children){
    const i=source.userData.layer,m=source.clone()
    m.material=m.material.clone()
    add(m,[0,8,9,10].includes(i)?'chest':[7,15,16,17].includes(i)?'core':'organs','',lod(m.geometry))
    m.name=source.name
+   register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
   }
  }
  function sync(x,alpha,light){
   const box=new T.Box3()
   const kneeView=menu.value==='8'
   const side=document.querySelector('#bodySide').value
-  for(const m of group.children){
+  const picked=matches.value?entries[+matches.value]:null
+  for(const [i,m] of group.children.entries()){
+   const single=picked?.mesh===m
+   if(m.geometry.drawRange.count!==Infinity||single){
+    m.geometry.setDrawRange(single?picked.start:0,single?picked.count:Infinity)
+    ar.children[i].geometry.setDrawRange(single?picked.offset:0,single?picked.small:Infinity)
+   }
    const key=m.userData.key
-   m.visible=checks[key].checked&&(!side||!m.userData.side||m.userData.side===side)
+   m.visible=(!picked||single)&&checks[key].checked&&(!side||!m.userData.side||m.userData.side===side)
    const u=m.material.uniforms,isBone=bone.split(' ').includes(key),isMuscle=muscle.split(' ').includes(key)
    if(!['chest','core','organs'].includes(key))u.ink.value.set(isBone?(x?'#b6e5ff':'#f3e6ce'):isMuscle?'#bf5445':'#ef91a6')
    if(binding[key])u.ink.value.set(key==='cartilage'?'#60ccdb':'#f3bf65')
@@ -173,7 +213,10 @@ export function wholeBody(head,torso,material,update,warp){
    m.renderOrder=binding[key]?4:isMuscle?3:isBone?2:1
    if(!m.visible)continue
    if(!m.geometry.boundingBox)m.geometry.computeBoundingBox()
-   box.union(m.geometry.boundingBox)
+   if(single){
+    const g=m.geometry,v=new V()
+    for(let j=picked.start;j<picked.start+picked.count;j++)box.expandByPoint(v.fromBufferAttribute(g.attributes.position,g.index.getX(j)))
+   }else box.union(m.geometry.boundingBox)
   }
   if(kneeView){
    const cx=side==='l'?82:side==='r'?-82:0
@@ -187,20 +230,30 @@ export function wholeBody(head,torso,material,update,warp){
  }
  const anchor=new T.Group()
  anchor.matrixAutoUpdate=false
- function track(lm,point,root,r,cam,dt,net,offset){
+ function track(lm,point,root,r,cam,dt,net,offset,partial){
   const points=root?lm.map(p=>p.visibility>.32?point(p):null):[]
   if(root){
-   const z=(points[11].z+points[12].z)/2
+   const z=points[11]&&points[12]?(points[11].z+points[12].z)/2:points.find(Boolean)?.z||0
    for(const p of points)if(p){
     p.x+=offset.x;p.y+=offset.y;p.z=(p.z-z)*.42
    }
   }
+  const poses=new Map()
+  anchor.userData.poses=poses
   ar.children.forEach((m,i)=>{
    m.renderOrder=group.children[i].renderOrder
-   m.visible=!!root&&group.children[i].visible&&articulate(m,root,points,group.children[i],dt)
+   const {key,side}=m.userData
+   let valid=!!root
+   if(partial&&['head','brain','face'].includes(key))valid=!!(points[7]&&points[8])
+   if(partial==='local'&&!side&&!['head','brain','face'].includes(key))valid=false
+   if(partial==='upper'&&key==='hip'||partial==='lower'&&key==='neck')valid=false
+   const tracked=valid&&articulate(m,root,points,{visible:true},dt)
+   m.visible=tracked&&group.children[i].visible
+   if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
   net.render(r,ar,cam,anchor,!!root)
+  return poses.size>0
  }
  let ready
  return {scene,group,track,sync,reset(){document.querySelector('#bodySide').value='';menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}

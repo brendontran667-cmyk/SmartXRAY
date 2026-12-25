@@ -1,3 +1,4 @@
+import {fold,indexName} from './lookup.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const systems=['Động mạch','Tĩnh mạch','Dây thần kinh']
@@ -6,21 +7,25 @@ async function load(area){
  const response=await fetch('./'+area+'-net.bin')
  if(!response.ok)throw Error(area)
  const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- const scene=new T.Scene(),pieces=[[],[],[]],names=[[],[],[]],counts=[0,0,0]
+ const scene=new T.Scene(),sets=new Map()
  let p=0
  function read(n){p+=n;return raw.slice(p-n,p)}
  while(p<raw.byteLength){
   const [i,l,n,count]=new Uint32Array(read(16))
-  const name=new TextDecoder().decode(read(l))
+  const rawName=new TextDecoder().decode(read(l))
+  const [zone,name]=area==='full'?rawName.split('|'):['core',rawName]
+  const key=i+zone
+  if(!sets.has(key))sets.set(key,{i,zone,list:[],names:[],count:0})
+  const set=sets.get(key)
   const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(n*6)),v=>v/100),3))
+  geometry.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(n*6)),v=>v/(area==='full'?25:100)),3))
   geometry.setIndex(new T.BufferAttribute(new Uint16Array(read(count*2)),1))
   geometry.computeVertexNormals()
-  pieces[i].push(geometry)
-  counts[i]+=count/3
-  names[i].push({end:counts[i],name})
+  set.list.push(geometry)
+  set.count+=count/3
+  set.names.push({end:set.count,name,text:indexName(name)})
  }
- for(const [i,list] of pieces.entries()){
+ for(const {i,zone,list,names} of sets.values()){
   const material=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,forceSinglePass:true,
    uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},light:{value:1}},
@@ -36,7 +41,7 @@ async function load(area){
    }`
   })
   const mesh=new T.Mesh(mergeGeometries(list),material)
-  mesh.userData.full=mesh.geometry.index;mesh.userData.names=names[i];mesh.name=systems[i];scene.add(mesh)
+  mesh.userData.full=mesh.geometry.index;mesh.userData.names=names;mesh.userData.system=i;mesh.userData.zone=zone;mesh.matrixAutoUpdate=false;mesh.name=systems[i];scene.add(mesh)
  }
  scene.matrixAutoUpdate=false
  return scene
@@ -45,8 +50,8 @@ export function networks(body,update){
  const $=s=>document.querySelector(s),panel=$('#networks'),info=$('#netInfo')
  const cache={}
  const search=document.createElement('input')
- search.type='search';search.placeholder='Tìm tên tiếng Anh, ví dụ facial'
- search.setAttribute('aria-label','Lọc cấu trúc theo tên tiếng Anh')
+ search.type='search';search.placeholder='Tìm Việt / Anh · đùi, cảnh, sciatic…'
+ search.setAttribute('aria-label','Tìm mạch và thần kinh')
  search.style.cssText='width:100%;height:36px;border:1px solid #314058;border-radius:8px;background:#091220;color:white;padding:8px;cursor:text'
  const list=document.createElement('select')
  list.setAttribute('aria-label','Chọn cấu trúc')
@@ -55,6 +60,7 @@ export function networks(body,update){
  let activeList=''
  function clearSearch(){search.value='';list.value='';activeList=''}
 
+ search.oninput=()=>{list.value=''}
  const keys=systems.map((name,i)=>{
   const row=document.createElement('div');row.className='part'
   row.innerHTML='<label><i style="--c:'+colors[i]+'"></i>'+name+'<input type="checkbox"></label><button>Xem riêng</button>'
@@ -68,6 +74,7 @@ export function networks(body,update){
  const solo=$('#netSolo'),alpha=$('#netAlpha')
  let current=null,version=0
  function reset(){
+  $('#netRegion').value=''
   clearSearch();search.hidden=list.hidden=true;solo.checked=false;keys.forEach(a=>a.checked=false);alpha.value=90
   version++;current=null;info.textContent=''
  }
@@ -75,42 +82,43 @@ export function networks(body,update){
   const id=++version
   alpha.previousElementSibling.querySelector('output').value=alpha.value+'%'
   if(!keys.some(a=>a.checked)){clearSearch();search.hidden=list.hidden=true;solo.checked=false;current=null;info.textContent='';return}
-  const area=body.active?'torso':'head'
+  const area=body.full?'full':body.active?'torso':'head'
   const configure=scene=>{
    current=scene
    search.hidden=list.hidden=false
-   const query=search.value.trim().toLowerCase()
-   const signature=area+keys.map(k=>+k.checked).join('')+query
+   const words=fold(search.value.trim()).split(/\s+/)
+   const side=body.full?$('#bodySide').value:''
+   const region=body.full?$('#netRegion').value:''
+   const signature=area+keys.map(k=>+k.checked).join('')+side+region+words.join(' ')
+   const match=(m,item)=>keys[m.userData.system].checked&&words.every(w=>item.text.includes(w))&&
+    (!side||!m.userData.zone.includes('.')||m.userData.zone.endsWith(side))&&
+    (!region||region.split(' ').includes(m.userData.zone.split('.')[0]))
+   const found=new Set()
+   for(const m of scene.children)for(const item of m.userData.names)if(match(m,item))found.add(item.name)
    if(activeList!==signature){
     activeList=signature
     list.replaceChildren(new Option('Tất cả kết quả',''))
-    scene.children.forEach((m,i)=>{
-     if(keys[i].checked)m.userData.names.forEach(({name},j)=>{
-      if(name.toLowerCase().includes(query))list.add(new Option(name.replace(/\.r$/,' (P)').replace(/\.l$/,' (T)'),i+'-'+j))
-     })
-    })
+    for(const name of [...found].sort())list.add(new Option(name.replace(/\.r$/,' (P)').replace(/\.l$/,' (T)'),name))
    }
-   let count=0
-   scene.children.forEach((m,i)=>{
-    m.visible=keys[i].checked
-    if(m.visible){
-     const g=m.geometry
-     if(!query&&!list.value){
-      g.setIndex(m.userData.full);m.userData.lookup=m.userData.names
-      count+=m.userData.names.length
-     }else{
-      const indices=[],lookup=[]
+   const count=list.value?1:found.size
+   scene.children.forEach(m=>{
+    const u=m.userData,g=m.geometry
+    const chosen=u.names.filter(item=>match(m,item)&&(!list.value||list.value===item.name))
+    m.visible=u.enabled=chosen.length>0
+    if(u.filter!==signature+'|'+list.value){
+     u.filter=signature+'|'+list.value
+     if(chosen.length===u.names.length){g.setIndex(u.full);u.lookup=u.names}
+     else if(chosen.length){
+      const indices=[],lookup=[],keep=new Set(chosen)
       let start=0
-      m.userData.names.forEach(({name,end},j)=>{
-       if(list.value?list.value===i+'-'+j:name.toLowerCase().includes(query)){
-        for(let t=start*3;t<end*3;t++)indices.push(m.userData.full.array[t])
-        lookup.push({name,end:indices.length/3})
+      for(const item of u.names){
+       if(keep.has(item)){
+        for(let t=start*3;t<item.end*3;t++)indices.push(u.full.array[t])
+        lookup.push({name:item.name,end:indices.length/3})
        }
-       start=end
-      })
-      m.visible=indices.length>0
-      if(m.visible)g.setIndex(indices)
-      m.userData.lookup=lookup;count+=lookup.length
+       start=item.end
+      }
+      g.setIndex(indices);u.lookup=lookup
      }
     }
     m.material.uniforms.opacityLevel.value=alpha.value/100
@@ -131,7 +139,17 @@ export function networks(body,update){
   if(solo.checked)r.clear()
   else r.render(base,cam)
   anchor.updateWorldMatrix(true,false)
-  current.matrix.copy(anchor.matrixWorld);current.matrixWorldNeedsUpdate=true
+  const poses=anchor.userData.poses
+  if(poses)current.matrix.identity()
+  else current.matrix.copy(anchor.matrixWorld)
+  current.matrixWorldNeedsUpdate=true
+  for(const m of current.children){
+   const pose=poses?.get(m.userData.zone)
+   m.visible=m.userData.enabled&&(!poses||!!pose)
+   if(pose)m.matrix.copy(pose)
+   else m.matrix.identity()
+   m.matrixWorldNeedsUpdate=true
+  }
   r.autoClear=false
   if(solo.checked||$('#xray').classList.contains('on'))r.clearDepth()
   r.render(current,cam)

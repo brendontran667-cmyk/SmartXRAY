@@ -1,10 +1,10 @@
 import bpy,numpy as np,re,pickle
 def kind(n):
- for i,pattern in enumerate(['artery|arteries|aorta|aortic arch|arterial|celiac trunk','vein|venous|vena cava|sagittal sinus|sigmoid sinus|transverse sinus','nerve|nerves|sympathetic trunk|brachial plexus']):
+ for i,pattern in enumerate(['artery|arteries|aorta|aortic arch|arterial|celiac trunk|pulmonary trunk|brachiocephalic trunk|arterial arch|arterial circle','vein|venous|vena cava|sagittal sinus|sigmoid sinus|transverse sinus|cavernous sinus|straight sinus|coronary sinus|petrosal sinus','nerve|nerves|sympathetic trunk|brachial plexus|lumbar plexus|sacral plexus|cervical plexus|spinal ganglion|sympathetic ganglion|spinal cord']):
   if re.search(r'\b('+pattern+r')\b',n,re.I):return i
  return -1
 with bpy.data.libraries.load('/tmp/z.blend') as (a,b):
- b.objects=[n for n in a.objects if kind(n)>=0 and not re.search('nucleus|groove|canal|impression|foramen|ligament|fossa|notch|sheath|opening|hilum|valve|plexus of veins',n,re.I)]
+ b.objects=[n for n in a.objects if kind(n)>=0 and not re.search('nucleus|groove|canal|impression|foramen|ligament|fossa|notch|sheath|opening|hilum|valve|sulcus|region|tract|matter|cistern',n,re.I)]
 data=[]
 for o in b.objects:
  if not o or o.type not in ('CURVE','MESH'):continue

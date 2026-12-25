@@ -121,7 +121,21 @@ async function start(){
  const alpha=$('#alpha'),light=$('#light'),spin=$('#spin')
  const body=bodyViewer(mats[0],update,scene)
  const net=networks(body,update)
+ const panel=$('#networks').closest('details')
+ const home=panel.parentNode,after=panel.nextSibling
  const region=$('#region')
+ $('#closeCap').onclick=()=>$('#cap').hidden=true
+ document.querySelectorAll('#systems button').forEach((button,i)=>button.onclick=()=>{
+  $('#cap').hidden=i!==5
+  if(i===5)return
+  net.reset()
+  $('#wholeView').value=i<3?'0':i===3?'1':'11'
+  $('#wholeView').oninput()
+  if(i<3){
+   panel.open=true
+   panel.querySelectorAll('#networks button')[i].click()
+  }else update()
+ })
  region.disabled=false
  region.onchange=async()=>{
  const full=region.value==='full',torso=region.value==='body'||full
@@ -135,6 +149,8 @@ async function start(){
  body.full=full;body.active=torso;
  document.body.classList.toggle('whole',full)
  $('#whole').hidden=!full
+ if(full)$('#quickNet').append(panel)
+ else home.insertBefore(panel,after)
  $('#torsoFit h2').textContent=full?'Căn toàn thân':'Căn ngực và bụng'
  document.body.classList.toggle('torso',torso)
  $('#headLayers').hidden=torso;$('#organs').hidden=!torso||full

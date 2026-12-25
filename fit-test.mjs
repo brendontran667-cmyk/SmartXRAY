@@ -23,3 +23,13 @@ for(const w of [120,145,174]){
 }
 assert.equal(fitMatrix(Array.from({length:4},()=>new V()),defaults),undefined)
 console.log(count,'synthetic torso cases, 3 head widths and missing pose OK')
+import {partialFit} from './torso.js'
+const point=p=>new V(p.x*500,p.y*500,0)
+for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
+ const lm=[]
+ lm[a]={x:.25,y:.4,visibility:.95}
+ lm[b]={x:.75,y:.48,visibility:.95}
+ assert(partialFit(lm,point,defaults,true)?.matrix.elements.every(Number.isFinite))
+ lm[b].visibility=.1
+ assert.equal(partialFit(lm,point,defaults,true),undefined)
+}

@@ -101,7 +101,7 @@ Logo ngang do 3D Archtech cung cấp, giữ nguyên tệp PNG. Màu chủ đạo
 
 ## Toàn thân
 
-Chọn Toàn thân để tải thêm mô hình xương và cơ từ đầu đến bàn chân. 11 chế độ xem theo nhóm và 29 lớp cho phép tách riêng từng vùng. Chuyển vùng sẽ dừng camera. Bật lại camera và giữ người trong khung hình từ đầu đến chân để theo dõi tư thế. Mô hình dựa trên một bộ dữ liệu giải phẫu chung. MediaPipe ước tính vị trí các khớp, các đoạn chi có thể bị ẩn khi khuất. Bàn tay và bàn chân chuyển động theo khối. Muốn xem từng ngón tay, chọn Đầu và tay. Lớp mạch máu và thần kinh trong Toàn thân chỉ phủ phần thân.
+Chọn Toàn thân để tải thêm mô hình xương và cơ từ đầu đến bàn chân. 12 chế độ xem theo nhóm và 29 lớp cho phép tách riêng từng vùng. Chuyển vùng sẽ dừng camera. Bật lại camera và giữ người trong khung hình từ đầu đến chân để theo dõi tư thế. Mô hình dựa trên một bộ dữ liệu giải phẫu chung. MediaPipe ước tính vị trí các khớp, các đoạn chi có thể bị ẩn khi khuất. Bàn tay và bàn chân chuyển động theo khối. Muốn xem từng ngón tay, chọn Đầu và tay. Chọn hệ mạch hoặc thần kinh để xem các nhánh ở đầu, thân và chi.
 
 Để tạo lại dữ liệu, đặt tệp Z-Anatomy ở /tmp/z.blend và tạo docs/body.bin trước, sau đó chạy các lệnh sau.
 
@@ -117,3 +117,11 @@ Tạo lại full-ar.bin sau mỗi lần thay đổi body.bin hoặc full.bin đ�
 Camera đo tương quan hai vai và hai hông trong mỗi khung hình. Mô hình nội suy hai trục ngang theo chiều cao thân, làm mượt theo thời gian và giới hạn mức biến dạng khi có điểm đo bất thường. Vị trí hai tai và mũi giúp căn đầu trong chế độ toàn thân. Chạy `node fit-test.mjs` để kiểm tra các trường hợp giả lập.
 
 Chọn Toàn thân, Khớp gối, rồi chọn bên trái hoặc phải theo phía giải phẫu của mô hình. Sụn chêm có màu xanh và dây chằng có màu vàng. Các mô liên kết bám theo đoạn chi gần nhất. Ứng dụng không mô phỏng lực căng dây chằng.
+
+## Tra cứu và soi từng vùng
+
+Trong Toàn thân, chọn hệ rồi lọc vùng, nhập tên tiếng Anh hoặc từ khóa tiếng Việt có hoặc không dấu. Danh mục tiếng Việt gồm các từ khóa thường gặp và chưa phải bản dịch đầy đủ. Mục tìm xương, cơ và nội tạng cho phép chọn trực tiếp cấu trúc. T và P là phía giải phẫu trái và phải.
+
+Tạo lại full-net.bin bằng networks.py trong Blender rồi chạy python3 full_network.py. Tệp này chứa các đối tượng được phân nhóm theo tên trong Z-Anatomy. Số mục không đại diện cho số mạch riêng biệt. Mỗi đoạn được gán vùng theo vị trí gần đúng, có thể lệch hoặc hở tại khớp khi cử động. Sơ đồ mao mạch minh họa vi tuần hoàn, không phải dữ liệu từ atlas.
+
+Khi thiếu mốc vai hoặc hông, hệ thống thử căn theo một cặp mốc nhìn thấy. Cần có đủ ngữ cảnh cho MediaPipe nhận ra đoạn cơ thể. Chỉ nên dùng để minh họa giải phẫu. Không dùng lớp phủ để khám xác định bệnh, định vị mạch hoặc hướng dẫn thủ thuật.

@@ -1,6 +1,6 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
-import {torsoFit,fitMatrix,torsoWarp} from './torso.js'
+import {torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
 const colors=['#e4d8bb','#be434b','#e68887','#9b4445','#f19a87','#fac375','#994564','#bc6662','#ead8b5','#e7d7bd','#9bcaca','#df4550','#ec9a83','#c57467','#a84447','#b44f48','#bf5046','#c95850','#96b550']
@@ -92,7 +92,7 @@ export function bodyViewer(material,update,head){
  function track(result,cam,point,r,dt,net){
   const lm=result.landmarks[0]
   const ids=[11,12,23,24]
-  const solution=lm&&ids.every(i=>lm[i].visibility>.45)&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())
+  const solution=lm&&ids.every(i=>lm[i].visibility>.45)&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full)
   warp.update(solution?.shape,dt)
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
@@ -103,7 +103,7 @@ export function bodyViewer(material,update,head){
    const gain=pose.userData.found?1-Math.exp(-dt*(.022+shift*.75)):1
    for(let i=0;i<16;i++)prev[i]+=(next[i]-prev[i])*gain
    pose.matrixWorldNeedsUpdate=true
-   if(document.querySelector('#guides').checked){
+   if(!solution.partial&&document.querySelector('#guides').checked){
     const canvas=document.querySelector('#expression'),ctx=canvas.getContext('2d')
     const pts=ids.map(i=>point(lm[i]))
     ctx.strokeStyle='#8deaff';ctx.lineWidth=1.5;ctx.fillStyle='#8deaff'
@@ -116,7 +116,7 @@ export function bodyViewer(material,update,head){
    pose.children.forEach((m,i)=>m.visible=group.children[i].visible)
   }
   pose.userData.found=pose.visible
-  if(full){whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset);return pose.visible}
+  if(full){return whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset,solution?.partial)}
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
