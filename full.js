@@ -247,6 +247,7 @@ export function wholeBody(head,torso,material,update,warp){
    m.renderOrder=group.children[i].renderOrder
    const {key,side}=m.userData
    let valid=!!root
+   if(partial==='hand')valid=valid&&['hand','handM','wrist'].includes(key)&&!!side
    if(partial&&['head','brain','face'].includes(key))valid=!!(points[7]&&points[8])
    if(partial==='local'&&!side&&!['head','brain','face'].includes(key))valid=false
    if(partial==='upper'&&key==='hip'||partial==='lower'&&key==='neck')valid=false
@@ -256,7 +257,7 @@ export function wholeBody(head,torso,material,update,warp){
   })
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
   net.render(r,ar,cam,anchor,!!root)
-  return poses.size>0
+  return ar.children.some(m=>m.visible)
  }
  let ready
  return {scene,group,track,sync,reset(){document.querySelector('#bodySide').value='';menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}
