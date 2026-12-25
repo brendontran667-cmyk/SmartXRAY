@@ -23,4 +23,13 @@ run(q,()=>30);assert.deepEqual(state(q),[1.5,true],'fast phone earns the full lo
 q=quality({light:true,ratio:3})
 log=run(q,q=>q.rich?14:30,60);assert.equal(q.rich,false,'slow phone returns to the light look')
 assert(log.slice(12).every(v=>v===log.at(-1)),'and tries only once')
+// Detection on the same graphics chip: the picture stays smooth while tracking slows down.
+memory={}
+q=quality({ratio:2,memory})
+for(let i=0;i<20;i++)q.update(30,q.rich?110:45)
+assert.deepEqual(state(q),[1.25,false],'a full look that slows detection is dropped');assert(memory.slow)
+memory={};q=quality({ratio:2,memory});log=[]
+for(let i=0;i<20;i++){q.update(30,100);log.push(q.rich)}
+assert.deepEqual(state(q),[2,true],'slow detection alone does not cost the full look')
+assert.equal(log.filter(v=>!v).length,4,'after one short comparison');assert(!memory.slow)
 console.log('quality ok')

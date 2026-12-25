@@ -4,11 +4,20 @@
 export function quality({light=false,software=false,ratio=1,memory={}}){
  const finest=Math.min(ratio,light?1.5:2),plain=Math.min(ratio,1.25),failed=software||memory.slow
  const start=light||failed
- let ceiling=start?plain:finest,before=0,smooth=0,tried=!light||failed,steady=0,judged=start,wait=0
+ let ceiling=start?plain:finest,before=0,smooth=0,tried=!light||failed,steady=0,judged=start,wait=0,trial=0,cleared=false
  const q={density:ceiling,rich:!start,
-  update(fps){
+  // lag: milliseconds per detection, which may share the graphics chip with the picture.
+  update(fps,lag=0){
    // The first reading after a change includes the change itself.
    if(wait){wait--;return}
+   if(trial){
+    // Compare detection with the light look, once its running average has settled.
+    if(lag<.75*trial)memory.slow=tried=judged=true
+    else{q.rich=true;q.density=ceiling=finest;cleared=true}
+    trial=0;wait=1
+    return
+   }
+   if(q.rich&&!cleared&&fps>=20&&lag>70){trial=lag;q.rich=false;q.density=ceiling=plain;wait=3;return}
    const old=q.density+q.rich
    decide(fps)
    if(old!==q.density+q.rich)wait=1

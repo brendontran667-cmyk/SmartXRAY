@@ -187,7 +187,7 @@ surface.js tạo bề mặt xương, cơ, gân, mạch máu và thần kinh bằ
 
 post.js vẽ mô hình kèm độ sâu, tính bóng tiếp xúc ở nửa độ phân giải rồi phủ lên video cùng một lớp bóng mềm trên da. roomlight.js lấy màu, độ sáng và hướng sáng gần đúng từ ảnh camera 32 x 24 điểm, chỉ xử lý trên thiết bị.
 
-quality.js chọn mức vẽ theo số khung hình đo được. Máy tính bắt đầu ở mức cao nhất, điện thoại bắt đầu ở mức nhẹ và chỉ thử mức cao một lần khi chạy mượt. Khi chậm, ứng dụng chuyển ngay về mức nhẹ (không có bóng tiếp xúc, lưới rút gọn) và ghi nhớ cho lần mở sau. Kiểm tra bằng node quality-test.mjs.
+quality.js chọn mức vẽ theo số khung hình đo được. Máy tính bắt đầu ở mức cao nhất, điện thoại bắt đầu ở mức nhẹ và chỉ thử mức cao một lần khi chạy mượt. Khi chậm, ứng dụng chuyển ngay về mức nhẹ (không có bóng tiếp xúc, lưới rút gọn) và ghi nhớ cho lần mở sau. Nếu AI nhận diện chậm, ứng dụng so sánh một lần với mức nhẹ và giữ mức nhẹ khi AI nhanh hơn rõ. Kiểm tra bằng node quality-test.mjs.
 
 Kiểu xem Chân thật (trước đây là Khối đặc) là mặc định. Ở kiểu này lớp cơ che xương bên dưới như thật. Kéo độ trong suốt của lớp Cơ để nhìn xuyên qua.
 

@@ -581,7 +581,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(frames<4||elapsed<1000)return
   const fps=frames*1000/elapsed,density=r.getPixelRatio()
   $('#rate').textContent=Math.round(fps)+' fps'
-  budget.update(fps)
+  budget.update(fps,latency)
   if(budget.density!==density)pendingRatio=budget.density
   net.rich=budget.rich
   frames=0;mark=performance.now()
