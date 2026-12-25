@@ -180,7 +180,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   }
   poseHistory=result.landmarks[0].map(point=>({...point}))
  }else poseHistory=[]
- const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh)
+ const w=canvas.clientWidth,H=canvas.clientHeight,k=(body.full?Math.min:Math.max)(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
@@ -200,14 +200,21 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const dt=Math.max(1,now-timestamp);timestamp=now
  history=smoothHands(history,h?.landmarks||[],dt)
  if(handOnly){
-  const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh),hand=history[0]
+  const w=canvas.clientWidth,H=canvas.clientHeight,k=(body.full?Math.min:Math.max)(w/vw,H/vh),hand=history[0]
   const point=p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k)
   cam.right=w;cam.top=H;cam.updateProjectionMatrix()
   if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
   preview.drawImage(raw,0,0);canvas.style.opacity=val('opacity')
-  const side=String(h?.handednesses?.[0]?.[0]?.categoryName||h?.handedness?.[0]?.categoryName||'Right').toLowerCase().includes('left')?'l':'r'
-  body.trackHand(hand,side,point,r,cam,dt,net)
-  state.textContent=(hand?'Bàn tay · ': 'Đưa bàn tay vào khung · ')+(window.smartXrayRegionLabel||'')
+  const side=String(h?.handednesses?.[0]?.[0]?.categoryName||h?.handedness?.[0]?.[0]?.categoryName||h?.handedness?.[0]?.categoryName||'Right').toLowerCase().includes('left')?'l':'r'
+  const seen=body.trackHand(hand,side,point,r,cam,dt,net)
+  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
+  ctx.clearRect(0,0,w,H);tags.replaceChildren();ring.hidden=true
+  canvas.style.maskImage='none';overlay.style.maskImage='none';overlay.style.opacity='1'
+  if(hand&&!seen){
+   ctx.fillStyle='#8deaff'
+   for(const lm of hand){const p=point(lm);if(Number.isFinite(p.x)&&Number.isFinite(p.y)){ctx.beginPath();ctx.arc(p.x,H-p.y,3,0,Math.PI*2);ctx.fill()}}
+  }
+  state.textContent=seen?'Đã căn mô hình bàn tay':hand?'Đã nhận diện 21 điểm tay · chưa hiện lớp 3D':'Đưa toàn bộ bàn tay vào khung'
  }else{
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
