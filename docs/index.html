@@ -1,5 +1,38 @@
 <!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SmartXRAY • 3D Archtech</title>
-<link rel="stylesheet" href="./studio.css?v=4"><body>
+<link rel="stylesheet" href="./studio.css?v=4"><body><style>
+#clinicDock{position:fixed;z-index:20;top:12px;right:14px;display:flex;align-items:center;gap:8px;font:600 13px system-ui;color:#e8eef5}
+#clinicDock button{border:1px solid #384354;border-radius:10px;background:#151c27;color:#e8eef5;padding:10px 13px;cursor:pointer}
+#clinicDock .dept{color:#9fd5ee}
+#clinicGate{position:fixed;inset:0;z-index:50;background:rgba(7,11,17,.94);backdrop-filter:blur(12px);display:grid;place-items:center;padding:20px;font:14px system-ui;color:#edf3f8}
+#clinicGate[hidden]{display:none}
+#clinicPanel{width:min(940px,100%);max-height:min(92vh,850px);overflow:auto;background:#111823;border:1px solid #273345;border-radius:22px;padding:clamp(20px,4vw,38px);box-shadow:0 24px 90px #0009}
+#clinicPanel h1{font-size:clamp(25px,4vw,36px);margin:8px 0;color:#f5f8fb}
+#clinicPanel .sub{color:#a8b6c8;line-height:1.6;margin:0 0 24px}
+#clinicPanel .eyebrow{color:#85c8e7;letter-spacing:.12em;text-transform:uppercase;font-size:11px;font-weight:800}
+#clinicGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#clinicGrid button{min-height:112px;text-align:left;border:1px solid #2d3948;border-radius:16px;background:#171f2b;color:#f0f4f7;padding:16px;cursor:pointer;transition:.18s}
+#clinicGrid button:hover,#clinicGrid button:focus-visible{border-color:#88cce9;background:#1c2936;transform:translateY(-2px);outline:none}
+#clinicGrid strong{display:block;font-size:15px;margin:8px 0 5px}
+#clinicGrid small{color:#a8b6c8;line-height:1.4}
+#clinicGrid .ico{font-size:23px}
+#clinicBack{border:0;background:none;color:#9bd3ec;padding:0 0 12px;cursor:pointer;font:600 13px system-ui}
+#clinicActions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;color:#97a6b7;font-size:12px}
+#clinicActions button{background:transparent;border:0;color:#a9d9ed;cursor:pointer;font:600 13px system-ui}
+#clinicSearch{width:100%;box-sizing:border-box;background:#0c121a;border:1px solid #344255;border-radius:12px;padding:13px 15px;color:#f4f7fa;font:14px system-ui;margin:0 0 15px}
+@media(max-width:720px){#clinicGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#clinicDock{top:auto;bottom:10px;right:10px;left:10px;justify-content:flex-end}#clinicDock button{box-shadow:0 8px 30px #0008}#clinicPanel{padding:22px 18px}}
+@media(max-width:420px){#clinicGrid{grid-template-columns:1fr 1fr;gap:8px}#clinicGrid button{padding:12px;min-height:102px}}
+</style><div id="clinicDock"><span>Khoa đang xem: <b class="dept" id="clinicCurrent">Chọn khoa</b></span><button id="clinicOther">Tra cứu khoa khác</button></div>
+<section id="clinicGate" aria-label="Chọn khoa và vùng giải phẫu">
+ <div id="clinicPanel">
+  <div class="eyebrow" id="clinicStep">Bắt đầu phiên tra cứu</div>
+  <h1 id="clinicTitle">Chọn khoa của bác sĩ</h1>
+  <p class="sub" id="clinicHint">SmartXRAY sẽ ưu tiên vùng và hệ giải phẫu thường dùng trong khoa. Bác sĩ vẫn có thể tra cứu các khoa khác bất cứ lúc nào.</p>
+  <button id="clinicBack" hidden>← Quay lại chọn khoa</button>
+  <input id="clinicSearch" type="search" placeholder="Tìm khoa…" aria-label="Tìm khoa">
+  <div id="clinicGrid"></div>
+  <div id="clinicActions"><span id="clinicFoot">Có thể đổi khoa hoặc tra cứu chéo sau khi vào mô hình.</span><button id="clinicSkip">Mở toàn thân</button></div>
+ </div>
+</section>
 <header><div class="brand"><img src="./3d-archtech.png" alt="3D Archtech"><strong>Smart<span>XRAY</span></strong></div>
 <div class="regions" role="group" aria-label="Vùng giải phẫu"><select id="region" aria-label="Vùng giải phẫu" disabled><option value="head">Đầu và tay</option><option value="brain">Não bộ</option><option value="body">Ngực và bụng</option><option value="full">Toàn thân</option></select><button data-region="head"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22v-4H5v-5H2l3-5a8 8 0 1 1 13 8v6M9 9h1"/></svg>Đầu và tay</button><button data-region="brain"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-6 1 4 4 0 0 0-2 6 4 4 0 0 0 2 6 3 3 0 0 0 6 1V5a3 3 0 0 1 6 1 4 4 0 0 1 2 6 4 4 0 0 1-2 6 3 3 0 0 1-6 1M6 6q0 3 2 3m10 9q0-3-2-3M4 12h2m14 0h-2"/></svg>Não bộ</button><button data-region="body"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v2L3 8l2 5 2-1v9h10v-9l2 1 2-5-6-3V3M12 8v7M9 11l3 1 3-1"/></svg>Ngực và bụng</button><button data-region="full"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="4" r="2.2"/><path d="M3 8l9 1 9-1M12 9v5m-4 8 4-8 4 8"/></svg>Toàn thân</button></div><button id="camera" disabled>Bật camera</button></header><main><article><video muted autoplay playsinline hidden></video><canvas hidden id="back"></canvas><canvas id="model"></canvas><canvas hidden id="expression" style="pointer-events:none"></canvas><div id="ring" hidden></div><div id="tags"></div><div id="state" hidden role="status"></div><footer><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg> Kéo để xoay · Chạm để xem tên</footer><div id=tip>Đang tải mô hình…</div>
 <section aria-label="Góc nhìn"><button id=minus aria-label="Thu nhỏ">−</button><button id=plus aria-label="Phóng to">+</button><button id=spin>↻ Tự xoay</button><button id=reset><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Đặt lại</button></section></article>
