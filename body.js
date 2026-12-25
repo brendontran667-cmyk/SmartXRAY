@@ -90,10 +90,10 @@ export function bodyViewer(material,update,head){
  pose.matrixAutoUpdate=false
  const fit=torsoFit()
  function track(result,cam,point,r,dt,net){
-  const lm=result.landmarks[0]
+  const lm=result?.landmarks?.[0]
   const ids=[11,12,23,24]
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&lm[i].x>=0&&lm[i].x<=1&&lm[i].y>=0&&lm[i].y<=1)
-  const solution=complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full)
+  const solution=complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'')
   warp.update(solution?.shape,dt)
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
@@ -117,6 +117,7 @@ export function bodyViewer(material,update,head){
    pose.children.forEach((m,i)=>m.visible=group.children[i].visible)
   }
   pose.userData.found=pose.visible
+  pose.userData.torsoWarp=pose.visible?warp:null
   if(full){return whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset,solution?.partial)}
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
