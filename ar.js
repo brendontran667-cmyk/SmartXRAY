@@ -299,9 +299,9 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(eye.children.some(m=>m.visible&&m.userData.layer===layer))notes.push([name,eye.localToWorld(name==="Hàm dưới"?faceRig.jawPoint(new V(x,y,z)):new V(x,y,z))])
  }
  }
- head.visible=!!(lm&&matrix)
+ head.visible=!!(lm&&matrix)&&!window.smartXrayHandMode
  hands.forEach((group,i)=>{
- group.visible=!!h[i]&&$('#hands').checked
+ group.visible=!!h[i]&&($('#hands').checked||window.smartXrayHandMode)
  if(!group.visible)return
  const P=h[i].map(point)
  const unit=.55*P[0].distanceTo(P[9])/94+.45*P[5].distanceTo(P[17])/68
@@ -340,7 +340,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  Object.assign(el.style,{left:anchor+'px',top:y+'px',transform:side===1?'translateY(-50%)':'translate(-100%,-50%)'})
  tags.append(line,el)
  }
- state.textContent=(finger&&!h.length?'Đưa ngón trỏ vào khung hình':!lm&&!h.length?'Đưa mặt hoặc tay vào khung hình':(lm?'Đã nhận diện mặt':'Chưa thấy mặt')+' · '+h.length+' bàn tay')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
+ state.textContent=window.smartXrayHandMode?(h.length?'Đã nhận diện '+h.length+' bàn tay · giữ tay trong khung':'Đưa toàn bộ bàn tay vào khung hình'):(finger&&!h.length?'Đưa ngón trỏ vào khung hình':!lm&&!h.length?'Đưa mặt hoặc tay vào khung hình':(lm?'Đã nhận diện mặt':'Chưa thấy mặt')+' · '+h.length+' bàn tay')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  net.render(r,world,cam,eye,head.visible)
  }
 }
