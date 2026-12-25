@@ -100,7 +100,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  state.hidden=false;state.textContent='Đang chờ quyền camera…';button.textContent='Hủy'
  try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('HTTPS')
- const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:false})
+ const stream=await(window.smartXrayPendingStream||navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:false}));window.smartXrayPendingStream=null;const videoTrack=stream.getVideoTracks()[0];try{const caps=videoTrack.getCapabilities?.(),advanced=[];if(caps?.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});if(caps?.exposureMode?.includes('continuous'))advanced.push({exposureMode:'continuous'});if(advanced.length)await videoTrack.applyConstraints({advanced})}catch{}
  if(id!==session)return stream.getTracks().forEach(t=>t.stop())
  video.srcObject=stream
  stream.getVideoTracks()[0].onended=()=>{if(id===session)stop('Camera đã ngắt')}
@@ -110,8 +110,8 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(!body.active)geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{shapeJaw=sculptJaw(eye);faceRig=rig(T,eye)})
  const fallback=()=>detectors??=load().catch(e=>{detectors=null;throw e})
  if(id!==session)return
- const raw=document.createElement('canvas'),input=document.createElement('canvas')
- const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false})
+ const raw=document.createElement('canvas'),input=document.createElement('canvas'),probe=document.createElement('canvas')
+ const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false}),probeCtx=probe.getContext('2d',{willReadFrequently:true});probe.width=32;probe.height=24;let exposureFilter='none',exposureTick=0
  const preview=back.getContext('2d',{alpha:false})
  let pose=body.active?await parallel(['pose']).catch(()=>null):null
  async function localPose(){
@@ -144,7 +144,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(input.width!==Math.round(vw*ratio)||input.height!==Math.round(vh*ratio)){
  input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
  }
- capture.drawImage(video,0,0);small.drawImage(raw,0,0,input.width,input.height)
+ capture.drawImage(video,0,0);if(++exposureTick%5===0){probeCtx.drawImage(raw,0,0,32,24);const pixels=probeCtx.getImageData(0,0,32,24).data;let shadows=0;for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)shadows++;const ratio=shadows/(pixels.length/4);exposureFilter=ratio>.38?'brightness(1.28) contrast(1.06)':ratio>.2?'brightness(1.14) contrast(1.03)':'none'}small.filter=exposureFilter;small.drawImage(raw,0,0,input.width,input.height);small.filter='none'
  if(pose){
  let result
  if(pose.run){
@@ -163,7 +163,8 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   if(poseHistory.length===current.length&&dt<180){
    result.landmarks[0]=current.map((point,index)=>{
     const previous=poseHistory[index]
-    if(!previous||(point.visibility??1)<.28)return point
+    if(!previous)return point
+            if((point.visibility??1)<.35)return {...point,x:previous.x,y:previous.y,z:previous.z}
     const movement=Math.hypot(point.x-previous.x,point.y-previous.y)
     const gain=Math.min(.72,Math.max(.22,1-Math.exp(-dt*(.008+movement*.35))))
     return {...point,x:previous.x+(point.x-previous.x)*gain,y:previous.y+(point.y-previous.y)*gain,z:previous.z+(point.z-previous.z)*gain}
@@ -179,7 +180,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
  ctx.clearRect(0,0,w,H)
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
- timestamp=now;state.textContent=body.full?(seen?'Toàn thân · Tư thế ước tính':'Đưa hai đầu đoạn chi hoặc hai vai vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung'
+ timestamp=now;state.textContent=(body.full?(seen?'Toàn thân · Tư thế ước tính':'Đưa hai đầu đoạn chi hoặc hai vai vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  }else{
  const trackHands=$('#hands').checked||mode.value==='finger'
  let result
@@ -339,7 +340,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  Object.assign(el.style,{left:anchor+'px',top:y+'px',transform:side===1?'translateY(-50%)':'translate(-100%,-50%)'})
  tags.append(line,el)
  }
- state.textContent=finger&&!h.length?'Đưa ngón trỏ vào khung hình':!lm&&!h.length?'Đưa mặt hoặc tay vào khung hình':(lm?'Đã nhận diện mặt':'Chưa thấy mặt')+' · '+h.length+' bàn tay'
+ state.textContent=(finger&&!h.length?'Đưa ngón trỏ vào khung hình':!lm&&!h.length?'Đưa mặt hoặc tay vào khung hình':(lm?'Đã nhận diện mặt':'Chưa thấy mặt')+' · '+h.length+' bàn tay')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  net.render(r,world,cam,eye,head.visible)
  }
 }
