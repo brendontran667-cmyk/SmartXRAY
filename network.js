@@ -1,11 +1,15 @@
 import {settings} from './trauma.js'
 import {fold,indexName} from './lookup.js'
 import {applyHandDeformation,sideFade} from './full.js'
+import {cord,light as illuminate} from './surface.js'
+import {contact} from './post.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const systems=['Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch']
 const colors=['#ff4545','#429aff','#ffcf58','#ffed94','#fe7194']
-async function load(area){
+// Vessel walls and nerves as they look in tissue. X-ray keeps the brighter coding above.
+const natural=['#c01f1c','#3a4a78','#dcb75e','#e6d08a','#c43a4a']
+async function load(area,surfaceVolume){
  const response=await fetch('./'+area+'-net.bin')
  if(!response.ok)throw Error(area)
  const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -60,17 +64,7 @@ async function load(area){
   if(!list.length)continue
   const material=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,forceSinglePass:true,
-   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},sideFade:{value:1},light:{value:1}},
-   vertexShader:`varying vec3 N;
-   void main(){N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying vec3 N;uniform vec3 color;uniform float opacityLevel,sideFade,light;
-   void main(){
-    vec3 n=normalize(N);if(n.z<0.)n=-n;
-    float d=max(dot(n,normalize(vec3(-.4,.65,.7))),0.);
-    float s=pow(max(dot(n,normalize(vec3(-.25,.35,1.))),0.),22.);
-    gl_FragColor=vec4((color*(.26+.82*d)+vec3(.28*s))*light,opacityLevel*sideFade);
-    #include <colorspace_fragment>
-   }`
+   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},sideFade:{value:1},light:{value:1},nerve:{value:i===2||i===3?1:0},room:{value:null},surfaceVolume:{value:surfaceVolume}},...cord
   })
   const mesh=new T.Mesh(mergeGeometries(list),material)
   mesh.userData.full=mesh.geometry.index;mesh.userData.names=names;mesh.userData.system=i;mesh.userData.zone=zone;mesh.matrixAutoUpdate=false;mesh.name=systems[i];scene.add(mesh)
@@ -78,7 +72,7 @@ async function load(area){
  scene.matrixAutoUpdate=false
  return scene
 }
-export function networks(body,update){
+export function networks(body,update,surfaceVolume){
  const $=s=>document.querySelector(s),panel=$('#networks'),info=$('#netInfo')
  const cache={}
  const search=document.createElement('input')
@@ -154,28 +148,83 @@ export function networks(body,update){
      }
     }
     m.material.uniforms.opacityLevel.value=settings.opacity[u.system+2]*($('#xray').classList.contains('on')?+$('#alpha').value/100:1)
-    m.material.depthWrite=false
+    const solid=!$('#xray').classList.contains('on')
+    m.material.uniforms.color.value.set((solid?natural:colors)[u.system])
+    // Solid vessels pass behind bones and in front of them like the real ones.
+    m.material.depthWrite=solid&&m.material.uniforms.opacityLevel.value>.9
+    // Cords run along muscle surfaces. Lift them slightly so they do not break into dashes.
+    m.material.polygonOffset=solid;m.material.polygonOffsetUnits=-4000
     m.material.uniforms.light.value=$('#light').value/100
    })
    info.textContent=count+' cấu trúc · '+(solo.checked?'Đang ẩn các lớp nền':'Màu theo loại cấu trúc')
   }
   if(cache[area]?.isScene)return configure(cache[area])
   current=null;info.textContent='Đang tải chi tiết…'
-  cache[area]??=load(area)
+  cache[area]??=load(area,surfaceVolume)
   cache[area].then(scene=>{
    cache[area]=scene
    if(id===version)update()
   }).catch(()=>{delete cache[area];if(id===version)info.textContent='Lỗi tải. Tắt rồi bật lại lớp để thử lại.'})
  }
+ // Contact shading is optional: ar.js turns it off when the device cannot keep up.
+ let room=null,rich=false,post=null
  // keep draws over the previous pass instead of starting a new picture.
  function render(r,base,cam,anchor,visible=true,keep=false){
+  const auto=r.autoClear
   if(keep){r.autoClear=false;r.clearDepth()}
-  try{paint(r,base,cam,anchor,visible,keep)}finally{r.autoClear=true}
+  try{paint(r,base,cam,anchor,visible,keep)}finally{r.setRenderTarget(null);r.autoClear=auto}
  }
+ const solidLook=()=>!$('#xray').classList.contains('on')
  function paint(r,base,cam,anchor,visible,keep){
-  if(!current||!visible){r.render(base,cam);return}
-  if(solo.checked){if(!keep)r.clear()}
-  else r.render(base,cam)
+  const deep=rich&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
+  if(room){room[4].x=rich?1:0;illuminate(base,room);if(cords)illuminate(current,room)}
+  if(cords)place(anchor)
+  if(!deep){
+   if(!solo.checked||!cords)r.render(base,cam)
+   else if(!keep)r.clear()
+   if(!cords)return
+   r.autoClear=false
+   if(!merge)r.clearDepth()
+   r.render(current,cam)
+   return
+  }
+  post??=contact()
+  anchor.updateWorldMatrix(true,false)
+  const e=anchor.matrixWorld.elements,unit=Math.hypot(e[4],e[5],e[6])||1
+  if(!keep){r.setRenderTarget(null);r.clear()}
+  r.autoClear=false
+  if(!solo.checked||!cords){
+   post.begin(r)
+   layered(r,base,cam)
+   if(cords&&merge)r.render(current,cam)
+   post.end(r,cam,unit,solidLook()?1:.55)
+  }
+  // X-ray keeps the cords in front of everything, so they get a picture of their own.
+  if(cords&&!merge){post.begin(r);r.render(current,cam);post.end(r,cam,unit,0)}
+ }
+ // Draw see-through parts as one clean surface: their depth first, then only the front
+ // of it. Without this every hidden triangle shows and the shape breaks up.
+ function layered(r,base,cam){
+  const shell=[],rest=[]
+  base.traverseVisible(m=>{
+   const u=m.material?.uniforms
+   if(!u?.tissueType)return
+   const clear=!m.material.depthWrite&&u.sideFade.value===1
+   ;(clear&&(u.x.value?u.tissueType.value===0:u.layerAlpha.value<1)?shell:rest).push(m)
+  })
+  if(!shell.length){r.render(base,cam);return}
+  const show=(list,on)=>{for(const m of list)m.visible=on}
+  const depth=on=>{for(const {material:m} of shell){m.colorWrite=!on;m.depthWrite=on}}
+  const xray=shell[0].material.uniforms.x.value
+  try{
+   // In X-ray bones come first and soft tissue is a veil over them.
+   show(shell,xray);show(rest,!xray)
+   if(!xray){r.render(base,cam);show(shell,true);show(rest,false)}
+   depth(true);r.render(base,cam);depth(false);r.render(base,cam)
+   if(xray&&rest.length){show(shell,false);show(rest,true);r.render(base,cam)}
+  }finally{depth(false);show(shell,true);show(rest,true)}
+ }
+ function place(anchor){
   anchor.updateWorldMatrix(true,false)
   const poses=anchor.userData.poses
   if(poses)current.matrix.identity()
@@ -196,10 +245,6 @@ export function networks(body,update){
    if(m.userData.zone==='core'&&anchor.userData.torsoWarp)anchor.userData.torsoWarp.attach(m)
    if(m.userData.torsoWarpActive)m.userData.torsoWarpActive.value=anchor.userData.torsoWarp?1:0
   }
-  r.autoClear=false
-  if(solo.checked||$('#xray').classList.contains('on'))r.clearDepth()
-  r.render(current,cam)
-  r.autoClear=true
  }
  function pick(ray,base){
   if(!current)return base
@@ -210,5 +255,5 @@ export function networks(body,update){
    return {object:{name:m.name+' · '+m.userData.lookup.find(a=>hit.faceIndex<a.end).name}}
   }
  }
- return {sync,render,reset,pick,get solo(){return !!current&&solo.checked}}
+ return {sync,render,reset,pick,set room(v){room=v},get rich(){return rich},set rich(v){rich=v;if(!v){post?.dispose();post=null}},get solo(){return !!current&&solo.checked}}
 }
