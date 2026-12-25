@@ -21,7 +21,16 @@
 #clinicSearch{width:100%;box-sizing:border-box;background:#0c121a;border:1px solid #344255;border-radius:12px;padding:13px 15px;color:#f4f7fa;font:14px system-ui;margin:0 0 15px}
 @media(max-width:720px){#clinicGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#clinicDock{top:auto;bottom:10px;right:10px;left:10px;justify-content:flex-end}#clinicDock button{box-shadow:0 8px 30px #0008}#clinicPanel{padding:22px 18px}}
 @media(max-width:420px){#clinicGrid{grid-template-columns:1fr 1fr;gap:8px}#clinicGrid button{padding:12px;min-height:102px}}
-</style><div id="clinicDock"><span>Khoa đang xem: <b class="dept" id="clinicCurrent">Chọn khoa</b></span><button id="clinicOther">Tra cứu khoa khác</button></div>
+#clinicGate{background:rgba(221,236,239,.55);backdrop-filter:blur(26px) saturate(145%);color:#23343e}
+#clinicPanel{background:rgba(255,255,255,.77);border-color:rgba(255,255,255,.9);box-shadow:0 24px 80px rgba(51,79,93,.18)}
+#clinicPanel h1{color:#23343e}
+#clinicPanel .sub,#clinicGrid small{color:#5d717d}
+#clinicPanel .eyebrow{color:#8a672c}
+#clinicGrid button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;white-space:normal;width:100%;min-width:0;background:rgba(255,255,255,.66);border-color:rgba(101,128,143,.18);color:#273b46}
+#clinicGrid button:hover,#clinicGrid button:focus-visible{background:rgba(255,255,255,.96);border-color:#d5a55d}
+#clinicGrid strong,#clinicGrid small{display:block;max-width:100%;overflow-wrap:anywhere}
+#clinicBack,#clinicActions button{color:#8a642b}
+#clinicSearch{background:rgba(255,255,255,.8);border-color:rgba(101,128,143,.24);color:#283b45}</style><div id="clinicDock"><span>Khoa đang xem: <b class="dept" id="clinicCurrent">Chọn khoa</b></span><button id="clinicOther">Tra cứu khoa khác</button></div>
 <section id="clinicGate" aria-label="Chọn khoa và vùng giải phẫu">
  <div id="clinicPanel">
   <div class="eyebrow" id="clinicStep">Bắt đầu phiên tra cứu</div>
