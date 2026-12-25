@@ -1,4 +1,5 @@
 import catalog from './catalog.js'
+import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -16,8 +17,11 @@ const muscle='cuff handM footM face core back armM foreM thighM legM'
 const views=[
  ['Toàn thân',bone+' brain organs '+ligaments],['Bộ xương',bone],['Cơ và xương',bone+' '+muscle+' '+ligaments],
  ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest hip organs core back'],
- ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
- ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','foot footM ankle'],['Hệ cơ',muscle]
+ ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chi trên','arm fore hand armM foreM cuff handM shoulder elbow wrist'],
+ ['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],['Chi dưới','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
+ ['Cột sống và lưng','head neck chest hip back'],['Ngực và bụng','chest organs core back'],
+ ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg thighM legM knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','leg foot legM footM ankle'],['Hệ cơ',muscle],
+ ["Cánh tay","arm armM shoulder elbow"],["Cẳng tay","fore foreM elbow wrist"],["Khớp khuỷu","arm fore armM foreM elbow"],["Vai","arm armM cuff shoulder"],["Đùi","thigh thighM pelvic knee"],["Cẳng chân","leg legM knee ankle"],["Khớp hông","hip thigh thighM pelvic"],["Bàn chân","foot footM ankle"]
 ]
 async function readLOD(){
  const res=await fetch('./full-ar.bin?v=2')
@@ -106,11 +110,236 @@ function articulate(mesh,root,points,base,dt){
  mesh.matrixWorldNeedsUpdate=true
  return base.visible
 }
+
+ // The atlas supplies the carpals; the 19 individually sampled long bones
+ // are driven by the 21 hand landmarks, independently of body pose.
+ function handBoneEnd(name){
+  const order=['first','second','third','fourth','fifth'].findIndex(n=>name.toLowerCase().includes(n))
+  if(order<0)return null
+  if(/metacarpal/i.test(name))return order===0?2:4*order+1
+  if(!/phalanx/i.test(name))return null
+  const joint=/proximal/i.test(name)?1:/middle/i.test(name)?2:3
+  return order===0?(joint===1?3:4):4*order+1+joint
+ }
+ function createArticulatedHand(T,bones){
+  const group=new T.Group(),V=T.Vector3,M=T.Matrix4
+  const parts=bones.map(([end,start,pos,indices,length])=>{
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   geo.setAttribute('ao',new T.Float32BufferAttribute(new Float32Array(pos.length/3).fill(1),1))
+   geo.setIndex(indices);geo.computeVertexNormals()
+   const mesh=new T.Mesh(geo);mesh.visible=false;mesh.renderOrder=2
+   group.add(mesh)
+   return {mesh,end,start,length}
+  })
+
+  function update(data,material,selected){
+   const frames=data.frames||handJointFrames(T,bones,data)
+   group.visible=!!frames&&!!material
+   if(!group.visible)return false
+   let count=0
+   for(let i=0;i<parts.length;i++){
+    const {mesh,end}=parts[i],frame=frames[i]
+    mesh.visible=!!frame&&(selected===null||selected===end)
+    if(!mesh.visible)continue
+    const {A,B,x,y,z,segmentScale,thickness}=frame
+    mesh.material=material
+    mesh.position.copy(A).lerp(B,.5)
+    mesh.quaternion.setFromRotationMatrix(new M().makeBasis(x,y,z))
+    mesh.scale.set(thickness,segmentScale*.96,thickness)
+    count++
+   }
+   group.visible=count>0
+   return group.visible
+  }
+  return {group,update,hide(){group.visible=false}}
+ }
+
+
+ // One joint frame is used by the bone render and by the soft-tissue palette.
+ function handJointFrames(T,bones,data){
+  const V=T.Vector3,pts=data.points,wrist=pts[0],middle=pts[9]
+  const lateral=pts[17].clone().sub(pts[5]),up=middle.clone().sub(wrist)
+  const width=lateral.length(),height=up.length()
+  if(width<2||height<2)return null
+  lateral.normalize();up.normalize()
+  const normal=new V().crossVectors(lateral,up).normalize()
+  if(normal.lengthSq()<.5)return null
+  const unit=.55*height/94+.45*width/68
+  return bones.map(([end,start,,,length])=>{
+   const A=pts[start].clone(),B=pts[end].clone()
+   if(start===0)A.lerp(B,.16).addScaledVector(B.clone().sub(middle),.23)
+   if([4,8,12,16,20].includes(end))B.lerp(A,.09)
+   const d=B.clone().sub(A),len=d.length()
+   if(!Number.isFinite(len)||len<1)return null
+   const y=d.normalize(),x=lateral.clone().addScaledVector(y,-lateral.dot(y))
+   if(x.lengthSq()<.005)x.crossVectors(y,normal)
+   if(x.lengthSq()<.005)return null
+   x.normalize()
+   const z=new V().crossVectors(x,y).normalize(),segmentScale=len/length
+   const thickness=Math.max(unit*.60,Math.min(unit*1.28,segmentScale))*.93
+   return {end,A,B,x,y,z,len,thickness,segmentScale}
+  })
+ }
+ function buildHandRest(T,bones,side,labels,parts){
+  const V=T.Vector3,M=T.Matrix4,centers=new Map(),geos=new Map()
+  const wrist=new V(side==='r'?-263:263,-411,17)
+  labels.forEach((name,i)=>{
+   const end=handBoneEnd(name)
+   if(end===null)return
+   const attr=parts[i].attributes.position,c=new V(),v=new V()
+   for(let j=0;j<attr.count;j++)c.add(v.fromBufferAttribute(attr,j))
+   c.divideScalar(Math.max(1,attr.count));centers.set(end,c);geos.set(end,attr)
+  })
+  if(centers.size!==bones.length)return null
+  const lateral=centers.get(17).clone().sub(centers.get(5)).normalize()
+  const joints=bones.map(([end,start])=>{
+   const c=centers.get(end),attr=geos.get(end),prev=centers.get(start)||wrist
+   const outward=c.clone().sub(prev).normalize(),axis=outward.clone(),v=new V()
+   // Principal direction of each original atlas bone (not a generic hand).
+   for(let iter=0;iter<8;iter++){
+    const next=new V(),step=Math.max(1,Math.floor(attr.count/384))
+    for(let j=0;j<attr.count;j+=step){v.fromBufferAttribute(attr,j).sub(c);next.addScaledVector(v,v.dot(axis))}
+    if(next.lengthSq()<1e-8)break
+    axis.copy(next.normalize())
+   }
+   if(axis.dot(outward)<0)axis.negate()
+   let lo=Infinity,hi=-Infinity
+   for(let j=0;j<attr.count;j++){const d=v.fromBufferAttribute(attr,j).sub(c).dot(axis);lo=Math.min(lo,d);hi=Math.max(hi,d)}
+   const A=c.clone().addScaledVector(axis,lo),B=c.clone().addScaledVector(axis,hi),length=hi-lo
+   const x=lateral.clone().addScaledVector(axis,-lateral.dot(axis))
+   if(x.lengthSq()<.001)x.crossVectors(axis,new V(0,0,1))
+   if(x.lengthSq()<.001)x.crossVectors(axis,new V(0,1,0))
+   x.normalize()
+   const z=new V().crossVectors(x,axis).normalize()
+   const inverse=new M().makeBasis(x,axis,z).setPosition(A.clone().lerp(B,.5)).invert()
+   return {A,B,length,inverse}
+  })
+  if(joints.some(j=>!Number.isFinite(j.length)||j.length<.01))return null
+  const palm=centers.get(5).clone().add(centers.get(9)).add(centers.get(13)).add(centers.get(17)).multiplyScalar(.25)
+  const unit=Math.max(12,wrist.distanceTo(palm))
+  return {joints,wrist,palm,unit}
+ }
+ function handPalette(T,rest,frames,root,previous){
+  if(!rest||!frames)return null
+  const M=T.Matrix4,V=T.Vector3,local=root.clone().invert()
+  const matrices=previous?.length===20?previous:Array.from({length:20},()=>new M())
+  for(let i=0;i<19;i++){
+   const frame=frames[i],joint=rest.joints[i]
+   if(!frame){matrices[i].identity();continue}
+   const {A,B,x,y,z,len,thickness}=frame
+   // Identical axes and joint endpoints to the bone rig, expressed in atlas-local space.
+   matrices[i].copy(local).multiply(new M().makeBasis(x.clone().multiplyScalar(thickness),y.clone().multiplyScalar(len*.96/joint.length),z.clone().multiplyScalar(thickness)).setPosition(A.clone().lerp(B,.5))).multiply(joint.inverse)
+  }
+  matrices[19].identity()
+  return matrices
+ }
+ function bindHandWeights(T,geometry,rest,rigid){
+  const attr=geometry.attributes.position,indices=new Float32Array(attr.count*4),weights=new Float32Array(attr.count*4)
+  const segments=rest.joints.concat([{A:rest.wrist,B:rest.palm,slot:19}]).map(({A,B,slot},i)=>{const dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z;return {slot:slot??i,x:A.x,y:A.y,z:A.z,dx,dy,dz,den:Math.max(1e-8,dx*dx+dy*dy+dz*dz)}})
+  const sigma=Math.max(4,rest.unit*.12),variance=2*sigma*sigma,best=new Float64Array(4),ids=new Uint8Array(4)
+  for(let k=0;k<attr.count;k++){
+   if(rigid){indices[k*4]=19;weights[k*4]=1;continue}
+   const x=attr.getX(k),y=attr.getY(k),z=attr.getZ(k);best.fill(Infinity);ids.fill(19)
+   for(let j=0;j<segments.length;j++){
+    const s=segments[j],a=x-s.x,b=y-s.y,c=z-s.z,t=Math.max(0,Math.min(1,(a*s.dx+b*s.dy+c*s.dz)/s.den))
+    const d=(a-t*s.dx)**2+(b-t*s.dy)**2+(c-t*s.dz)**2
+    for(let i=0;i<4;i++)if(d<best[i]){for(let v=3;v>i;v--){best[v]=best[v-1];ids[v]=ids[v-1]}best[i]=d;ids[i]=s.slot;break}
+   }
+   let total=0
+   for(let i=0;i<4;i++){const w=Math.exp(-(best[i]-best[0])/variance);indices[k*4+i]=ids[i];weights[k*4+i]=w;total+=w}
+   for(let i=0;i<4;i++)weights[k*4+i]/=total
+  }
+  geometry.setAttribute('handJoint',new T.BufferAttribute(indices,4))
+  geometry.setAttribute('handWeight',new T.BufferAttribute(weights,4))
+ }
+export function applyHandDeformation(T,mesh,skin,rigid=false){
+  if(!skin){if(mesh.userData.handSkin)mesh.userData.handSkin.enabled.value=0;return}
+  let state=mesh.userData.handSkin
+  if(!state){
+   // Clone only the material; keep the existing layer opacity/color uniforms shared.
+   const original=mesh.material,material=original.clone()
+   state={enabled:{value:1},matrices:{value:skin.matrices},rest:null,rigid}
+   material.uniforms={...original.uniforms,handSkinActive:state.enabled,handMatrices:state.matrices}
+   material.vertexShader='attribute vec4 handJoint; attribute vec4 handWeight; uniform float handSkinActive; uniform mat4 handMatrices[20];\n'+material.vertexShader
+    .replace(/void main\s*\(\s*\)\s*\{/, 'void main(){mat4 handM=mat4(1.0);if(handSkinActive>0.5){handM=handWeight.x*handMatrices[int(handJoint.x)]+handWeight.y*handMatrices[int(handJoint.y)]+handWeight.z*handMatrices[int(handJoint.z)]+handWeight.w*handMatrices[int(handJoint.w)];}')
+    .replace(/vec4\(position,\s*1\.\)/g,'(handM*vec4(position,1.))')
+    .replace(/normalMatrix\s*\*\s*normal/g,'normalMatrix*mat3(handM)*normal')
+   mesh.material=material;mesh.userData.handSkin=state;mesh.frustumCulled=false
+  }
+  if(state.rest!==skin.rest||state.rigid!==rigid){bindHandWeights(T,mesh.geometry,skin.rest,rigid);state.rest=skin.rest;state.rigid=rigid}
+  state.matrices.value=skin.matrices;state.enabled.value=1
+ }
+
+
+ // One rigid transform per visible anatomical segment, shared by every layer.
+ function limbSegment(T,spec,side,root,points,heelRest){
+  const V=T.Vector3,M=T.Matrix4,offset=side==='r'?1:0
+  const [start,end,a,b]=spec,from=points[start+offset],to=points[end+offset]
+  if(!from||!to)return null
+  const rest=p=>new V(offset?-p[0]:p[0],p[1],p[2]).applyMatrix4(root)
+  const origin=rest(a),axis=rest(b).sub(origin),dest=to.clone().sub(from)
+  const length=axis.length(),target=dest.length()
+  if(length<1e-5||target<2||!Number.isFinite(target/length))return null
+  const scale=target/length
+  if(scale<.08||scale>6)return null
+  const y=axis.normalize(),next=dest.normalize(),stretch=new M()
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)stretch.elements[i+4*j]+=(scale-1)*y.getComponent(i)*y.getComponent(j)
+  let turn=new M().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(y,next))
+  // Ankle + toe determine the long axis; the detected heel supplies the roll.
+  const heel=points[29+offset]
+  if(start===27&&heel&&heelRest){
+   const u=heelRest.clone().applyMatrix4(root).sub(origin),v=heel.clone().sub(from)
+   u.addScaledVector(y,-u.dot(y));v.addScaledVector(next,-v.dot(next))
+   if(u.length()>2&&v.length()>2){
+    u.normalize();v.normalize()
+    turn=new M().makeBasis(v,next,new V().crossVectors(v,next).normalize()).multiply(new M().makeBasis(u,y,new V().crossVectors(u,y).normalize()).invert())
+   }
+  }
+  return root.clone().premultiply(new M().makeTranslation(origin.negate())).premultiply(stretch).premultiply(turn).premultiply(new M().makeTranslation(from))
+ }
+ function createLimbRests(T,specs){
+  const V=T.Vector3,rests={}
+  for(const side of ['l','r'])for(const chain of [['arm','fore','hand'],['thigh','leg','foot']]){
+   const p=a=>new V(side==='r'?-a[0]:a[0],a[1],a[2])
+   const joints=chain.map((key,slot)=>({A:p(specs[key][2]),B:p(specs[key][3]),slot,key}))
+   const wrist=joints[0].A.clone(),palm=new V(0,wrist.y,wrist.z)
+   rests[chain[0]+'.'+side]={joints,wrist,palm,unit:joints[0].A.distanceTo(joints[0].B)}
+  }
+  return rests
+ }
+ function limbSegmentKey(key,binding){
+  return key==='cuff'?'arm':binding[key]||key.replace(/M$/,'')
+ }
+ function buildLimbRig(T,specs,root,points,rests,heels,partial,cache){
+  const poses=new Map(),warps=new Map()
+  if(!root)return {poses,warps}
+  const local=root.clone().invert(),M=T.Matrix4
+  for(const side of ['l','r'])for(const chain of [['arm','fore','hand'],['thigh','leg','foot']]){
+   const id=chain[0]+'.'+side,rest=rests[id]
+   const frames=chain.map(key=>limbSegment(T,specs[key],side,root,points,heels[side]))
+   frames.forEach((m,i)=>{if(m)poses.set(chain[i]+'.'+side,m)})
+   if(!frames.some(Boolean))continue
+   const matrices=cache[id]??=Array.from({length:20},()=>new M())
+   // If an adjacent segment is outside the image, use its closest visible parent
+   // for the boundary weights; never display an untracked segment itself.
+   for(let i=0;i<3;i++){
+    const fallback=frames[i]||frames.reduce((best,m,j)=>m&&(!best||Math.abs(j-i)<Math.abs(best.j-i))?{m,j}:best,null)?.m
+    matrices[i].copy(local).multiply(fallback)
+   }
+   matrices[19].identity()
+   if(partial==='local'||!frames[0])matrices[19].copy(local).multiply(frames.find(Boolean))
+   const skin={rest,matrices,side}
+   frames.forEach((m,i)=>{if(m)warps.set(chain[i]+'.'+side,skin)})
+  }
+  return {poses,warps}
+ }
+
 export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
  const controls=document.querySelector('#whole'),menu=document.querySelector('#wholeView')
- const checks={},entries=[]
+ const checks={},entries=[],handRest={},handMatrices={},limbRests=createLimbRests(T,joints),limbMatrices={},heelRest={}
  const find=document.querySelector('#findPart'),matches=document.querySelector('#matchPart')
  function clear(){find.value='';matches.hidden=true;matches.replaceChildren()}
  find.oninput=()=>{
@@ -130,6 +359,8 @@ export function wholeBody(head,torso,material,update,warp){
   for(const [k,input] of Object.entries(checks))input.checked=k===entry.mesh.userData.key
  }
  function register(mesh,labels,parts,low){
+  if(mesh.userData.key==='hand')handRest[mesh.userData.side]=buildHandRest(T,fingerBones,mesh.userData.side,labels,parts)
+  if(mesh.userData.key==='foot'){const i=labels.findIndex(n=>/calcaneus/i.test(n));if(i>=0){parts[i].computeBoundingBox();heelRest[mesh.userData.side]=parts[i].boundingBox.getCenter(new V())}}
   let start=0,offset=0
   labels.forEach((name,i)=>{
    const count=parts[i].index.count,small=low[i].index.count
@@ -144,6 +375,7 @@ export function wholeBody(head,torso,material,update,warp){
  }
  views.forEach(([title],i)=>menu.add(new Option(title,i)))
  menu.oninput=()=>choose(views[Number(menu.value)][1])
+ const anatomyList=document.createElement('details');anatomyList.id='anatomyList';anatomyList.innerHTML='<summary>Danh sách cấu trúc chi tiết</summary>';controls.append(anatomyList)
  for(const [key,title] of Object.entries(regions)){
   const row=document.createElement('div')
   row.className='part'
@@ -151,14 +383,14 @@ export function wholeBody(head,torso,material,update,warp){
   checks[key]=row.querySelector('input')
   checks[key].oninput=()=>{clear();menu.value='-1'}
   row.querySelector('button').onclick=()=>{menu.value='-1';choose(key);update()}
-  controls.append(row)
+  anatomyList.append(row)
  }
  function add(mesh,key,side='',light=mesh.geometry){
   mesh.userData={key,side,right:side==='r'}
   mesh.name=regions[key]+(side?side==='r'?' phải':' trái':'')
   group.add(mesh)
   const copy=mesh.clone()
-  if(['core','chest','hip','organs','back','cuff','neck'].includes(key))warp.attach(copy)
+  if(['core','chest','hip','organs','back','neck'].includes(key))warp.attach(copy)
   copy.geometry=light
   copy.matrixAutoUpdate=false;copy.visible=false
   ar.add(copy)
@@ -194,7 +426,7 @@ export function wholeBody(head,torso,material,update,warp){
  }
  function sync(x,alpha,light){
   const box=new T.Box3()
-  const kneeView=menu.value==='8'
+  const kneeView=menu.value==='12'
   const side=document.querySelector('#bodySide').value
   const picked=matches.value?entries[+matches.value]:null
   for(const [i,m] of group.children.entries()){
@@ -228,32 +460,67 @@ export function wholeBody(head,torso,material,update,warp){
    group.position.copy(box.getCenter(new V())).multiplyScalar(-group.scale.x)
   }
  }
+ let handRig=null
  const anchor=new T.Group()
  anchor.matrixAutoUpdate=false
- function track(lm,point,root,r,cam,dt,net,offset,partial){
-  const points=root?lm.map(p=>p.visibility>.32?point(p):null):[]
+ function track(lm,point,root,r,cam,dt,net,offset,partial,handData){
+  handRig?.hide()
+  const picked=matches.value?entries[+matches.value]:null
+  let rigVisible=false
+  const frames=partial==='hand'&&root&&handData?handJointFrames(T,fingerBones,handData):null
+  if(frames)handData.frames=frames
+  const rest=frames&&handRest[handData.side]
+  const matrices=rest?handPalette(T,rest,frames,root,handMatrices[handData.side]):null
+  if(matrices)handMatrices[handData.side]=matrices
+  const skin=matrices?{rest,matrices,side:handData.side}:null
+  anchor.userData.handWarp=skin
+  anchor.userData.handWarpRequired=partial==='hand'
+  const points=root&&lm?lm.map(p=>p&&p.visibility>.42&&[p.x,p.y,p.z].every(Number.isFinite)&&p.x>=-.03&&p.x<=1.03&&p.y>=-.03&&p.y<=1.03?point(p):null):[]
   if(root){
    const z=points[11]&&points[12]?(points[11].z+points[12].z)/2:points.find(Boolean)?.z||0
    for(const p of points)if(p){
-    p.x+=offset.x;p.y+=offset.y;p.z=(p.z-z)*.42
+    p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
    }
   }
-  const poses=new Map()
-  anchor.userData.poses=poses
-  ar.children.forEach((m,i)=>{
-   m.renderOrder=group.children[i].renderOrder
+  const rig=buildLimbRig(T,joints,partial==='hand'?null:root,points,limbRests,heelRest,partial,limbMatrices)
+  const poses=rig.poses
+  anchor.userData.poses=poses;anchor.userData.limbWarps=rig.warps
+  anchor.userData.torsoWarp=root&&partial!=='local'&&partial!=='hand'?warp:null
+  const headPose=root&&points[7]&&points[8]?headTransform(root,points[7],points[8],points[0]):null
+  group.children.forEach((base,i)=>{
+   const m=ar.children[i]
+   m.renderOrder=base.renderOrder
    const {key,side}=m.userData
    let valid=!!root
+   if(partial==='hand')valid=valid&&['hand','handM','wrist'].includes(key)&&!!side
    if(partial&&['head','brain','face'].includes(key))valid=!!(points[7]&&points[8])
    if(partial==='local'&&!side&&!['head','brain','face'].includes(key))valid=false
    if(partial==='upper'&&key==='hip'||partial==='lower'&&key==='neck')valid=false
-   const tracked=valid&&articulate(m,root,points,{visible:true},dt)
-   m.visible=tracked&&group.children[i].visible
+   const segment=limbSegmentKey(key,binding),zone=segment+'.'+side
+   const soft=segment!==key&&!!side&&!!joints[segment]
+   const limbSkin=partial!=='hand'&&soft?rig.warps.get(zone):null
+   const transform=partial==='hand'?(handData?.side===side?root:null):joints[segment]&&side?rig.poses.get(zone):['head','brain','face'].includes(key)?headPose:root
+   const tracked=!!(valid&&transform)
+   if(tracked){m.matrix.copy(limbSkin?root:transform);m.matrixWorldNeedsUpdate=true}
+   m.visible=tracked&&base.visible
+   if(key==='hand'){
+    const single=picked?.mesh===base
+    if(partial==='hand'&&tracked){
+     const selected=single?handBoneEnd(picked.name):null
+     if(base.visible&&!handRig){handRig=createArticulatedHand(T,fingerBones);ar.add(handRig.group)}
+     if(base.visible&&handRig&&(!single||selected!==null))rigVisible=handRig.update(handData,base.material,selected)
+     // Retain eight carpal meshes; never draw the rigid duplicate long bones.
+     if(single){m.geometry.setDrawRange(picked.offset,picked.small);m.visible=m.visible&&selected===null}
+     else{const carpal=entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null);m.geometry.setDrawRange(0,carpal.reduce((sum,e)=>sum+e.small,0))}
+    }else if(partial!=='hand')m.geometry.setDrawRange(single?picked.offset:0,single?picked.small:Infinity)
+   }
+   if(partial==='hand'&&key==='handM'&&!skin)m.visible=false
+   if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,partial==='hand'&&key==='wrist');m.material.depthWrite=base.material.depthWrite}
    if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
   net.render(r,ar,cam,anchor,!!root)
-  return poses.size>0
+  return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }
  let ready
  return {scene,group,track,sync,reset(){document.querySelector('#bodySide').value='';menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}

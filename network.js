@@ -1,4 +1,5 @@
 import {fold,indexName} from './lookup.js'
+import {applyHandDeformation} from './full.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const systems=['Động mạch','Tĩnh mạch','Dây thần kinh']
@@ -149,6 +150,13 @@ export function networks(body,update){
    if(pose)m.matrix.copy(pose)
    else m.matrix.identity()
    m.matrixWorldNeedsUpdate=true
+   const skin=anchor.userData.handWarp,limb=anchor.userData.limbWarps?.get(m.userData.zone)
+   if(m.userData.zone.startsWith('hand.')&&anchor.userData.handWarpRequired&&!skin)m.visible=false
+   const activeSkin=m.visible?(limb||(m.userData.zone==='hand.'+skin?.side?skin:null)):null
+   if(limb&&m.visible){m.matrix.copy(anchor.matrix);m.matrixWorldNeedsUpdate=true}
+   applyHandDeformation(T,m,activeSkin)
+   if(m.userData.zone==='core'&&anchor.userData.torsoWarp)anchor.userData.torsoWarp.attach(m)
+   if(m.userData.torsoWarpActive)m.userData.torsoWarpActive.value=anchor.userData.torsoWarp?1:0
   }
   r.autoClear=false
   if(solo.checked||$('#xray').classList.contains('on'))r.clearDepth()

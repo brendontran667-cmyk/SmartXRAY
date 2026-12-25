@@ -81,15 +81,17 @@ export function torsoWarp(){
  let initialized=false
  return {
   attach(mesh){
-   const source=mesh.material,m=source.clone()
-   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis}}
-   m.vertexShader='uniform vec3 shoulders,pelvis;'+source.vertexShader.replace('vec4(position,1.)',`vec4(position+position.x*
+   if(mesh.userData.torsoWarpActive)return
+   const source=mesh.material,m=source.clone(),active={value:1}
+   mesh.userData.torsoWarpActive=active
+   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},torsoWarpActive:active}
+   m.vertexShader='uniform vec3 shoulders,pelvis;uniform float torsoWarpActive;'+source.vertexShader.replace('vec4(position,1.)',`vec4(position+torsoWarpActive*position.x*
     mix(pelvis,shoulders,smoothstep(-410.,113.,position.y))*
     (1.-smoothstep(125.,242.,position.y)),1.)`)
    mesh.material=m
   },
   update(shape,dt){
-   if(!shape){initialized=false;return}
+   if(!shape){initialized=false;shoulders.set(0,0,0);pelvis.set(0,0,0);return}
    const gain=initialized?1-Math.exp(-dt/70):1
    shoulders.lerp(shape.shoulders,gain)
    pelvis.lerp(shape.pelvis,gain)
@@ -99,10 +101,14 @@ export function torsoWarp(){
 }
 
 // Infer the reference frame from one visible pair. Never invent distal joints.
-export function partialFit(lm,point,v,full){
+export function partialFit(lm,point,v,full,region='',strict=false){
  if(!lm)return
- const pairs=[[11,12,344,113],[23,24,196,-410]]
- if(full)pairs.push([7,8,145,302],[13,15,250],[14,16,250],[11,13,285],[12,14,285],[25,27,364],[26,28,364],[23,25,430],[24,26,430],[15,19,150],[16,20,150],[27,31,165],[28,32,165])
+ const torso=[[11,12,344,113],[23,24,196,-410]]
+ const upper=[[11,13,285],[12,14,285],[13,15,250],[14,16,250],[15,19,150],[16,20,150]]
+ const lower=[[23,25,430],[24,26,430],[25,27,364],[26,28,364],[27,31,165],[28,32,165]]
+ const n=region.toLowerCase()
+ const priority=/cổ chân/.test(n)?lower.slice(4).concat(lower.slice(2,4)):/bàn chân/.test(n)?lower.slice(4):/gối/.test(n)?lower.slice(0,4):/chân|đùi|hông|chi dưới/.test(n)?lower:/khuỷu|cánh tay|cẳng tay|vai|chi trên/.test(n)?upper:[]
+ const pairs=strict?priority:full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
  for(const [i,j,width,y] of pairs){
   if(![i,j].every(k=>lm[k]?.visibility>.5&&lm[k].x>=0&&lm[k].x<=1&&lm[k].y>=0&&lm[k].y<=1))continue
   const a=point(lm[i]),b=point(lm[j])

@@ -2,6 +2,296 @@ import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,smoothHands} from './tracking.js'
 import {rig,trace} from './expression.js'
 import bones from './bones.js'
+
+ // Local joint mode: strict landmark subset + short-range image motion, no face/torso dependency.
+ function localJointSpec(region){
+  const n=String(region||'').toLowerCase()
+  if(/khuỷu/.test(n))return {kind:'elbow',ids:[11,13,15],links:[[0,1],[1,2]],prompts:['Điểm dọc cánh tay','Giữa khuỷu tay','Điểm dọc cẳng tay']}
+  if(/gối/.test(n))return {kind:'knee',ids:[23,25,27],links:[[0,1],[1,2]],prompts:['Điểm dọc đùi','Giữa đầu gối','Điểm dọc cẳng chân']}
+  if(/cổ chân/.test(n))return {kind:'ankle',ids:[25,27,31,29],links:[[0,1],[1,2],[1,3]],prompts:['Điểm dọc cẳng chân','Giữa cổ chân','Đầu bàn chân','Gót chân']}
+  if(/bàn chân/.test(n))return {kind:'foot',ids:[27,29,31],links:[[0,1],[0,2]],prompts:['Giữa cổ chân','Gót chân','Đầu bàn chân']}
+  return null
+ }
+ function jointImage(canvas,previous){
+  const size=288,w=Math.max(1,Math.round(canvas.width*size/Math.max(canvas.width,canvas.height))),h=Math.max(1,Math.round(canvas.height*size/Math.max(canvas.width,canvas.height)))
+  const c=previous||document.createElement('canvas');if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0,w,h)
+  const rgba=ctx.getImageData(0,0,w,h).data,gray=new Uint8Array(w*h)
+  for(let i=0;i<gray.length;i++)gray[i]=(rgba[4*i]*77+rgba[4*i+1]*150+rgba[4*i+2]*29)>>8
+  return {w,h,gray,canvas:c}
+ }
+ // Zero-mean normalized patch matching; reject flat patches, ambiguous matches and reverse mismatch.
+
+ function jointMatch(a,b,p,radius=15){
+  if(!a||a.w!==b.w||a.h!==b.h)return null
+  const {w,h}=a,x=Math.round(p.x*w),y=Math.round(p.y*h),half=6
+  if(x<half||x>=w-half||y<half||y>=h-half)return null
+  const offsets=new Int32Array(49),samples=new Float32Array(49);let count=0,sum=0,sq=0
+  for(let dy=-half;dy<=half;dy+=2)for(let dx=-half;dx<=half;dx+=2){const o=dy*w+dx,n=a.gray[y*w+x+o];offsets[count]=o;samples[count++]=n;sum+=n;sq+=n*n}
+  const mean=sum/count,variance=sq-sum*mean;if(variance<count*20)return null
+  for(let i=0;i<count;i++)samples[i]-=mean
+  const minX=Math.max(half,x-radius),maxX=Math.min(w-half-1,x+radius),minY=Math.max(half,y-radius),maxY=Math.min(h-half-1,y+radius)
+  const cols=maxX-minX+1,rows=maxY-minY+1,scores=new Float32Array(cols*rows);scores.fill(-1)
+  let best=-1,bx=0,by=0
+  for(let yy=minY;yy<=maxY;yy++)for(let xx=minX;xx<=maxX;xx++){
+   let s=0,ss=0,cross=0,base=yy*w+xx
+   for(let i=0;i<count;i++){const z=b.gray[base+offsets[i]];s+=z;ss+=z*z;cross+=samples[i]*z}
+   const v=ss-s*s/count;if(v<count*20)continue
+   const score=cross/Math.sqrt(variance*v);scores[(yy-minY)*cols+xx-minX]=score
+   if(score>best){best=score;bx=xx;by=yy}
+  }
+  let second=-1
+  for(let yy=minY;yy<=maxY;yy++)for(let xx=minX;xx<=maxX;xx++)if((xx-bx)**2+(yy-by)**2>9)second=Math.max(second,scores[(yy-minY)*cols+xx-minX])
+  if(best<.84||best-second<.035)return null
+  return {...p,x:bx/w,y:by/h,visibility:.9,score:best}
+ }
+ function jointFlow(a,b,points){
+  const mapped=points.map(p=>{
+   if(!p)return null
+   function checked(q){
+    const next=jointMatch(a,b,q),back=next&&jointMatch(b,a,next,15)
+    return back&&Math.hypot((back.x-q.x)*a.w,(back.y-q.y)*a.h)<2.6?next:null
+   }
+   const direct=checked(p);if(direct)return direct
+   // Nearby texture can be more stable than the centre of a smooth joint.
+   const moves=[]
+   for(const [dx,dy] of [[-7,0],[7,0],[0,-7],[0,7]]){
+    const q={...p,x:p.x+dx/a.w,y:p.y+dy/a.h},next=checked(q)
+    if(next)moves.push([(next.x-q.x)*a.w,(next.y-q.y)*a.h])
+   }
+   let group=[]
+   for(const m of moves){const near=moves.filter(n=>Math.hypot(n[0]-m[0],n[1]-m[1])<=2.5);if(near.length>group.length)group=near}
+   if(group.length<2)return null
+   return {...p,x:p.x+group.reduce((s,m)=>s+m[0],0)/group.length/a.w,y:p.y+group.reduce((s,m)=>s+m[1],0)/group.length/a.h,visibility:.85}
+  })
+  return mapped
+ }
+ function jointValid(spec,points,w,h){
+  if(!points||points.length!==spec.ids.length||points.some(p=>!p||![p.x,p.y,p.z].every(Number.isFinite)||p.x<.012||p.x>.988||p.y<.012||p.y>.988))return false
+  return spec.links.every(([a,b])=>Math.hypot((points[a].x-points[b].x)*w,(points[a].y-points[b].y)*h)>9)
+ }
+
+ // Specialist models are optional, versioned and fail closed. No camera frames leave this device.
+ function specialistGate(entry,spec){
+  if(!entry||entry.status!=='technical-validated'||!['side-heatmaps-v1','region-heatmaps-v2','region-cascade-v3'].includes(entry.layout)||entry.region!==spec.kind||entry.inputSize!==192||(entry.layout!=='region-cascade-v3'&&entry.heatmapSize!==48)||entry.points!==spec.ids.length)return false
+  if(!/^[a-z0-9_-]+\.onnx$/.test(entry.file||'')||!(/^[a-f0-9]{64}$/).test(entry.sha256||'')||!Number.isFinite(entry.threshold)||entry.threshold<.65||entry.threshold>.95)return false
+  // A crop benchmark alone cannot qualify the new architecture for release.
+  if(entry.layout==='region-cascade-v3'&&(!entry.realCloseup||entry.realCloseup.subjectDisjoint!==true||entry.realCloseup.sessionDisjoint!==true||!Number.isInteger(entry.realCloseup.subjects)||entry.realCloseup.subjects<30||entry.rigRegistrationValidated!==true||!['ios','android'].every(k=>entry.deviceTest?.[k]?.passed===true)))return false
+  const evidence=entry.layout==='region-cascade-v3'?entry.realCloseup.metrics:entry.metrics
+  return ['val','test'].every(key=>{const m=evidence?.[key];return m&&['left','right','negatives'].every(k=>Number.isInteger(m[k])&&m[k]>=100)&&['pck5','recallLeft','recallRight','precision','falsePositiveRate'].every(k=>Number.isFinite(m[k])&&m[k]>=0&&m[k]<=1)&&m.pck5>=.90&&m.recallLeft>=.85&&m.recallRight>=.85&&m.precision>=.95&&m.falsePositiveRate<=.05})
+ }
+ function specialistDecode(data,spec,map,threshold,selected='',neutral=false){
+  const size=48,count=spec.ids.length,area=size*size
+  if(data.length!==(neutral?1:2)*count*area||neutral&&!['l','r'].includes(selected))return null
+  const candidates=[]
+  for(let s=0;s<2;s++){
+   const key=s?'r':'l';if(selected&&selected!==key)continue
+   const pts=[]
+   for(let i=0;i<count;i++){
+    const offset=((neutral?0:s)*count+i)*area;let best=-1,index=-1
+    for(let j=0;j<area;j++){const score=data[offset+j];if(Number.isFinite(score)&&score>best){best=score;index=j}}
+    if(index<0||best<threshold||best>1.001)break
+    const x=index%size,y=Math.floor(index/size);let sx=0,sy=0,total=0
+    for(let yy=Math.max(0,y-1);yy<=Math.min(size-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(size-1,x+1);xx++){
+     const q=Math.max(0,data[offset+yy*size+xx]-best*.5);sx+=xx*q;sy+=yy*q;total+=q
+    }
+    const px=((total?sx/total:x)+.5)*192/size,py=((total?sy/total:y)+.5)*192/size
+    pts.push({x:(px-map.x)/map.w,y:(py-map.y)/map.h,z:0,visibility:best,presence:best})
+   }
+   if(pts.length===count&&jointValid(spec,pts,map.iw,map.ih))candidates.push({side:key,pts,confidence:Math.min(...pts.map(p=>p.visibility))})
+  }
+  candidates.sort((a,b)=>b.confidence-a.confidence)
+  if(!candidates.length||(!selected&&candidates.length>1&&candidates[0].confidence-candidates[1].confidence<.08))return null
+  const {side,pts}=candidates[0],landmarks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0,presence:0}))
+  pts.forEach((p,i)=>landmarks[spec.ids[i]+(side==='r'?1:0)]=p)
+  return {landmarks:[landmarks],specialist:true}
+ }
+ // Map local normalized coordinates back through letterbox and a possible ROI.
+ function cascadeDecode(presence,coords,spec,map,threshold,selected){
+  const n=spec.ids.length,confidence=presence?.[0]
+  if(!['l','r'].includes(selected)||presence?.length!==1||!Number.isFinite(confidence)||confidence<threshold||confidence>1||coords?.length!==2*n)return null
+  const pts=[]
+  for(let i=0;i<n;i++){
+   const u=coords[2*i],v=coords[2*i+1]
+   if(!Number.isFinite(u)||!Number.isFinite(v)||u<0||u>1||v<0||v>1)return null
+   pts.push({x:(192*u-map.x)/map.w,y:(192*v-map.y)/map.h,z:0,visibility:confidence,presence:confidence})
+  }
+  if(!jointValid(spec,pts,map.iw,map.ih))return null
+  const landmarks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0,presence:0}))
+  pts.forEach((p,i)=>landmarks[spec.ids[i]+(selected==='r'?1:0)]=p)
+  return {landmarks:[landmarks],specialist:true,localAnchors:true}
+ }
+ function jointROI(points,iw,ih){
+  if(!points?.length||!iw||!ih)return null
+  const xs=points.map(p=>p.x*iw),ys=points.map(p=>p.y*ih)
+  const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys)
+  const size=Math.max(r-l,b-t)*2.1
+  if(!Number.isFinite(size)||size<50||size>Math.max(iw,ih)*.88)return null
+  const w=Math.min(iw,size),h=Math.min(ih,size)
+  const x=Math.max(0,Math.min(iw-w,(l+r-w)/2)),y=Math.max(0,Math.min(ih-h,(t+b-h)/2))
+  return {x,y,w,h}
+ }
+ async function openJointSpecialist(spec,signal){
+  const base=new URL('joint-ai/',document.baseURI),get=async path=>{const res=await fetch(new URL(path,base),{signal,cache:'no-cache'});if(!res.ok)throw Error('joint AI asset '+res.status);return res}
+  const manifest=await (await get('manifest.json')).json(),entry=manifest.models?.[spec.kind]
+  if(manifest.schema!==1||!specialistGate(entry,spec))return null
+  const cascade=entry.layout==='region-cascade-v3',neutral=cascade||entry.layout==='region-heatmaps-v2'
+  const bytes=await (await get(entry.file)).arrayBuffer()
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
+  if(hash!==entry.sha256||signal?.aborted)throw Error('Joint AI model verification failed')
+  const ort=await import(new URL('vendor/ort.min.mjs',base).href)
+  ort.env.wasm.wasmPaths=new URL('vendor/',base).href;ort.env.wasm.numThreads=1
+  const session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm'],graphOptimizationLevel:'all'})
+  if(signal?.aborted||session.inputNames.length!==1||session.inputNames[0]!=='image'||!(cascade?['presence','points'].every(k=>session.outputNames.includes(k)):session.outputNames.includes('heatmaps'))){await session.release();throw Error('Joint AI model contract mismatch')}
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=192
+  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),plane=192*192,data=new Float32Array(3*plane)
+  let closed=false
+  return {
+   requiresSide:neutral,
+   async run(input,selected,roi){
+    if(closed)return null
+    const crop=cascade&&roi?roi:{x:0,y:0,w:input.width,h:input.height}
+    const k=192/Math.max(crop.w,crop.h),w=crop.w*k,h=crop.h*k,x=(192-w)/2,y=(192-h)/2
+    const map={x:x-crop.x*k,y:y-crop.y*k,w:input.width*k,h:input.height*k,iw:input.width,ih:input.height}
+    ctx.fillStyle='#808080';ctx.fillRect(0,0,192,192);ctx.drawImage(input,crop.x,crop.y,crop.w,crop.h,x,y,w,h)
+    const rgba=ctx.getImageData(0,0,192,192).data,mean=[.485,.456,.406],sd=[.229,.224,.225]
+    for(let c=0;c<3;c++)for(let i=0;i<plane;i++)data[c*plane+i]=(rgba[i*4+c]/255-mean[c])/sd[c]
+    const result=await session.run({image:new ort.Tensor('float32',data,[1,3,192,192])}),out=result.heatmaps
+    try{
+     if(cascade){
+      if(result.presence?.dims.join(',')!=='1,1'||result.points?.dims.join(',')!==[1,spec.ids.length,2].join(','))throw Error('Joint cascade output dimensions')
+      return cascadeDecode(result.presence.data,result.points.data,spec,map,entry.threshold,selected)
+     }
+     if(!out||out.dims.join(',')!==[1,(neutral?1:2)*spec.ids.length,48,48].join(','))throw Error('Joint AI heatmap dimensions')
+     return specialistDecode(out.data,spec,map,entry.threshold,selected,neutral)
+    }finally{for(const v of Object.values(result))v.dispose?.()}
+   },
+   close(){if(!closed){closed=true;Promise.resolve(session.release()).catch(console.warn)}}
+  }
+ }
+
+ function createLocalJointTracker(spec,canvas,state,sideControl){
+  if(!spec)return null
+  const article=canvas.closest('article'),bar=document.createElement('div'),side=document.createElement('select'),action=document.createElement('button'),reset=document.createElement('button')
+  bar.setAttribute('aria-label','Theo dõi khớp cận cảnh');bar.style.cssText='position:absolute;z-index:21;top:8px;left:8px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 16px);padding:5px;border-radius:12px;background:rgba(18,28,38,.76);backdrop-filter:blur(10px);color:white;font:12px system-ui'
+  for(const [value,label] of [['','Tự chọn bên'],['l','Bên trái'],['r','Bên phải']])side.add(new Option(label,value))
+  side.setAttribute('aria-label','Bên cơ thể');side.value=sideControl?.value||''
+  for(const el of [side,action,reset])el.style.cssText='font:600 12px system-ui;color:white;background:#263b49;border:1px solid #7b929e;border-radius:8px;padding:9px;min-height:36px;cursor:pointer'
+  action.type=reset.type='button';action.textContent='Đặt mốc';reset.textContent='Tìm lại';bar.append(side,action,reset);article.append(bar)
+  let previous=null,points=null,candidate=null,generation=0,scan=0,lockedSide='',manual=false,taps=null,attempt=0,lastPose=0,lastFrame=0,flowReady=false,frameCanvas=null,pad=document.createElement('canvas'),transform=null,view=null,status='Đưa vùng khớp và hai đoạn liền kề vào khung'
+  const clear=()=>{generation++;candidate=null;scan=0;previous=points=null;lockedSide='';manual=false;taps=null;lastPose=lastFrame=0;flowReady=false;attempt=0;action.textContent='Đặt mốc';status='Đang tìm khớp cận cảnh…'}
+  let specialist=null,specialistState='loading',disposed=false,lastInference=0,inferenceMs=0
+  const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),8000)
+  openJointSpecialist(spec,abort.signal).then(model=>{
+   if(disposed){model?.close();return}
+   specialist=model;specialistState=model?'ready':'missing';if(model){clear();action.hidden=true;action.style.display='none'}
+  }).catch(e=>{if(!disposed){specialistState='missing';console.warn('Joint AI unavailable',e)}}).finally(()=>clearTimeout(deadline))
+  function startManual(){
+   if(!side.value)side.value=lockedSide||'l'
+   if(sideControl){sideControl.value=side.value;sideControl.dispatchEvent(new Event('input',{bubbles:true}))}
+   clear();manual=true;taps=[];action.textContent='Hủy đặt mốc';status='Chạm 1/'+spec.ids.length+': '+spec.prompts[0]
+  }
+  action.onclick=()=>taps?clear():startManual();reset.onclick=clear
+  side.onchange=()=>{if(sideControl){sideControl.value=side.value;sideControl.dispatchEvent(new Event('input',{bubbles:true}))}clear()}
+  function tap(e){
+   if(!taps||!view)return
+   e.preventDefault();e.stopImmediatePropagation()
+   const box=canvas.getBoundingClientRect(),sx=(e.clientX-box.left)*view.w/box.width,sy=(e.clientY-box.top)*view.h/box.height
+   const x=.5-(sx-view.w/2)/(view.vw*view.k),y=.5+(sy-view.h/2)/(view.vh*view.k)
+   if(x<.012||x>.988||y<.012||y>.988)return
+   taps.push({x,y,z:0,visibility:.9})
+   if(taps.length<spec.ids.length){status='Chạm '+(taps.length+1)+'/'+spec.ids.length+': '+spec.prompts[taps.length];return}
+   if(!jointValid(spec,taps,view.vw,view.vh)){taps=[];status='Mốc quá gần nhau. Chạm lại: '+spec.prompts[0];return}
+   points=taps;taps=null;lockedSide=side.value;previous=null;lastFrame=0;action.textContent='Đặt lại mốc';status='Theo dõi theo mốc · ước tính 2D'
+  }
+  canvas.addEventListener('pointerdown',tap,true)
+  return {
+   async infer(input,now){
+    if(!specialist)return {handled:false}
+    transform=null
+    if(specialist.requiresSide&&!side.value)return {handled:true,result:null}
+    if(now-lastInference<Math.max(70,inferenceMs*1.25)&&(flowReady||!points))return {handled:true,result:null}
+    lastInference=now
+    try{const t=performance.now(),epoch=generation,roi=points&&flowReady&&++scan%5!==0?jointROI(points,input.width,input.height):null,result=await specialist.run(input,side.value||lockedSide,roi);inferenceMs=inferenceMs*.65+(performance.now()-t)*.35;return {handled:true,result:epoch===generation&&!disposed?result:null}}catch(e){
+     console.warn('Joint AI inference failed',e);specialist?.close();specialist=null;specialistState='missing';clear();action.hidden=false;action.style.display='';return {handled:false}
+    }
+   },
+   prepare(input,now){
+    transform=null
+    if(manual)return null
+    if(points&&flowReady&&now-lastPose<75)return null
+    if(++attempt%3===0){
+     const w=Math.round(input.width*1.65),h=Math.round(input.height*1.65)
+     if(pad.width!==w||pad.height!==h){pad.width=w;pad.height=h}
+     const ctx=pad.getContext('2d',{alpha:false}),x=Math.round((w-input.width)/2),y=Math.round((h-input.height)/2)
+     ctx.fillStyle='#808080';ctx.fillRect(0,0,w,h);ctx.drawImage(input,x,y)
+     transform={x,y,w,h,iw:input.width,ih:input.height};return pad
+    }
+    return input
+   },
+   track(result,input,now){
+    const img=jointImage(input,frameCanvas);frameCanvas=img.canvas
+    let detected=null,detectedSide='',best=-Infinity
+    if(!manual&&result){
+     const lm=result.landmarks?.[0]
+     for(const s of ['l','r']){
+      if((side.value&&side.value!==s)||(lockedSide&&lockedSide!==s))continue
+      const off=s==='r'?1:0,pts=spec.ids.map(id=>{
+       const p=lm?.[id+off];if(!p||Math.min(p.visibility??0,p.presence??1)<.57)return null
+       return transform?{...p,x:(p.x*transform.w-transform.x)/transform.iw,y:(p.y*transform.h-transform.y)/transform.ih,z:p.z*transform.w/transform.iw}:p
+      })
+      if(!jointValid(spec,pts,img.w,img.h))continue
+      const score=pts.reduce((a,p)=>a+p.visibility,0)- (points?pts.reduce((a,p,i)=>a+Math.hypot(p.x-points[i].x,p.y-points[i].y),0)*3:0)
+      if(score>best){best=score;detected=pts;detectedSide=s}
+     }
+    }
+    const flow=points&&previous&&now-lastFrame<220?jointFlow(previous,img,points):null
+    const goodFlow=jointValid(spec,flow,img.w,img.h)&&spec.links.every(([a,b])=>{
+     const dist=(p)=>Math.hypot((p[a].x-p[b].x)*img.w,(p[a].y-p[b].y)*img.h)
+     const ratio=dist(flow)/dist(points);return ratio>.65&&ratio<1.55
+    })
+    flowReady=!!goodFlow
+    if(detected){
+     if(points&&goodFlow&&detectedSide===lockedSide&&detected.some((p,i)=>Math.hypot((p.x-flow[i].x)*img.w,(p.y-flow[i].y)*img.h)>img.w*.20))detected=null
+    }
+    // Require two coherent AI observations for acquisition/reacquisition. A
+    // single hallucinated landmark set must not attach the anatomy.
+    if(detected&&!points){
+     const consistent=candidate&&candidate.side===detectedSide&&now-candidate.time<450&&detected.every((p,i)=>Math.hypot((p.x-candidate.pts[i].x)*img.w,(p.y-candidate.pts[i].y)*img.h)<Math.max(img.w,img.h)*.14)
+     candidate={side:detectedSide,time:now,pts:detected}
+     if(!consistent)detected=null
+    }
+    if(detected){
+     candidate=null
+     points=detected.map((p,i)=>{
+      const old=goodFlow?flow[i]:points?.[i]
+      if(!old||detectedSide!==lockedSide)return p
+      const speed=Math.hypot((p.x-old.x)*img.w,(p.y-old.y)*img.h)/Math.max(img.w,img.h)
+      const gain=Math.min(.95,Math.max(.52,.52+speed*6))
+      return {...p,x:old.x+(p.x-old.x)*gain,y:old.y+(p.y-old.y)*gain,z:old.z+(p.z-old.z)*gain}
+     })
+     lockedSide=detectedSide;lastPose=now;status=result?.specialist?'AI khớp chuyên biệt · tự động (2D)':'AI toàn thân dự phòng · tự động'
+    }else if(goodFlow&&(manual||now-lastPose<450)){points=flow;status=manual?'Theo dõi theo mốc · ước tính 2D':'Theo dõi chuyển động cục bộ'}
+    else if(points&&!previous){status='Đang khóa mốc theo hình ảnh…'}
+    else if(!taps){points=null;lockedSide='';if(manual){manual=false;action.textContent='Đặt mốc';status='Mất mốc. Chạm Đặt mốc hoặc giữ camera ổn định'}else status=candidate&&now-candidate.time<450?'Đang xác nhận khớp…':specialist?'AI khớp: chưa nhận diện đủ điểm. Giữ vùng khớp trong khung':'Chưa đủ mốc. Đưa khớp vào khung hoặc chọn Đặt mốc'}
+    previous=img;lastFrame=now
+    if(!points||taps)return {landmarks:[],localRegion:true}
+    const landmarks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0})),offset=lockedSide==='r'?1:0
+    points.forEach((p,i)=>landmarks[spec.ids[i]+offset]={...p,visibility:Math.max(.7,p.visibility)})
+    return {landmarks:[landmarks],localRegion:true}
+   },
+   draw(ctx,w,h,vw,vh,k){
+    view={w,h,vw,vh,k}
+    if(!taps)return
+    ctx.save();ctx.strokeStyle='#8deaff';ctx.fillStyle='#8deaff';ctx.lineWidth=2
+    for(let i=0;i<taps.length;i++){const p=taps[i],x=w/2+(.5-p.x)*vw*k,y=h/2+(p.y-.5)*vh*k;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.stroke();ctx.fillText(String(i+1),x+10,y-10)}
+    ctx.restore()
+   },
+   get status(){if(specialist?.requiresSide&&!side.value)return 'Chọn bên trái hoặc bên phải của bệnh nhân';return specialistState==='loading'?'Đang kiểm tra AI chuyên biệt · '+status:specialistState==='missing'?'Chưa có model chuyên biệt · '+status:status},
+   close(){disposed=true;abort.abort();clearTimeout(deadline);specialist?.close();specialist=null;canvas.removeEventListener('pointerdown',tap,true);bar.remove();clear()}
+  }
+ }
+
 export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const $=s=>document.querySelector(s),video=$('video'),button=$('#camera'),state=$('#state'),ring=$('#ring'),mode=$('#mode'),fit=$('#fit'),tags=$('#tags')
  const V=T.Vector3,world=new T.Scene(),cam=new T.OrthographicCamera(0,1,1,0,-5000,5000)
@@ -45,13 +335,13 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   }
   return group
  })
- fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
+fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const controls={}
  for(const [key,title,min,max,initial] of [
  ['opacity','Độ đậm lớp phủ',10,100,56],['radius','Bán kính vùng soi',10,75,41],['edge','Mờ viền',0,60,9],
  ['jawWidth','Độ rộng góc hàm',75,145,100],['jawDrop','Hạ góc hàm',-15,18,0],
  ['size','Kích thước đầu',65,140,100],['width','Chiều rộng',65,140,100],['height','Chiều cao',65,140,100],['depth','Chiều sâu',65,140,100],
- ['dx','Trái / phải',-30,30,0],['dy','Lên / xuống',-30,30,0],['handSize','Độ dày xương tay',50,170,100]]){
+ ['dx','Trái / phải',-30,30,0],['dy','Lên / xuống',-30,30,0],['handSize','Kích thước chi tiết bàn tay',50,170,84]]){
  const label=document.createElement('label'),input=document.createElement('input')
  label.htmlFor=key;label.innerHTML=title+'<output></output>'
  Object.assign(input,{type:'range',min,max,defaultValue:String(initial),id:key})
@@ -68,7 +358,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const val=k=>controls[k].value/100
  const reset=document.createElement('button');reset.textContent='Đặt lại căn chỉnh';fit.append(reset)
  reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput();i.onchange?.()}drag=[.5,.5]}
- let detectors,session=0,active=false,drag=[.5,.5],last=-1
+ let localJoint,detectors,handDetector,session=0,active=false,drag=[.5,.5],last=-1
  function move(e){
  if(!active||mode.value!=='drag')return
  const b=canvas.getBoundingClientRect()
@@ -84,10 +374,17 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  try{return [face,await mp.HandLandmarker.createFromOptions(files,{...options('hand'),numHands:2})]}
  catch(e){face.close();throw e}
  }
+ async function loadHand(){
+  const mp=await import('./vision_bundle.mjs')
+  const files=await mp.FilesetResolver.forVisionTasks('./wasm')
+  handDetector=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'./hand.task'},runningMode:'VIDEO',numHands:1})
+  return handDetector
+ }
  function stop(message=''){
+ localJoint?.close();localJoint=null
  $('#torsoFit').hidden=true;running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
- video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null
- $('#adjust').hidden=true;overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
+ video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;handDetector?.close();handDetector=null
+ state.classList.remove('busy');$('#tip').classList.remove('busy');$('#adjust').hidden=true;overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
  $('article').classList.remove('live');tags.replaceChildren()
  overlay.style.maskImage='';overlay.style.opacity='';canvas.style.maskImage='';canvas.style.opacity=''
  $('#region').disabled=false;button.textContent='Bật camera';state.hidden=!message;state.textContent=message
@@ -97,10 +394,10 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  button.onclick=async()=>{
  if(active)return stop()
  $('#region').disabled=true;active=true;const id=++session
- state.hidden=false;state.textContent='Đang chờ quyền camera…';button.textContent='Hủy'
+ state.hidden=false;state.classList.add('busy');state.textContent='Đang mở camera và bộ theo dõi…';button.textContent='Đang tải…'
  try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('HTTPS')
- const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:false})
+ const stream=await(window.smartXrayPendingStream||navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode||'environment'},width:{ideal:640},height:{ideal:480}},audio:false}));window.smartXrayPendingStream=null;const videoTrack=stream.getVideoTracks()[0];try{const caps=videoTrack.getCapabilities?.(),advanced=[];if(caps?.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});if(caps?.exposureMode?.includes('continuous'))advanced.push({exposureMode:'continuous'});if(advanced.length)await videoTrack.applyConstraints({advanced})}catch{}
  if(id!==session)return stream.getTracks().forEach(t=>t.stop())
  video.srcObject=stream
  stream.getVideoTracks()[0].onended=()=>{if(id===session)stop('Camera đã ngắt')}
@@ -109,28 +406,31 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  state.textContent=body.active?'Đang tải bộ theo dõi thân người…':'Đang tải bộ theo dõi đầu và tay…'
  if(!body.active)geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{shapeJaw=sculptJaw(eye);faceRig=rig(T,eye)})
  const fallback=()=>detectors??=load().catch(e=>{detectors=null;throw e})
+ const handFallback=()=>handDetector?Promise.resolve(handDetector):loadHand().catch(e=>{handDetector=null;throw e})
  if(id!==session)return
- const raw=document.createElement('canvas'),input=document.createElement('canvas')
- const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false})
+ const raw=document.createElement('canvas'),input=document.createElement('canvas'),probe=document.createElement('canvas')
+ const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false}),probeCtx=probe.getContext('2d',{willReadFrequently:true});probe.width=32;probe.height=24;let exposureFilter='none',exposureTick=0
  const preview=back.getContext('2d',{alpha:false})
- let pose=body.active?await parallel(['pose']).catch(()=>null):null
+ const handOnly=!!window.smartXrayHandMode||/bàn tay|cổ tay|ngón tay/i.test(window.smartXrayRegionLabel||'')
+ let pose=body.active&&!handOnly?await parallel(['pose']).catch(()=>null):null
  async function localPose(){
  const mp=await import('./vision_bundle.mjs')
  pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
  }
- if(body.active&&!pose)await localPose()
- let pool=body.active?pose:await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
+ if(body.active&&!handOnly&&!pose)await localPose()
+ let pool=body.active&&!handOnly?pose:await (handOnly?parallel(['hand']):parallel()).catch(e=>{console.warn('Tracking fallback',e);return null})
  if(id!==session){pool?.close();return}
  running=pool
  $('#rate').textContent=''
  await geometryReady
- if(!pool)await fallback()
+ if(!pool){if(handOnly)await handFallback();else await fallback()}
  if(id!==session)return
- rotate(false);orbit.enabled=false;setLive(true)
- $('#torsoFit').hidden=!body.active;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
+ rotate(false);orbit.enabled=false;setLive(true);state.classList.remove('busy');$('#tip').classList.remove('busy');$('#tip').textContent=''
+ $('#torsoFit').hidden=!body.active||handOnly;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
- let pendingRatio=0,inputLimit=720,history=[],timestamp=0,frames=0,mark=performance.now()
+ localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
+ let pendingRatio=0,inputLimit=localJoint?512:720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
  async function frame(now){
  if(id!==session)return
  try{
@@ -144,11 +444,15 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(input.width!==Math.round(vw*ratio)||input.height!==Math.round(vh*ratio)){
  input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
  }
- capture.drawImage(video,0,0);small.drawImage(raw,0,0,input.width,input.height)
- if(pose){
- let result
- if(pose.run){
-  try{[result]=await pose.run(input,now,false)}
+ capture.drawImage(video,0,0);if(++exposureTick%5===0){probeCtx.drawImage(raw,0,0,32,24);const pixels=probeCtx.getImageData(0,0,32,24).data;let shadows=0;for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)shadows++;const ratio=shadows/(pixels.length/4);exposureFilter=ratio>.38?'brightness(1.28) contrast(1.06)':ratio>.2?'brightness(1.14) contrast(1.03)':'none'}small.filter=exposureFilter;small.drawImage(raw,0,0,input.width,input.height);small.filter='none'
+ if((pose||localJoint)&&!handOnly){
+ let specialty=localJoint?await localJoint.infer(input,now):null
+ if(id!==session)return
+ if(specialty?.handled&&pose){pose.close();pose=null;running=null}
+ if(!specialty?.handled&&!pose){await localPose();if(id!==session){pose.close();return}running=pose}
+ let result=specialty?.result,poseInput=specialty?.handled?null:localJoint?localJoint.prepare(input,now):input
+ if(poseInput&&pose.run){
+  try{[result]=await pose.run(poseInput,now,false)}
   catch(e){
    if(id!==session)return
    pose.close();await localPose()
@@ -157,8 +461,23 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   }
  }
  if(id!==session)return
- result??=pose.detectForVideo(input,now)
- const w=canvas.clientWidth,H=canvas.clientHeight,k=body.full?Math.min(w/vw,H/vh):Math.max(w/vw,H/vh)
+ if(poseInput)result??=pose.detectForVideo(poseInput,now)
+ if(localJoint)result=localJoint.track(result,input,now)
+ const current=result?.landmarks?.[0],dt=Math.max(1,now-timestamp)
+ if(!localJoint&&current?.length){
+  if(poseHistory.length===current.length&&dt<180){
+   result.landmarks[0]=current.map((point,index)=>{
+    const previous=poseHistory[index]
+    if(!previous)return point
+            if((point.visibility??1)<.35)return {...point,x:previous.x,y:previous.y,z:previous.z}
+    const movement=Math.hypot(point.x-previous.x,point.y-previous.y)
+    const gain=Math.min(.72,Math.max(.22,1-Math.exp(-dt*(.008+movement*.35))))
+    return {...point,x:previous.x+(point.x-previous.x)*gain,y:previous.y+(point.y-previous.y)*gain,z:previous.z+(point.z-previous.z)*gain}
+   })
+  }
+  poseHistory=result.landmarks[0].map(point=>({...point}))
+ }else poseHistory=[]
+ const w=canvas.clientWidth,H=canvas.clientHeight,k=(body.full?Math.min:Math.max)(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
@@ -166,28 +485,47 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
  ctx.clearRect(0,0,w,H)
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
- timestamp=now;state.textContent=body.full?(seen?'Toàn thân · Tư thế ước tính':'Đưa hai đầu đoạn chi hoặc hai vai vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung'
+ localJoint?.draw(ctx,w,H,vw,vh,k)
+ timestamp=now;state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  }else{
- const trackHands=$('#hands').checked||mode.value==='finger'
+ const trackHands=handOnly||$('#hands').checked||mode.value==='finger'
  let result
  if(pool)try{result=await pool.run(input,now,trackHands)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
  if(id!==session)return
- const [face,hand]=result?[]:await fallback()
+ const [face,hand]=result?[]:handOnly?[null,await handFallback()]:await fallback()
  if(id!==session)return
- const [f,h]=result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
+ const [f,h]=handOnly?(result?[null,result[0]]:[null,hand.detectForVideo(input,now)]):result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
  const dt=Math.max(1,now-timestamp);timestamp=now
  history=smoothHands(history,h?.landmarks||[],dt)
+ if(handOnly){
+  const w=canvas.clientWidth,H=canvas.clientHeight,k=(body.full?Math.min:Math.max)(w/vw,H/vh),hand=history[0]
+  const point=p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k)
+  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
+  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
+  preview.drawImage(raw,0,0);canvas.style.opacity=val('opacity')
+  const side=String(h?.handednesses?.[0]?.[0]?.categoryName||h?.handedness?.[0]?.[0]?.categoryName||h?.handedness?.[0]?.categoryName||'Right').toLowerCase().includes('left')?'l':'r'
+  const seen=body.trackHand(hand,side,point,r,cam,dt,net)
+  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
+  ctx.clearRect(0,0,w,H);tags.replaceChildren();ring.hidden=true
+  canvas.style.maskImage='none';overlay.style.maskImage='none';overlay.style.opacity='1'
+  if(hand&&!seen){
+   ctx.fillStyle='#8deaff'
+   for(const lm of hand){const p=point(lm);if(Number.isFinite(p.x)&&Number.isFinite(p.y)){ctx.beginPath();ctx.arc(p.x,H-p.y,3,0,Math.PI*2);ctx.fill()}}
+  }
+  state.textContent=seen?'Đang theo dõi từng khớp bàn tay':hand?'Đã nhận diện 21 điểm tay · chưa hiện lớp 3D':'Đưa toàn bộ bàn tay vào khung'
+ }else{
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
  paint(f,history,dt)
+ }
  }
  frames++
  if(frames>=4&&performance.now()-mark>1000){
  const fps=frames*1000/(performance.now()-mark)
  $('#rate').textContent=Math.round(fps)+' fps'
  const density=r.getPixelRatio()
- if(fps<17)inputLimit=Math.max(512,inputLimit-104)
- if(fps>27)inputLimit=Math.min(720,inputLimit+104)
+ if(fps<17)inputLimit=Math.max(localJoint?384:512,inputLimit-104)
+ if(fps>27)inputLimit=Math.min(localJoint?512:720,inputLimit+104)
  if(fps<17&&density>.8)pendingRatio=Math.max(.8,density-.2)
  if(fps>27&&density<Math.min(devicePixelRatio,1.25))pendingRatio=Math.min(density+.1,devicePixelRatio,1.25)
  frames=0;mark=performance.now()
@@ -203,7 +541,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  }
  }
  window.addEventListener('pagehide',()=>stop())
- button.click()
+ const flip=$('#flipCamera');if(flip)flip.onclick=()=>{const restart=active;if(restart)button.click();const currentFacing=window.smartXrayFacingMode||'environment';window.smartXrayFacingMode=currentFacing==='environment'?'user':'environment';flip.textContent=window.smartXrayFacingMode==='environment'?'Camera trước':'Camera sau';const request=navigator.mediaDevices?.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:640},height:{ideal:480}},audio:false});window.smartXrayPendingStream=request;request?.catch(()=>{if(window.smartXrayPendingStream===request)window.smartXrayPendingStream=null});if(restart)button.click();else button.click()}
  function paint(f,h,dt){
  const w=canvas.clientWidth,H=canvas.clientHeight,vw=video.videoWidth,vh=video.videoHeight
  const scale=Math.max(w/vw,H/vh),W=vw*scale,B=vh*scale
@@ -282,12 +620,12 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(!net.solo)trace(ctx,P,score,$('#eyes').checked,$('#lips').checked)
  head.updateMatrixWorld(true)
  for(const [layer,name,x,y,z] of [[0,'Xương trán',-32,28,80],[0,'Hàm dưới',10,-91,77],[1,'Não',16,68,28],[2,'Cơ thái dương',68,10,12]]){
- if(eye.children.some(m=>m.visible&&m.userData.layer===layer))notes.push([name,eye.localToWorld(name==="Hàm dưới"?faceRig.jawPoint(new V(x,y,z)):new V(x,y,z))])
+ if(!window.smartXrayHandMode&&eye.children.some(m=>m.visible&&m.userData.layer===layer))notes.push([name,eye.localToWorld(name==="Hàm dưới"?faceRig.jawPoint(new V(x,y,z)):new V(x,y,z))])
  }
  }
- head.visible=!!(lm&&matrix)
+ head.visible=!!(lm&&matrix)&&!window.smartXrayHandMode
  hands.forEach((group,i)=>{
- group.visible=!!h[i]&&$('#hands').checked
+ group.visible=!!h[i]&&$('#hands').checked&&!window.smartXrayHandMode
  if(!group.visible)return
  const P=h[i].map(point)
  const unit=.55*P[0].distanceTo(P[9])/94+.45*P[5].distanceTo(P[17])/68
@@ -303,7 +641,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const y=d.normalize(),x=new V().crossVectors(y,palm)
  if(x.lengthSq()>.002){x.normalize();m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,new V().crossVectors(x,y)))}
  }
- notes.push(['Xương bàn tay',P[9]],['Đốt ngón trỏ',P[7]])
+ if(window.smartXrayHandMode)notes.push(['Bàn tay · cổ tay · cơ',P[9]]);else notes.push(['Xương bàn tay',P[9]],['Đốt ngón trỏ',P[7]])
  })
  const finger=mode.value==='finger'
  if(finger&&h.length){const p=point(h[0][8]);center=[p.x/w,1-p.y/H]}
@@ -326,7 +664,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  Object.assign(el.style,{left:anchor+'px',top:y+'px',transform:side===1?'translateY(-50%)':'translate(-100%,-50%)'})
  tags.append(line,el)
  }
- state.textContent=finger&&!h.length?'Đưa ngón trỏ vào khung hình':!lm&&!h.length?'Đưa mặt hoặc tay vào khung hình':(lm?'Đã nhận diện mặt':'Chưa thấy mặt')+' · '+h.length+' bàn tay'
+ state.textContent=window.smartXrayHandMode?(h.length?'Đã nhận diện '+h.length+' bàn tay · giữ tay trong khung':'Đưa toàn bộ bàn tay vào khung hình'):(finger&&!h.length?'Đưa ngón trỏ vào khung hình':!lm&&!h.length?'Đưa mặt hoặc tay vào khung hình':(lm?'Đã nhận diện mặt':'Chưa thấy mặt')+' · '+h.length+' bàn tay')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  net.render(r,world,cam,eye,head.visible)
  }
 }

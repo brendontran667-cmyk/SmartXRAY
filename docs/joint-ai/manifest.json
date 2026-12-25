@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "models": {},
+  "pilot": {
+    "date": "2026-12-25",
+    "status": "no-model-passed",
+    "source": "COCO 2017 + CMU foot public-image crop pilot",
+    "samples": 8793,
+    "originalPhotos": 1275,
+    "models": {
+      "ankle": {
+        "passed": false,
+        "testPck5": 0.007142857142857143,
+        "threshold": 0.65,
+        "report": "training/public-benchmark.json"
+      },
+      "elbow": {
+        "passed": false,
+        "testPck5": 0.0015873015873015873,
+        "threshold": 0.65,
+        "report": "training/public-benchmark.json"
+      },
+      "foot": {
+        "passed": false,
+        "testPck5": 0.0,
+        "threshold": 0.65,
+        "report": "training/public-benchmark.json"
+      },
+      "knee": {
+        "passed": false,
+        "testPck5": 0.01746031746031746,
+        "threshold": 0.65,
+        "report": "training/public-benchmark.json"
+      }
+    }
+  },
+  "note": "Four research candidates trained and tested, none met the technical acceptance gate. Existing pose fallback remains available; no unvalidated weights are enabled."
+}

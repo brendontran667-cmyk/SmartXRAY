@@ -104,3 +104,125 @@ input[type=range]{height:12px}
 @media(max-width:820px){
  .whole article:not(.live) #model{height:calc(100% - 52px)}
 }
+
+/* Clear glass clinical workspace */
+:root{color-scheme:light;--paper:#24313d;--accent:#d69a4d;--line:rgba(82,105,123,.18);--muted:#60717c;--surface:rgba(255,255,255,.60)}
+body{background:radial-gradient(ellipse at 18% 15%,#f7f8e8 0,transparent 35%),linear-gradient(125deg,#eaf4f5,#edf1f7 52%,#e4eef2);color:#23323c}
+header{background:rgba(255,255,255,.56);backdrop-filter:blur(24px) saturate(135%);border-bottom:1px solid rgba(255,255,255,.7);box-shadow:0 8px 28px rgba(45,72,88,.06)}
+main{gap:16px;padding:16px;grid-template-columns:minmax(0,1fr) clamp(330px,27vw,390px)}
+article{border:1px solid rgba(255,255,255,.75);border-radius:24px;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.56),rgba(224,236,239,.24) 72%);box-shadow:0 18px 50px rgba(55,81,95,.10)}
+article:before{background:linear-gradient(rgba(128,157,168,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(128,157,168,.10) 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+aside{background:rgba(255,255,255,.54);backdrop-filter:blur(24px) saturate(140%);border:1px solid rgba(255,255,255,.72);border-radius:22px;padding:20px 22px 44px;box-shadow:0 15px 40px rgba(55,81,95,.09);color:#25343f}
+button,select{color:#263843;border-color:rgba(104,130,145,.20);background:rgba(255,255,255,.55);backdrop-filter:blur(12px)}
+button:hover,select:hover{background:rgba(255,255,255,.86)}
+.regions,nav,section{background:rgba(255,255,255,.56);border-color:rgba(104,130,145,.16);backdrop-filter:blur(18px)}
+.regions button,nav button,section button{color:#4b606d}
+.regions [aria-pressed=true],.regions [aria-pressed=true]:hover,section .on{background:rgba(234,177,108,.28);color:#694921}
+nav .on,nav .on:hover{background:rgba(234,177,108,.28);color:#694921;box-shadow:inset 0 0 0 1px rgba(214,154,77,.42)}
+#camera{background:linear-gradient(115deg,#f2cc8b,#f0b978);color:#352512;box-shadow:0 8px 20px rgba(204,145,69,.18)}
+h2{color:#405563}
+details{border-color:rgba(93,118,132,.16)}
+p,a,small,footer{color:#5e717e}
+a{color:#9a6724}
+#tip,#state{color:#2d4654;background:rgba(255,255,255,.72);border-color:rgba(255,255,255,.8);box-shadow:0 8px 20px rgba(50,76,89,.08)}
+section{background:rgba(255,255,255,.68);border-color:rgba(255,255,255,.8);box-shadow:0 8px 24px rgba(45,68,82,.12)}
+section button{color:#344b57}
+#clinicDock{color:#334a57}
+#clinicDock button{background:rgba(255,255,255,.7);color:#2c424e;border-color:rgba(107,132,147,.22);backdrop-filter:blur(18px)}
+#clinicDock .dept{color:#946427}
+#clinicGate{background:rgba(221,236,239,.55);backdrop-filter:blur(26px) saturate(145%);color:#23343e}
+#clinicPanel{background:rgba(255,255,255,.77);border-color:rgba(255,255,255,.9);box-shadow:0 24px 80px rgba(51,79,93,.18)}
+#clinicPanel h1{color:#23343e}
+#clinicPanel .sub,#clinicGrid small{color:#5d717d}
+#clinicPanel .eyebrow{color:#8a672c}
+#clinicGrid button{background:rgba(255,255,255,.66);border-color:rgba(101,128,143,.18);color:#273b46}
+#clinicGrid button:hover,#clinicGrid button:focus-visible{background:rgba(255,255,255,.96);border-color:#d5a55d}
+#clinicBack,#clinicActions button{color:#8a642b}
+#clinicSearch{background:rgba(255,255,255,.8);border-color:rgba(101,128,143,.24);color:#283b45}
+#useWarning{margin:18px 0 14px;padding:12px 14px;border:1px solid rgba(202,153,74,.36);border-radius:16px;background:rgba(255,245,218,.68);backdrop-filter:blur(14px)}
+#useWarning summary{color:#75531f;margin:0;font-size:13px}
+#useWarning .warning-body{padding-top:8px}
+#useWarning .warning-body p{margin:7px 0;color:#62563f;font-size:12px}
+#useWarning ul{margin:6px 0 8px;padding-left:18px;color:#5d625e;font-size:12px;line-height:1.55}
+#useWarning li{padding:2px 0}
+#useWarning .warning-note{border-top:1px solid rgba(174,132,61,.22);padding-top:8px;font-weight:650}
+@media(max-width:820px){main{padding:8px;gap:8px}article{border-radius:18px}aside{border-radius:18px;padding:14px 16px 58px}}
+@media(max-height:520px) and (orientation:landscape){main{padding:8px;gap:8px}aside{border-radius:14px}}
+
+#clinicGrid button{white-space:normal;width:100%;min-width:0}
+#clinicGrid strong,#clinicGrid small{display:block;max-width:100%;overflow-wrap:anywhere}
+
+#clinicDock{top:96px!important;right:calc(clamp(330px,27vw,390px) + 28px)!important}
+@media(max-width:820px){#clinicDock{top:auto!important;right:10px!important;bottom:10px!important;left:10px!important}}
+
+#tip.busy:before,#state.busy:before{content:"";display:inline-block;width:13px;height:13px;margin-right:8px;border:2px solid rgba(141,199,219,.45);border-top-color:#d4a967;border-radius:50%;animation:sxr-spin .8s linear infinite;vertical-align:-2px}
+@keyframes sxr-spin{to{transform:rotate(360deg)}}
+
+/* SmartXRAY transparent clinic workspace and touch-first layouts */
+#busyScreen{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(15,25,38,.30);backdrop-filter:blur(16px) saturate(135%);-webkit-backdrop-filter:blur(16px) saturate(135%)}
+#busyScreen[hidden]{display:none!important}.busy-card{display:grid;justify-items:center;gap:12px;width:min(360px,90vw);padding:26px 24px;border:1px solid rgba(255,255,255,.72);border-radius:22px;background:rgba(248,251,255,.88);color:#15283b;box-shadow:0 24px 70px rgba(12,28,45,.22);text-align:center}.busy-card strong{font-size:1.02rem}.busy-card small{color:#587083;line-height:1.45}.busy-spinner{width:34px;height:34px;border:3px solid rgba(54,112,148,.2);border-top-color:#db8847;border-radius:50%;animation:sxr-spin .8s linear infinite}
+#clinicGate{background:rgba(13,22,34,.58)!important;backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%)}#clinicGate #clinicPanel{background:rgba(20,31,46,.88)!important;border:1px solid rgba(210,231,246,.18)!important;box-shadow:0 24px 80px rgba(0,0,0,.25)}
+button,select,input{touch-action:manipulation}button{min-height:42px}#clinicGrid button{min-height:78px}
+@media (max-width:1100px){#clinicDock{max-width:min(100% - 24px,760px)}#clinicGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){body{overflow:hidden}header{gap:8px;padding:8px 12px;min-height:58px}header nav,[data-region] span{font-size:.82rem}.regions{max-width:100%;overflow-x:auto;white-space:nowrap}.regions button{min-width:max-content}#clinicDock{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));width:auto;max-width:none;max-height:min(76dvh,680px);overflow:auto;border-radius:20px}#clinicGate{padding:10px}#clinicGate #clinicPanel{width:100%;max-height:calc(100dvh - 20px);overflow:auto;padding:18px;border-radius:18px}#clinicGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#clinicGrid button{min-height:72px;padding:10px;text-align:left}#clinicGrid button strong{font-size:.92rem}#clinicGrid button small{font-size:.75rem}#clinicSearch{min-height:44px;width:100%}#clinicDock button,#clinicDock select,#clinicDock input{min-height:44px}main{min-height:0}article{min-height:44dvh}aside{max-height:48dvh;overflow:auto;overscroll-behavior:contain;padding-bottom:max(14px,env(safe-area-inset-bottom))}#busyScreen{padding:16px}.busy-card{padding:22px 18px}}
+@media (max-width:420px){#clinicGrid{grid-template-columns:1fr}#clinicGrid button{min-height:62px;display:grid;grid-template-columns:36px 1fr;align-content:center;column-gap:8px}#clinicGrid button .ico{grid-row:span 2}#clinicGrid button small{margin-top:2px}header nav{overflow-x:auto;max-width:100%;white-space:nowrap}}
+
+/* AR view balance on phones and tablets */
+@media(max-width:900px){aside{background:rgba(25,26,31,.72);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}}
+@media(max-width:720px){main{display:flex;flex-direction:column;flex:1;min-height:0;height:auto;overflow:hidden}article{flex:1 1 auto;min-height:0;height:auto}aside{flex:0 0 min(40dvh,330px);height:min(40dvh,330px);max-height:min(40dvh,330px);min-height:190px;border-left:0;border-top:1px solid rgba(255,255,255,.13);padding:14px 16px max(12px,env(safe-area-inset-bottom));background:rgba(25,26,31,.74);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}#state,#tip:not(:empty){max-width:calc(100% - 28px);font-size:12px}}
+
+/* Preserve the desktop title while keeping it tappable as a drawer handle on phones. */
+#mobilePanelToggle{display:flex;width:auto;min-height:0;margin:0 0 18px;padding:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none;justify-content:flex-start;text-align:left;font-size:20px;font-weight:650;pointer-events:none}
+/* Compact camera-first workspace */
+.camera-actions{display:flex;align-items:center;gap:7px;flex:none}
+#flipCamera{min-width:112px;min-height:44px;background:rgba(255,255,255,.64);color:#2b4350;border-color:rgba(104,130,145,.24)}
+#mobilePanelToggle{display:none}
+@media (min-width:721px) and (max-width:1000px){
+ main{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:100%;padding:10px;gap:10px}
+ article{height:100%;min-height:0}
+ aside{height:100%;min-height:0;max-height:none;flex:none;padding:16px 15px 26px}
+}
+@media (max-width:720px){
+ body{height:100dvh;min-height:0;overflow:hidden}
+ header{position:relative;z-index:20;display:flex;flex-wrap:wrap;align-content:center;gap:7px 9px;padding:7px 10px;min-height:58px}
+ .brand{gap:6px;min-width:0}
+ .brand img{width:96px}
+ .brand strong{display:none}
+ .camera-actions{margin-left:auto;gap:6px}
+ #camera,#flipCamera{min-height:40px;padding:7px 10px;font-size:12px}
+ #camera{min-width:94px}
+ #flipCamera{min-width:100px}
+ .regions{order:3;flex:1 0 100%;width:100%;max-width:100%;min-width:0;overflow-x:auto;justify-content:space-between;border-radius:12px}
+ .regions button{flex:1 0 auto;min-width:0;padding:7px 8px;font-size:11px;gap:4px}
+ .regions svg{display:none}
+ main{position:relative;display:block;flex:1;min-height:0;height:auto;padding:0;overflow:hidden}
+ article{position:absolute;inset:0;width:100%;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none}
+ aside{position:absolute;z-index:15;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:min(62dvh,520px);max-height:calc(100dvh - 126px);min-height:0;flex:none;overflow:auto;overscroll-behavior:contain;transform:translateY(calc(100% - 56px));transition:transform .22s ease;padding:8px 14px max(12px,env(safe-area-inset-bottom));border:1px solid rgba(255,255,255,.75);border-radius:20px;background:rgba(242,248,251,.88);box-shadow:0 14px 42px rgba(22,42,55,.20);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%)}
+ aside.controlsOpen{transform:translateY(0)}
+ aside .title,#mobilePanelToggle{pointer-events:auto;position:sticky;top:0;z-index:2;display:flex;width:100%;justify-content:flex-start;min-height:44px;margin:0 0 4px;padding:0 8px;border:0;border-radius:12px;background:rgba(242,248,251,.95);color:#2b4350;text-align:left;font-size:14px}
+ #mobilePanelToggle:after{content:"⌃";margin-left:auto;color:#96703e;font-size:18px;transition:transform .2s}
+ aside.controlsOpen #mobilePanelToggle:after{transform:rotate(180deg)}
+ aside details{margin-top:12px;padding-top:12px}
+ aside .title svg{display:none}
+ #clinicDock{top:108px!important;right:8px!important;bottom:auto!important;left:auto!important;max-width:calc(100vw - 16px)!important;padding:5px 7px;border:1px solid rgba(255,255,255,.64);border-radius:14px;background:rgba(244,249,251,.70);backdrop-filter:blur(16px)}
+ #clinicDock span{font-size:11px}
+ #clinicDock button{min-height:36px;padding:6px 9px;font-size:11px}
+ footer{top:8px;left:10px;font-size:10px}
+ #tip{top:34px;left:10px}
+ section{bottom:max(66px,calc(env(safe-area-inset-bottom) + 58px));max-width:calc(100% - 20px)}
+ section button{min-height:36px}
+ #state{bottom:max(68px,calc(env(safe-area-inset-bottom) + 60px));max-width:calc(100% - 24px)}
+ #busyScreen{z-index:10000}
+}
+@media (max-width:390px){
+ .brand img{width:86px}
+ .camera-actions{gap:4px}
+ #camera,#flipCamera{padding:6px 8px;font-size:11px}
+ .regions button{padding:7px 5px;font-size:10px}
+}
+@media (max-height:520px) and (orientation:landscape) and (max-width:900px){
+ header{flex-wrap:nowrap;min-height:48px;padding:5px 8px}
+ .regions{order:0;flex:1;width:auto}
+ main{display:block}
+ aside{height:74dvh;max-height:calc(100dvh - 60px);transform:translateY(calc(100% - 48px))}
+}

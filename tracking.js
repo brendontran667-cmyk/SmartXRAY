@@ -31,7 +31,8 @@ export async function parallel(kinds=['face','hand']){
  try{
   await Promise.all(kinds.map((kind,i)=>request(i,{kind})))
   return {close,run:async(frame,time,hands)=>{
-   const images=await Promise.all(Array.from({length:hands?2:1},()=>createImageBitmap(frame)))
+   const count=hands?(kinds.includes("face")&&kinds.includes("hand")?2:1):1
+   const images=await Promise.all(Array.from({length:count},()=>createImageBitmap(frame)))
    return Promise.all(images.map((image,i)=>request(i,{image,time})))
   }}
  }catch(e){close();throw e}
