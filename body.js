@@ -1,3 +1,4 @@
+import {torsoFit,fitMatrix} from './torso.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành']
 const colors=['#e4d8bb','#be434b','#e68887','#9b4445','#f19a87','#fac375','#994564','#bc6662']
@@ -58,21 +59,30 @@ export function bodyViewer(material,update){
  }
  const ar=new T.Scene(),pose=new T.Group()
  ar.add(pose)
+ pose.matrixAutoUpdate=false
+ const fit=torsoFit()
  function track(result,cam,point,r,dt,net){
   const lm=result.landmarks[0]
-  pose.visible=!!lm&&[11,12,23,24].every(j=>lm[j].visibility>.45)
-  if(pose.visible){
-   const [a,b,c,d]=[11,12,23,24].map(i=>point(lm[i]))
-   const top=a.clone().lerp(b,.5),hips=c.clone().lerp(d,.5)
-   const y=top.clone().sub(hips),x=b.clone().sub(a)
-   const width=x.length()/365,height=y.length()/495
-   const scale=new T.Vector3(-width,height,width)
-   const origin=top.addScaledVector(y,-.28);origin.z=0
-   y.normalize()
-   const z=x.cross(y).normalize();x.crossVectors(y,z).normalize()
-   const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
-   const k=pose.userData.found?1-Math.exp(-dt*.05):1
-   pose.position.lerp(origin,k);pose.scale.lerp(scale,k);pose.quaternion.slerp(q,k)
+  const ids=[11,12,23,24]
+  const solution=lm&&ids.every(i=>lm[i].visibility>.45)&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())
+  pose.visible=!!solution
+  fit.measure(solution?.span||0,solution?.length||0)
+  if(solution){
+   const {matrix,span}=solution
+   const prev=pose.matrix.elements,next=matrix.elements
+   const shift=Math.hypot(prev[12]-next[12],prev[13]-next[13])/span
+   const gain=pose.userData.found?1-Math.exp(-dt*(.022+shift*.75)):1
+   for(let i=0;i<16;i++)prev[i]+=(next[i]-prev[i])*gain
+   pose.matrixWorldNeedsUpdate=true
+   if(document.querySelector('#guides').checked){
+    const canvas=document.querySelector('#expression'),ctx=canvas.getContext('2d')
+    const pts=ids.map(i=>point(lm[i]))
+    ctx.strokeStyle='#8deaff';ctx.lineWidth=1.5;ctx.fillStyle='#8deaff'
+    ctx.beginPath()
+    for(const i of [0,1,3,2,0])ctx.lineTo(pts[i].x,canvas.height-pts[i].y)
+    ctx.stroke()
+    for(const p of pts){ctx.beginPath();ctx.arc(p.x,canvas.height-p.y,4,0,Math.PI*2);ctx.fill()}
+   }
    if(!pose.children.length)for(const m of group.children)pose.add(m.clone())
    pose.children.forEach((m,i)=>m.visible=group.children[i].visible)
   }

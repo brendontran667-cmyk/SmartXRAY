@@ -88,3 +88,9 @@ Với máy chủ ở cổng 3100, node bench.cjs đo thời gian đến khi bộ
 Chọn Động mạch (đỏ), Tĩnh mạch (xanh) hoặc Dây thần kinh (vàng). Trong X-Ray, các lớp này được đưa lên trước để dễ đọc các nhánh sâu. Khối đặc giữ che khuất theo chiều sâu. Chọn Xem riêng hoặc Ẩn mô hình nền để tách lớp. Nhập một phần tên tiếng Anh rồi chọn cấu trúc trong danh sách. P và T chỉ bên phải và trái của mô hình. Chạm để đọc tên trong chế độ 3D khi bật chú thích.
 
 Tạo lại từ cùng tệp Z-Anatomy bằng blender -b -Y -P networks.py rồi python pack_networks.py. Hai tệp head-net.bin và torso-net.bin chỉ tải khi cần. Tên và hình học được chọn theo tên trong nguồn và giới hạn không gian, bao gồm các đoạn bị cắt ở ranh giới vùng. Số đếm là số mục của từng vùng, có thể bao gồm hai bên và các đoạn cùng cấu trúc. Lớp xanh bao gồm các xoang tĩnh mạch. Không thể hiện tất cả mao mạch hoặc mọi nhánh thần kinh. Camera chỉ ghép mô hình chung theo tư thế đầu hoặc thân, không đo mạch máu cá nhân.
+
+## Căn phần thân
+
+Bật camera ở vùng Ngực và bụng. Giữ cả hai vai và hông trong ảnh. Bật Mốc vai và hông để kiểm tra bốn điểm do MediaPipe nhận diện. Kéo lớp phủ để dịch vị trí. Chiều rộng, chiều dài, chiều sâu và độ dịch được lưu trong localStorage của trình duyệt, không lưu hình ảnh. Chọn Đặt lại vị trí và kích thước để trở về giá trị gốc. Tỉ lệ được ước tính theo các mốc xương cánh tay và đùi của mô hình. Lớp phủ không đo được vị trí nội tạng thực tế.
+
+Chạy node torso-test.cjs với ảnh /tmp/pose.jpg và máy chủ kiểm thử như trên.

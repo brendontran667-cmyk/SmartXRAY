@@ -1,0 +1,66 @@
+import {Vector3,Matrix4} from 'three'
+const storageKey='smartxray-torso-v1'
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+export function torsoFit(){
+ const panel=document.querySelector('#torsoFit'),canvas=document.querySelector('#model')
+ const controls={}
+ let preferences={}
+ try{preferences=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
+ const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(values()))}catch{}}
+ function values(){return Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,+v.value]))}
+ function set(k,v){
+  const input=controls[k]
+  input.value=String(Math.round(v))
+  input.previousElementSibling.lastChild.value=input.value+'%'
+ }
+ for(const [k,name,min,max,start] of [
+ ['width','Rộng lồng ngực',65,145,100],['height','Dài thân',65,145,100],
+ ['dx','Trái / phải',-40,40,0],['dy','Lên / xuống',-40,40,0],['depth','Chiều sâu',55,150,100]
+ ]){
+  const label=document.createElement('label'),input=document.createElement('input')
+  label.htmlFor='torso-'+k;label.innerHTML=name+'<output></output>'
+  Object.assign(input,{type:'range',id:label.htmlFor,min,max,defaultValue:String(start)})
+  panel.append(label,input);controls[k]=input
+  set(k,Number.isFinite(preferences[k])?preferences[k]:start)
+  input.oninput=()=>set(k,+input.value);input.onchange=save
+ }
+ const reset=document.createElement('button')
+ reset.textContent='Đặt lại vị trí và kích thước'
+ reset.onclick=()=>{for(const [k,input] of Object.entries(controls))set(k,+input.defaultValue);save()}
+ panel.append(reset)
+ let drag,span=0,length=0
+ canvas.addEventListener('pointerdown',e=>{
+  if(panel.hidden||!span)return
+  canvas.setPointerCapture(e.pointerId)
+  drag={...values(),id:e.pointerId,x:e.clientX,y:e.clientY}
+ })
+ canvas.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId||!span||panel.hidden)return
+  set('dx',drag.dx+100*(e.clientX-drag.x)/span)
+  set('dy',drag.dy+100*(e.clientY-drag.y)/length)
+ })
+ canvas.addEventListener('lostpointercapture',()=>{if(drag)save();drag=null})
+ return {values,measure:(w,h)=>{span=w;length=h}}
+}
+// Joint centres in the atlas coordinate frame (millimetres), relative to z=1.27 m.
+export function fitMatrix([a,b,c,d],v){
+ // Monocular depth has a different error scale from screen coordinates.
+ for(const p of [a,b,c,d])p.z*=.42
+ const top=a.clone().lerp(b,.5),bottom=c.clone().lerp(d,.5)
+ const up=top.clone().sub(bottom),across=b.clone().sub(a)
+ const hip=d.clone().sub(c)
+ const length=up.length(),span=across.length()
+ if(length<25||span<20||hip.length()<8)return
+ const height=length/523
+ const width=clamp(.84*span/345+.16*hip.length()/197,height*.72,height*1.35)
+ const side=across.normalize().lerp(hip.normalize(),.14).normalize()
+ const y=up.normalize(),z=new Vector3().crossVectors(side,y)
+ if(z.length()<.35)return
+ z.normalize()
+ const horizontal=side.clone().lerp(new Vector3().crossVectors(y,z),.5).normalize()
+ const origin=top.addScaledVector(y,-113*height*v.height/100).addScaledVector(z,4*width*v.depth/100)
+ origin.x+=v.dx*span/100;origin.y-=v.dy*length/100
+ origin.z=0
+ const matrix=new Matrix4().makeBasis(horizontal.multiplyScalar(-width*v.width/100),y.multiplyScalar(height*v.height/100),z.multiplyScalar(width*v.depth/100))
+ return {matrix:matrix.setPosition(origin),span,length}
+}

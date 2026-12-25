@@ -69,11 +69,11 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  catch(e){face.close();throw e}
  }
  function stop(message=''){
- running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
+ $('#torsoFit').hidden=true;running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
  video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null
  overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
  $('article').classList.remove('live');tags.replaceChildren()
- canvas.style.maskImage='';canvas.style.opacity=''
+ overlay.style.maskImage='';overlay.style.opacity='';canvas.style.maskImage='';canvas.style.opacity=''
  $('#region').disabled=false;button.textContent='Bật camera';state.hidden=!message;state.textContent=message
  $('#help').hidden=false;draw()
  }
@@ -111,10 +111,10 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(!pool)await fallback()
  if(id!==session)return
  rotate(false);orbit.enabled=false;setLive(true)
- back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
+ $('#torsoFit').hidden=!body.active;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
- let inputLimit=720,history=[],timestamp=0,frames=0,mark=performance.now()
+ let pendingRatio=0,inputLimit=720,history=[],timestamp=0,frames=0,mark=performance.now()
  async function frame(now){
  if(id!==session)return
  try{
@@ -144,8 +144,11 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  result??=pose.detectForVideo(input,now)
  const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
+ if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
  canvas.style.opacity=val('opacity')
+ if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
+ ctx.clearRect(0,0,w,H)
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
  timestamp=now;state.textContent=seen?'Vị trí nội tạng ước tính':'Lùi lại để thấy cả vai và hông'
  }else{
@@ -158,6 +161,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const [f,h]=result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
  const dt=Math.max(1,now-timestamp);timestamp=now
  history=smoothHands(history,h?.landmarks||[],dt)
+ if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
  paint(f,history,dt)
  }
@@ -168,8 +172,8 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const density=r.getPixelRatio()
  if(fps<17)inputLimit=Math.max(512,inputLimit-104)
  if(fps>27)inputLimit=Math.min(720,inputLimit+104)
- if(fps<17&&density>.8)r.setPixelRatio(Math.max(.8,density-.2))
- if(fps>27&&density<Math.min(devicePixelRatio,1.25))r.setPixelRatio(Math.min(density+.1,devicePixelRatio,1.25))
+ if(fps<17&&density>.8)pendingRatio=Math.max(.8,density-.2)
+ if(fps>27&&density<Math.min(devicePixelRatio,1.25))pendingRatio=Math.min(density+.1,devicePixelRatio,1.25)
  frames=0;mark=performance.now()
  }
  }
