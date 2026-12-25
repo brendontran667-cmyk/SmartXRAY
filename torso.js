@@ -52,7 +52,10 @@ export function fitMatrix([a,b,c,d],v,body=0){
  const unit=body||Math.hypot(a.x+b.x-c.x-d.x,a.y+b.y-c.y-d.y)/2/523
  for(const [p,q,width] of [[a,b,344],[c,d,196]]){
   const flat=Math.hypot(p.x-q.x,p.y-q.y),limit=Math.sqrt(Math.max(0,((body?.97:1.05)*width*unit)**2-flat**2)),gap=p.z-q.z
-  if(Math.abs(gap)>limit){const cut=(gap-Math.sign(gap)*limit)/2;p.z-=cut;q.z+=cut}
+  // With a known body size the missing width gives the angle. Detected depth lags behind
+  // a turn, so it only tells which side is in front.
+  const goal=body?limit*clamp(gap/(.3*width*unit),-1,1):clamp(gap,-limit,limit),cut=(gap-goal)/2
+  p.z-=cut;q.z+=cut
  }
  const top=a.clone().lerp(b,.5),bottom=c.clone().lerp(d,.5)
  const up=top.clone().sub(bottom),across=b.clone().sub(a)
@@ -168,8 +171,12 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
  for(const [i,j,width,y] of pairs){
   if(![i,j].every(k=>lm[k]?.visibility>.5&&inFrame(lm[k])))continue
   const a=point(lm[i]),b=point(lm[j])
-  const axis=b.clone().sub(a);axis.z=0
-  if(axis.length()<12)continue
+  const axis=b.clone().sub(a),deep=.8*Math.abs(axis.z);axis.z=0
+  // In profile the pair collapses on screen but still places the trunk. Falling back to
+  // another pair there would turn the model to face the camera.
+  const profile=body&&y!==undefined&&(j===12||j===24)&&Math.hypot(axis.length(),deep)>.5*width*body
+  if(axis.length()<12&&!profile)continue
+  if(axis.length()<1)axis.set(b.x<a.x?-1:1,0,0)
   const span=axis.length(),scale=y===undefined&&body||span/width
   const x=y===undefined?new Vector3(1,0,0):axis.normalize()
   const up=new Vector3(-x.y,x.x,0),center=a.lerp(b,.5)
@@ -192,7 +199,9 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
     // The neck keeps its length when the subject turns and the shoulder width shrinks.
     if(length>height*60){guide.add(neck.normalize()).normalize();if(!body)height=clamp(.75*length/189,scale,1.4*scale)}
    }
-   const angle=up.angleTo(guide),w=.65*(1-clamp((angle-.45)/.35,0,1))
+   // The shorter the pair looks, the less its slope says about which way is up.
+   const seen=body?clamp((span/(width*body)-.25)/.4,0,1):1
+   const angle=up.angleTo(guide),w=1+(.65*(1-clamp((angle-.45)/.35,0,1))-1)*(deep>span?seen:1)
    const axisUp=up.clone().lerp(guide,w).normalize(),side=new Vector3(axisUp.y,-axisUp.x,0)
    if(side.dot(x)<0)side.negate()
    const far=mid.clone().addScaledVector(axisUp,(top?-523:523)*height),half=(top?98:172)*scale

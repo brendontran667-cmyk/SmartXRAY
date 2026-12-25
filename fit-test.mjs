@@ -81,3 +81,24 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
  }
  console.log('Spine curve OK')
 }
+
+// Turning to profile: the shoulder pair collapses on screen, yet the trunk must stay
+// upright and keep turning instead of facing the camera again.
+{
+ const {partialFit}=await import('./torso.js'),{settle}=await import('./sizing.js'),{farSide,sideFade}=await import('./full.js')
+ const point=p=>new V((.5-p.x)*1000,(.5-p.y)*1000,-p.z*1000)
+ for(const sign of [1,-1])for(const yaw of [0,30,60,80,88,90,95])for(const slip of [-.012,0,.012]){
+  const a=sign*yaw*Math.PI/180,lm=[]
+  // Depth is understated and the shoulders are not quite level, as detected.
+  for(const [i,x,y] of [[11,172,slip],[12,-172,-slip],[7,60,-.27],[8,-60,-.27],[0,0,-.25]])lm[i]={x:.5+x*Math.cos(a)/1000,y:.5+y,z:.7*x*Math.sin(a)/1000,visibility:.9}
+  const fit=settle(lm,point,1),pose=partialFit(fit,point,defaults,true,'Vai',true,'',1)
+  assert.equal(pose?.pair,'11-12','the shoulders were dropped at '+yaw)
+  const x=new V().setFromMatrixColumn(pose.matrix,0).normalize(),y=new V().setFromMatrixColumn(pose.matrix,1).normalize()
+  assert(y.y>.97,'the trunk tips over at '+yaw)
+  const got=Math.atan2(-x.z,-x.x)*180/Math.PI
+  assert(Math.abs(got-sign*yaw)<(yaw?22:4),'turned '+got+' instead of '+sign*yaw)
+  const far=sideFade(farSide(pose.matrix,fit.map(p=>p&&point(p)),1),'girdle',sign>0?'l':'r'),near=sideFade(farSide(pose.matrix,[],1),'girdle',sign>0?'r':'l')
+  assert.equal(near,1);assert(yaw<=30?far===1:yaw>=80?far<.2:true)
+ }
+ console.log('Turning to profile OK')
+}

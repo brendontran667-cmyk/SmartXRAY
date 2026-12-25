@@ -8,6 +8,28 @@ export const LENGTH={arm:287,fore:248,thigh:428,leg:363}
 const WIDTH={arm:82,fore:88,thigh:155,leg:99},NECK=104
 const JOINTS={arm:[11,13],fore:[13,15],thigh:[23,25],leg:[25,27]}
 const usual={arm:1,fore:1,thigh:1,leg:1,neck:1}
+// How far a left-right pair is turned towards profile, 0 to 1, from detected depth.
+function turned(a,b){
+ const flat=Math.hypot(a.x-b.x,a.y-b.y),deep=.8*Math.abs(a.z-b.z)
+ return flat+deep>1?deep/Math.hypot(flat,deep):0
+}
+// Near profile both joints of a pair fall on almost the same spot and the detector guesses
+// which one is in front. Draw them closer together there, so that the model neither
+// spreads out of the body nor swings when the guess changes.
+export function settle(lm,point,unit){
+ if(!lm||!unit)return lm
+ let out=lm
+ for(const [i,j,width] of [[11,12,344],[23,24,196]]){
+  if(![i,j].every(k=>lm[k]?.visibility>.42&&inFrame(lm[k])))continue
+  const p=point(lm[i]),q=point(lm[j]),side=clamp((turned(p,q)-.6)/.3,0,1)
+  if(!side)continue
+  const t=clamp(Math.hypot(p.x-q.x,p.y-q.y)/(.45*width*unit),0,1),pull=side*(1-t*t*(3-2*t))
+  const x=(lm[i].x+lm[j].x)/2,y=(lm[i].y+lm[j].y)/2
+  if(out===lm)out=lm.slice()
+  for(const k of [i,j])out[k]={...lm[k],x:lm[k].x+(x-lm[k].x)*pull,y:lm[k].y+(y-lm[k].y)*pull}
+ }
+ return out
+}
 export function bodySizing(){
  let unit=0,quiet=0,girth,count,shift,target,last=null
  function reset(){unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null}
@@ -36,7 +58,10 @@ export function bodySizing(){
    if(!now){quiet+=dt;if(quiet>1500)reset();return}
    quiet=0
    // Slower downwards: a part that turns away looks smaller, a person rarely shrinks.
-   unit=unit?unit*Math.exp((Math.log(now/unit))*(1-Math.exp(-dt/(now>unit?350:1100)))):now
+   // In profile nearly every length is foreshortened, so the size is kept much longer.
+   const pair=[11,12].map(i=>lm[i]?.visibility>.5?point(lm[i]):null)
+   const away=pair[0]&&pair[1]?clamp((turned(...pair)-.45)/.35,0,1):0
+   unit=unit?unit*Math.exp((Math.log(now/unit))*(1-Math.exp(-dt/(now>unit?350:1100+6900*away)))):now
    if(outline&&outline!==last){
     last=outline
     const width=Math.abs(point({x:0,y:0,z:0}).x-point({x:1,y:0,z:0}).x)
