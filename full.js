@@ -131,38 +131,21 @@ function articulate(mesh,root,points,base,dt){
    group.add(mesh)
    return {mesh,end,start,length}
   })
+
   function update(data,material,selected){
-   group.visible=!!data&&!!material
+   const frames=data.frames||handJointFrames(T,bones,data)
+   group.visible=!!frames&&!!material
    if(!group.visible)return false
-   const pts=data.points,wrist=pts[0],middle=pts[9]
-   const lateral=pts[17].clone().sub(pts[5]),up=middle.clone().sub(wrist)
-   const width=lateral.length(),height=up.length()
-   if(width<2||height<2){group.visible=false;return false}
-   lateral.normalize();up.normalize()
-   const normal=new V().crossVectors(lateral,up).normalize()
-   if(normal.lengthSq()<.5){group.visible=false;return false}
-   const unit=.55*height/94+.45*width/68
    let count=0
-   for(const {mesh,end,start,length} of parts){
-    mesh.visible=selected===null||selected===end
+   for(let i=0;i<parts.length;i++){
+    const {mesh,end}=parts[i],frame=frames[i]
+    mesh.visible=!!frame&&(selected===null||selected===end)
     if(!mesh.visible)continue
-    const A=pts[start].clone(),B=pts[end].clone()
-    // Start non-thumb metacarpals at the distal carpal row, spread across the palm.
-    if(start===0)A.lerp(B,.16).addScaledVector(B.clone().sub(middle),.23)
-    if([4,8,12,16,20].includes(end))B.lerp(A,.09)
-    const d=B.clone().sub(A),len=d.length()
-    if(!Number.isFinite(len)||len<1){mesh.visible=false;continue}
-    const y=d.normalize(),x=lateral.clone().addScaledVector(y,-lateral.dot(y))
-    if(x.lengthSq()<.005)x.crossVectors(y,normal)
-    if(x.lengthSq()<.005){mesh.visible=false;continue}
-    x.normalize()
-    const z=new V().crossVectors(x,y).normalize()
+    const {A,B,x,y,z,segmentScale,thickness}=frame
     mesh.material=material
     mesh.position.copy(A).lerp(B,.5)
     mesh.quaternion.setFromRotationMatrix(new M().makeBasis(x,y,z))
-    const segmentScale=len/length
-    const thickness=Math.max(unit*.60,Math.min(unit*1.28,segmentScale))
-    mesh.scale.set(thickness*.93,segmentScale*.96,thickness*.93)
+    mesh.scale.set(thickness,segmentScale*.96,thickness)
     count++
    }
    group.visible=count>0
@@ -171,11 +154,127 @@ function articulate(mesh,root,points,base,dt){
   return {group,update,hide(){group.visible=false}}
  }
 
+
+ // One joint frame is used by the bone render and by the soft-tissue palette.
+ function handJointFrames(T,bones,data){
+  const V=T.Vector3,pts=data.points,wrist=pts[0],middle=pts[9]
+  const lateral=pts[17].clone().sub(pts[5]),up=middle.clone().sub(wrist)
+  const width=lateral.length(),height=up.length()
+  if(width<2||height<2)return null
+  lateral.normalize();up.normalize()
+  const normal=new V().crossVectors(lateral,up).normalize()
+  if(normal.lengthSq()<.5)return null
+  const unit=.55*height/94+.45*width/68
+  return bones.map(([end,start,,,length])=>{
+   const A=pts[start].clone(),B=pts[end].clone()
+   if(start===0)A.lerp(B,.16).addScaledVector(B.clone().sub(middle),.23)
+   if([4,8,12,16,20].includes(end))B.lerp(A,.09)
+   const d=B.clone().sub(A),len=d.length()
+   if(!Number.isFinite(len)||len<1)return null
+   const y=d.normalize(),x=lateral.clone().addScaledVector(y,-lateral.dot(y))
+   if(x.lengthSq()<.005)x.crossVectors(y,normal)
+   if(x.lengthSq()<.005)return null
+   x.normalize()
+   const z=new V().crossVectors(x,y).normalize(),segmentScale=len/length
+   const thickness=Math.max(unit*.60,Math.min(unit*1.28,segmentScale))*.93
+   return {end,A,B,x,y,z,len,thickness,segmentScale}
+  })
+ }
+ function buildHandRest(T,bones,side,labels,parts){
+  const V=T.Vector3,M=T.Matrix4,centers=new Map(),geos=new Map()
+  const wrist=new V(side==='r'?-263:263,-411,17)
+  labels.forEach((name,i)=>{
+   const end=handBoneEnd(name)
+   if(end===null)return
+   const attr=parts[i].attributes.position,c=new V(),v=new V()
+   for(let j=0;j<attr.count;j++)c.add(v.fromBufferAttribute(attr,j))
+   c.divideScalar(Math.max(1,attr.count));centers.set(end,c);geos.set(end,attr)
+  })
+  if(centers.size!==bones.length)return null
+  const lateral=centers.get(17).clone().sub(centers.get(5)).normalize()
+  const joints=bones.map(([end,start])=>{
+   const c=centers.get(end),attr=geos.get(end),prev=centers.get(start)||wrist
+   const outward=c.clone().sub(prev).normalize(),axis=outward.clone(),v=new V()
+   // Principal direction of each original atlas bone (not a generic hand).
+   for(let iter=0;iter<8;iter++){
+    const next=new V(),step=Math.max(1,Math.floor(attr.count/384))
+    for(let j=0;j<attr.count;j+=step){v.fromBufferAttribute(attr,j).sub(c);next.addScaledVector(v,v.dot(axis))}
+    if(next.lengthSq()<1e-8)break
+    axis.copy(next.normalize())
+   }
+   if(axis.dot(outward)<0)axis.negate()
+   let lo=Infinity,hi=-Infinity
+   for(let j=0;j<attr.count;j++){const d=v.fromBufferAttribute(attr,j).sub(c).dot(axis);lo=Math.min(lo,d);hi=Math.max(hi,d)}
+   const A=c.clone().addScaledVector(axis,lo),B=c.clone().addScaledVector(axis,hi),length=hi-lo
+   const x=lateral.clone().addScaledVector(axis,-lateral.dot(axis))
+   if(x.lengthSq()<.001)x.crossVectors(axis,new V(0,0,1))
+   if(x.lengthSq()<.001)x.crossVectors(axis,new V(0,1,0))
+   x.normalize()
+   const z=new V().crossVectors(x,axis).normalize()
+   const inverse=new M().makeBasis(x,axis,z).setPosition(A.clone().lerp(B,.5)).invert()
+   return {A,B,length,inverse}
+  })
+  if(joints.some(j=>!Number.isFinite(j.length)||j.length<.01))return null
+  const palm=centers.get(5).clone().add(centers.get(9)).add(centers.get(13)).add(centers.get(17)).multiplyScalar(.25)
+  const unit=Math.max(12,wrist.distanceTo(palm))
+  return {joints,wrist,palm,unit}
+ }
+ function handPalette(T,rest,frames,root,previous){
+  if(!rest||!frames)return null
+  const M=T.Matrix4,V=T.Vector3,local=root.clone().invert()
+  const matrices=previous?.length===20?previous:Array.from({length:20},()=>new M())
+  for(let i=0;i<19;i++){
+   const frame=frames[i],joint=rest.joints[i]
+   if(!frame){matrices[i].identity();continue}
+   const {A,B,x,y,z,len,thickness}=frame
+   // Identical axes and joint endpoints to the bone rig, expressed in atlas-local space.
+   matrices[i].copy(local).multiply(new M().makeBasis(x.clone().multiplyScalar(thickness),y.clone().multiplyScalar(len*.96/joint.length),z.clone().multiplyScalar(thickness)).setPosition(A.clone().lerp(B,.5))).multiply(joint.inverse)
+  }
+  matrices[19].identity()
+  return matrices
+ }
+ function bindHandWeights(T,geometry,rest,rigid){
+  const attr=geometry.attributes.position,indices=new Float32Array(attr.count*4),weights=new Float32Array(attr.count*4)
+  const segments=rest.joints.concat([{A:rest.wrist,B:rest.palm}]).map(({A,B})=>{const dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z;return {x:A.x,y:A.y,z:A.z,dx,dy,dz,den:Math.max(1e-8,dx*dx+dy*dy+dz*dz)}})
+  const sigma=Math.max(4,rest.unit*.12),variance=2*sigma*sigma,best=new Float64Array(4),ids=new Uint8Array(4)
+  for(let k=0;k<attr.count;k++){
+   if(rigid){indices[k*4]=19;weights[k*4]=1;continue}
+   const x=attr.getX(k),y=attr.getY(k),z=attr.getZ(k);best.fill(Infinity);ids.fill(19)
+   for(let j=0;j<segments.length;j++){
+    const s=segments[j],a=x-s.x,b=y-s.y,c=z-s.z,t=Math.max(0,Math.min(1,(a*s.dx+b*s.dy+c*s.dz)/s.den))
+    const d=(a-t*s.dx)**2+(b-t*s.dy)**2+(c-t*s.dz)**2
+    for(let i=0;i<4;i++)if(d<best[i]){for(let v=3;v>i;v--){best[v]=best[v-1];ids[v]=ids[v-1]}best[i]=d;ids[i]=j;break}
+   }
+   let total=0
+   for(let i=0;i<4;i++){const w=Math.exp(-(best[i]-best[0])/variance);indices[k*4+i]=ids[i];weights[k*4+i]=w;total+=w}
+   for(let i=0;i<4;i++)weights[k*4+i]/=total
+  }
+  geometry.setAttribute('handJoint',new T.BufferAttribute(indices,4))
+  geometry.setAttribute('handWeight',new T.BufferAttribute(weights,4))
+ }
+export function applyHandDeformation(T,mesh,skin,rigid=false){
+  if(!skin){if(mesh.userData.handSkin)mesh.userData.handSkin.enabled.value=0;return}
+  let state=mesh.userData.handSkin
+  if(!state){
+   // Clone only the material; keep the existing layer opacity/color uniforms shared.
+   const original=mesh.material,material=original.clone()
+   state={enabled:{value:1},matrices:{value:skin.matrices},rest:null,rigid}
+   material.uniforms={...original.uniforms,handSkinActive:state.enabled,handMatrices:state.matrices}
+   material.vertexShader='attribute vec4 handJoint; attribute vec4 handWeight; uniform float handSkinActive; uniform mat4 handMatrices[20];\n'+material.vertexShader
+    .replace(/void main\s*\(\s*\)\s*\{/, 'void main(){mat4 handM=mat4(1.0);if(handSkinActive>0.5){handM=handWeight.x*handMatrices[int(handJoint.x)]+handWeight.y*handMatrices[int(handJoint.y)]+handWeight.z*handMatrices[int(handJoint.z)]+handWeight.w*handMatrices[int(handJoint.w)];}')
+    .replace(/vec4\(position,\s*1\.\)/g,'(handM*vec4(position,1.))')
+    .replace(/normalMatrix\s*\*\s*normal/g,'normalMatrix*mat3(handM)*normal')
+   mesh.material=material;mesh.userData.handSkin=state;mesh.frustumCulled=false
+  }
+  if(state.rest!==skin.rest||state.rigid!==rigid){bindHandWeights(T,mesh.geometry,skin.rest,rigid);state.rest=skin.rest;state.rigid=rigid}
+  state.matrices.value=skin.matrices;state.enabled.value=1
+ }
+
 export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
  const controls=document.querySelector('#whole'),menu=document.querySelector('#wholeView')
- const checks={},entries=[]
+ const checks={},entries=[],handRest={},handMatrices={}
  const find=document.querySelector('#findPart'),matches=document.querySelector('#matchPart')
  function clear(){find.value='';matches.hidden=true;matches.replaceChildren()}
  find.oninput=()=>{
@@ -195,6 +294,7 @@ export function wholeBody(head,torso,material,update,warp){
   for(const [k,input] of Object.entries(checks))input.checked=k===entry.mesh.userData.key
  }
  function register(mesh,labels,parts,low){
+  if(mesh.userData.key==='hand')handRest[mesh.userData.side]=buildHandRest(T,fingerBones,mesh.userData.side,labels,parts)
   let start=0,offset=0
   labels.forEach((name,i)=>{
    const count=parts[i].index.count,small=low[i].index.count
@@ -301,6 +401,14 @@ export function wholeBody(head,torso,material,update,warp){
   handRig?.hide()
   const picked=matches.value?entries[+matches.value]:null
   let rigVisible=false
+  const frames=partial==='hand'&&root&&handData?handJointFrames(T,fingerBones,handData):null
+  if(frames)handData.frames=frames
+  const rest=frames&&handRest[handData.side]
+  const matrices=rest?handPalette(T,rest,frames,root,handMatrices[handData.side]):null
+  if(matrices)handMatrices[handData.side]=matrices
+  const skin=matrices?{rest,matrices,side:handData.side}:null
+  anchor.userData.handWarp=skin
+  anchor.userData.handWarpRequired=partial==='hand'
   const points=root?lm.map(p=>p.visibility>.32?point(p):null):[]
   if(root){
    const z=points[11]&&points[12]?(points[11].z+points[12].z)/2:points.find(Boolean)?.z||0
@@ -332,6 +440,8 @@ export function wholeBody(head,torso,material,update,warp){
      else{const carpal=entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null);m.geometry.setDrawRange(0,carpal.reduce((sum,e)=>sum+e.small,0))}
     }else if(partial!=='hand')m.geometry.setDrawRange(single?picked.offset:0,single?picked.small:Infinity)
    }
+   if(partial==='hand'&&key==='handM'&&!skin)m.visible=false
+   if(key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?skin:null,key==='wrist');m.material.depthWrite=base.material.depthWrite}
    if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
