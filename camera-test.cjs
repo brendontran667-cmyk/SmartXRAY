@@ -15,7 +15,6 @@ await p.addInitScript(src=>{
  }
 },['face','hand'].map(n=>'data:image/jpeg;base64,'+fs.readFileSync('/tmp/'+n+'.jpg').toString('base64')))
 await p.goto(process.env.URL||'http://localhost:3100/')
-await p.click('#camera')
 await p.waitForFunction(()=>document.querySelector('#state').textContent.includes('bàn tay'),null,{timeout:45000})
 console.log(await p.innerText('#state'))
 for(const id of ['#eyes','#lips']){

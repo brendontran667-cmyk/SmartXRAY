@@ -1,8 +1,4 @@
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
-export function mouthAngle(gap,score,rest=2){
- const travel=clamp((gap-rest)*.86,0,42)
- return clamp(Math.asin(travel/82)*.78+.22*clamp((score-.025)*1.2)*.52,0,.56)
-}
 export function rig(T,eye){
  const V=T.Vector3,pivot=new V(0,-23,5),axis=new V(1,0,0)
  const moving=[],muscles=[]

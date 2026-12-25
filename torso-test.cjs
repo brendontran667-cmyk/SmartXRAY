@@ -15,6 +15,7 @@ await p.addInitScript(src=>{
  }
 },['pose'].map(n=>'data:image/jpeg;base64,'+fs.readFileSync('/tmp/'+n+'.jpg').toString('base64')))
 await p.goto(process.env.URL||'http://localhost:3100/')
+await p.waitForFunction(()=>document.querySelector('#camera').textContent==='Tắt camera',null,{timeout:60000});await p.click('#camera')
 
 p.setDefaultTimeout(90000)
 await p.waitForSelector('[data-region]:enabled')

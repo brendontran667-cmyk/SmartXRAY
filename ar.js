@@ -1,6 +1,6 @@
-import {jawProfile,sculptJaw} from './jaw.js'
+import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,smoothHands} from './tracking.js'
-import {rig,trace,mouthAngle} from './expression.js'
+import {rig,trace} from './expression.js'
 import bones from './bones.js'
 export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive}){
  const $=s=>document.querySelector(s),video=$('video'),button=$('#camera'),state=$('#state'),ring=$('#ring'),mode=$('#mode'),fit=$('#fit'),tags=$('#tags')
@@ -13,7 +13,13 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const arMaterials=mats.map(m=>{
   const material=m.clone()
   material.uniforms.crown={value:1}
-  material.vertexShader='uniform float crown;'+material.vertexShader.replace('vec4(position,1.)','vec4(position.x,position.y+max(position.y+9.,0.)*(crown-1.),position.z,1.)')
+  material.uniforms.bite={value:0}
+  material.uniforms.chinShift={value:0}
+  material.vertexShader='uniform float crown,bite,chinShift;'+material.vertexShader.replace('vec4(position,1.)',`vec4(position.x,
+   position.y+max(position.y+9.,0.)*(crown-1.)
+   +bite*smoothstep(24.,73.,-position.y)*(1.-smoothstep(76.,103.44,-position.y))*smoothstep(10.,65.,position.z)
+   +chinShift*smoothstep(79.,103.44,-position.y)*smoothstep(30.,67.,position.z),
+   position.z,1.)`)
   material.fragmentShader=material.fragmentShader.replace('.48+.38*key+1.3*rim','.065+.18*key+1.7*rim').replace('if(x)color+=rim*(ink+.37);','if(x){color=mix(ink*.30,ink*1.25,key)*(.4+.6*shade)+rim*(ink+vec3(.78));}')
   return material
  })
@@ -22,6 +28,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const back=$('#back')
  const layers=[0,1,2].map(i=>scene.children.find(m=>m.userData.layer===i))
  const overlay=$('#expression'),ctx=overlay.getContext('2d')
+ let lastFace=-Infinity,opening=null
  let neutral=null,locked=false,calibrating=0
  $('#calibrate').onclick=()=>{calibrating=8;locked=false}
  const brainPink=new T.Color('#ff819e'),boneBlue=new T.Color('#b3d4ff'),ivory=new T.Color('#ffe8c9')
@@ -196,6 +203,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  }
  }
  window.addEventListener('pagehide',()=>stop())
+ button.click()
  function paint(f,h,dt){
  const w=canvas.clientWidth,H=canvas.clientHeight,vw=video.videoWidth,vh=video.videoHeight
  const scale=Math.max(w/vw,H/vh),W=vw*scale,B=vh*scale
@@ -218,6 +226,10 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  for(const k of ['x','ink','brightness','strength'])handMaterial.uniforms[k].value=arMaterials[0].uniforms[k].value
  handMaterial.uniforms.ink.value=ivory;handMaterial.uniforms.strength.value*=1.65
  if(lm&&matrix){
+ const now=performance.now()
+ if(!head.visible)opening=null
+ if(!head.visible&&now-lastFace>900){neutral=null;locked=false;opening=null}
+ lastFace=now
  const P=lm.map(point)
  const scores=Object.fromEntries((f.faceBlendshapes?.[0]?.categories||[]).map(c=>[c.categoryName,c.score]))
  const score=k=>scores[k]||0
@@ -233,14 +245,16 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const gap=Math.max(0,local(P[13]).y-local(P[14]).y)
  const closed=gap<5&&score('jawOpen')<.13
  const width=T.MathUtils.clamp(P[234].distanceTo(P[454])/unit/148,.86,1.15)
- const height=T.MathUtils.clamp((-local(P[152]).y-4-Math.max(0,gap-2)*.8)/95,.88,1.32)
+ const chin=-local(P[152]).y
+ const height=T.MathUtils.clamp((chin-5-Math.max(0,gap-2)*.54)/94.44,.8,1.35)
+ const bite=T.MathUtils.clamp(64+(local(P[13]).y+local(P[14]).y)*.5/height,-7,7)
  const crown=T.MathUtils.clamp((local(P[10]).y+39)/109,.86,1.16)
  const frontal=Math.abs(q.y)<.21&&Math.abs(q.x)<.22
  const profile=frontal&&closed?jawProfile(P,local,width,height):{jawWidth:1.32,jawDrop:7}
- if(!neutral)neutral={width,height,crown,rest:2,...profile}
+ if(!neutral)neutral={width,height,crown,bite:closed?bite:0,rest:closed?gap:2,...profile}
  if(closed&&!locked&&frontal){
   const mix=calibrating?1/(9-calibrating):.08
-  for(const [k,v] of Object.entries({width,height,crown,rest:gap,...profile}))neutral[k]+=(v-neutral[k])*mix
+  for(const [k,v] of Object.entries({width,height,crown,bite,rest:gap,...profile}))neutral[k]+=(v-neutral[k])*mix
   if(calibrating>0){calibrating--;locked=calibrating===0}
  }
  $('#calibrate').textContent=locked?'Đã căn · Căn lại':calibrating?'Nhìn thẳng, khép miệng…':'Căn theo mặt tôi'
@@ -252,10 +266,17 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  head.scale.lerp(new V(val('width')*neutral.width,val('height')*neutral.height,val('depth')).multiplyScalar(unit*val('size')),sizeGain)
  center=[head.position.x/w,1-head.position.y/H]
  eye.children.forEach(m=>m.visible=layers[m.userData.layer].visible)
+ const target=solveOpening((gap-neutral.rest)/neutral.height,(chin-5)/neutral.height-94.44,neutral.bite)
+ if(!opening)opening=target
+ const gain=1-Math.exp(-dt/30)
+ opening.angle+=(target.angle-opening.angle)*gain
+ opening.chinShift+=(target.chinShift-opening.chinShift)*gain
  for(const [i,m] of arMaterials.entries()){
+  m.uniforms.bite.value=neutral.bite
+  m.uniforms.chinShift.value=opening.chinShift
   m.uniforms.crown.value=neutral.crown/neutral.height
  }
- const angle=mouthAngle(gap,score('jawOpen'),neutral.rest)
+ const angle=opening.angle
  shapeJaw(T.MathUtils.clamp(neutral.jawWidth*val('jawWidth'),.85,1.85),neutral.jawDrop+Number(controls.jawDrop.value))
  faceRig.animate(angle,score)
  if(!net.solo)trace(ctx,P,score,$('#eyes').checked,$('#lips').checked)
