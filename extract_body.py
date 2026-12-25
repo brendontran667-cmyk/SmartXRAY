@@ -5,8 +5,22 @@ groups=[
 ['Trachea','Right main bronchus','Left main bronchus'],
 ['Liver','Gallbladder'],['Stomach'],['Pancreas'],['Spleen'],['Diaphragm']]
 with bpy.data.libraries.load('/tmp/z.blend') as (a,b):
- groups[0]+=[n for n in a.objects if n.endswith((' rib.r',' rib.l')) and ('ligament' not in n)]
+ groups[0]+=[n for n in a.objects if n.endswith((' rib.r',' rib.l')) and ('ligament' not in n) and not n.startswith('Costal cartilage')]
  groups[2]+=[n for n in a.objects if n.endswith(('lobe of left lung','lobe of right lung'))]
+ def paired(*names):
+  return [name+side for name in names for side in ('.r','.l')]
+ groups.extend([
+  paired('Clavicle','Scapula'),
+  [n for n in a.objects if n.startswith(('Vertebra T','Vertebra L','Intervertebral disc T','Intervertebral disc L'))],
+  [n for n in a.objects if n.startswith('Costal cartilage of ') and n.endswith(('.l','.r'))],
+  ['Left renal artery','Right renal artery','Left renal vein','Right renal vein'],['Duodenum','Jejunum'],
+  ['Ascending colon','Transverse colon','Descending colon','Sigmoid colon','Vermiform appendix'],
+  paired('Kidney','Suprarenal gland','Renal pelvis','Ureter'),
+  paired('External intercostal muscles','Internal intercostal muscles'),
+  paired('Clavicular head of pectoralis major muscle','Sternocostal head of pectoralis major muscle','(Abdominal part of pectoralis major muscle)','Pectoralis minor muscle'),
+  paired('Rectus abdominis muscle'),
+  ['Bile duct','Pancreatic duct']
+ ])
  b.objects=sum(groups,[])
 data=[]
 for o in b.objects:

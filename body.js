@@ -1,22 +1,43 @@
+import {label,presets} from './anatomy.js'
 import {torsoFit,fitMatrix} from './torso.js'
 import * as T from 'three'
-const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành']
-const colors=['#e4d8bb','#be434b','#e68887','#9b4445','#f19a87','#fac375','#994564','#bc6662']
+const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
+const colors=['#e4d8bb','#be434b','#e68887','#9b4445','#f19a87','#fac375','#994564','#bc6662','#ead8b5','#e7d7bd','#9bcaca','#df4550','#ec9a83','#c57467','#a84447','#b44f48','#bf5046','#c95850','#96b550']
 export function bodyViewer(material,update){
  const scene=new T.Scene(),group=new T.Group(),controls=document.querySelector('#organs')
  scene.add(group)
  let ready,active=false
+ const system=document.querySelector('#system'),focus=document.querySelector('#structure')
+ presets.forEach(([title],i)=>system.add(new Option(title,i)))
+ const sections=[]
+ function select(ids){
+  inputs.forEach((a,j)=>a.checked=ids.includes(j))
+  focus.value=''
+  system.value=String(presets.findIndex(([,list])=>list.length===ids.length&&list.every(k=>ids.includes(k))))
+ }
+ system.oninput=()=>select(presets[Number(system.value)][1])
+ focus.oninput=()=>{
+  const id=focus.value
+  if(!id)return select(presets[0][1])
+  select([group.children[Number(id)].userData.layer])
+  focus.value=id
+ }
  const inputs=parts.map((name,i)=>{
   const row=document.createElement('div')
   row.className='part'
   row.innerHTML='<label><i style="--c:'+colors[i]+'"></i>'+name+'<input type="checkbox" checked></label><button title="Xem riêng '+name+'">Xem riêng</button>'
+  const section=document.createElement('optgroup')
+  section.label=name
+  sections.push(section)
+  focus.append(section)
   controls.append(row)
-  row.querySelector('button').onclick=()=>{inputs.forEach((a,j)=>a.checked=j===i);update()}
+  row.querySelector('input').oninput=()=>{focus.value='';system.value='-1'}
+  row.querySelector('button').onclick=()=>{select([i]);update()}
   return row.querySelector('input')
  })
- document.querySelector('#all').onclick=()=>{inputs.forEach(a=>a.checked=true);update()}
+ document.querySelector('#all').onclick=()=>{select(inputs.map((_,i)=>i));update()}
  async function load(){
-  const response=await fetch('./body.bin')
+  const response=await fetch('./body.bin?v=2')
   if(!response.ok)throw Error('body.bin')
   const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   let p=0
@@ -24,30 +45,33 @@ export function bodyViewer(material,update){
   while(p<raw.byteLength){
    const [i,l,n,f]=new Uint32Array(read(16)),name=new TextDecoder().decode(read(l))
    const g=new T.BufferGeometry()
-   g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(n*6)),a=>a/100),3))
+   g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(n*6)),a=>a/50),3))
    g.setIndex(new T.BufferAttribute(new Uint16Array(read(f*2)),1))
    g.setAttribute('ao',new T.BufferAttribute(new Uint8Array(read(n)),1,true))
    g.computeVertexNormals()
    const m=material.clone()
-   m.uniforms.tissueType.value=i===0?0:1
+   m.uniforms.tissueType.value=[0,8,9,10].includes(i)?0:[7,15,16,17].includes(i)?2:1
    m.side=T.FrontSide
-   m.uniforms.ink.value.set(/vena cava|pulmonary artery|Pulmonary trunk/.test(name)?'#547cb8':name==='Gallbladder'?'#719c75':/bronchus|Trachea/.test(name)?'#dec1a7':colors[i])
+   m.uniforms.ink.value.set(/renal vein|vena cava|pulmonary artery|Pulmonary trunk/.test(name)?'#547cb8':/Intervertebral/.test(name)?'#91b4bf':/Suprarenal/.test(name)?'#f8bc63':/Ureter|Renal pelvis|Pancreatic duct/.test(name)?'#efd7ab':name==='Gallbladder'?'#719c75':/bronchus|Trachea/.test(name)?'#dec1a7':colors[i])
    const mesh=new T.Mesh(g,m)
-   mesh.renderOrder=[9,2,5,6,4,1,3,7][i]
-   mesh.userData.layer=i;mesh.name=parts[i]+' · '+name
+   mesh.renderOrder=[9,2,5,6,4,1,3,7,9,0,9,3,5,6,2,10,11,11,7][i]
+   mesh.userData.layer=i;mesh.name=label(name)
+   sections[i].append(new Option(mesh.name,String(group.children.length)))
    group.add(mesh)
   }
  }
  function sync(x,alpha,light){
+  const chosen=focus.value?group.children[Number(focus.value)]:null
   const count=inputs.filter(a=>a.checked).length
   const box=new T.Box3()
   for(const m of group.children){
    const i=m.userData.layer,u=m.material.uniforms
-   m.visible=inputs[i].checked
+   m.visible=inputs[i].checked&&(!chosen||chosen===m)
    if(!m.visible&&!document.querySelector("#networks input:checked"))continue
    u.x.value=x;u.brightness.value=light
-   u.strength.value=alpha*(count>1&&i===0?.44:1)
-   m.material.depthWrite=!x||i!==0
+   const outer=[0,8,10,15,16,17].includes(i)
+   u.strength.value=alpha*(count>1&&outer?.44:1)
+   m.material.depthWrite=!x||!outer
    if(!m.geometry.boundingBox)m.geometry.computeBoundingBox()
    box.union(m.geometry.boundingBox)
   }
@@ -90,5 +114,5 @@ export function bodyViewer(material,update){
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
- return {scene,group,sync,track,get active(){return active},set active(v){active=v},load:()=>ready??=load().catch(e=>{group.clear();ready=null;throw e})}
+ return {scene,group,sync,track,reset:()=>select(presets[0][1]),get active(){return active},set active(v){active=v},load:()=>ready??=load().catch(e=>{group.clear();sections.forEach(s=>s.replaceChildren());ready=null;throw e})}
 }

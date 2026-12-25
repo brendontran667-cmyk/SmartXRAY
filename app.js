@@ -146,7 +146,7 @@ async function start(){
  $('#minus').onclick=()=>zoom(1.15);$('#plus').onclick=()=>zoom(.87)
  function rotate(on){orbit.autoRotate=on;cancelAnimationFrame(animation);if(on){lastTick=performance.now();animation=requestAnimationFrame(tick)}else settle();spin.classList.toggle('on',on);spin.textContent=on?'Ⅱ Tạm dừng':'↻ Tự xoay'}
  spin.onclick=()=>rotate(!orbit.autoRotate)
- $('#reset').onclick=()=>{net.reset();rotate(false);orbit.reset();if(body.active)document.querySelectorAll('#organs input').forEach(a=>a.checked=true);for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=region.value!=='brain'
+ $('#reset').onclick=()=>{net.reset();rotate(false);orbit.reset();if(body.active)body.reset();for(const a of layers)a.checked=a.defaultChecked;alpha.value=65;light.value=100;x=region.value!=='brain'
  if(!x){layers[0].checked=false;layers[1].checked=true;orbit.target.set(0,19,0);cam.position.set(369,107,140);orbit.update()}
  update()}
  orbit.addEventListener('change',motion)
