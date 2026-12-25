@@ -6,7 +6,9 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 
 async function start(){
  const $=s=>document.querySelector(s),canvas=$('#model'),tip=$('#tip')
- const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+ const mobile=matchMedia('(max-width:720px)').matches||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+ const r=new T.WebGLRenderer({canvas,alpha:true,antialias:!mobile,powerPreference:mobile?'low-power':'high-performance'})
+ r.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:2))
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(32,1,1,2000)
  cam.position.set(228,26,523)
  const orbit=new OrbitControls(cam,canvas)
@@ -206,7 +208,7 @@ async function start(){
  new ResizeObserver(()=>{
  const w=canvas.clientWidth,h=canvas.clientHeight
  cam.aspect=w/h;cam.fov=Math.max(32,2*Math.atan(.24/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()
- r.setPixelRatio(Math.min(devicePixelRatio,live?1.25:2));r.setSize(w,h,false);draw()
+ r.setPixelRatio(Math.min(devicePixelRatio,mobile||live?1.25:2));r.setSize(w,h,false);draw()
  }).observe(canvas)
  update()
  setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;high=false;if(!on)settle();r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
