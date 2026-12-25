@@ -4611,7 +4611,17 @@ grid.innerHTML="";
 const list=isDept?depts.filter(d=>d[0].toLowerCase().includes(search.value.toLowerCase())):current[3].map((n,i)=>[n,"Mở vùng giải phẫu",["◎","◉","◇","⌘","◌","✚"][i%6]]);
 list.forEach(item=>{const b=document.createElement("button");b.innerHTML='<span class="ico">'+item[2]+'</span><strong>'+item[0]+'</strong><small>'+item[1]+'</small>';b.onclick=()=>{if(isDept){current=item;$("#clinicCurrent").textContent=item[0];lookup=false;step="area";render()}else openRegion(item[0])};grid.append(b)});}
 async function openRegion(name){
- if(document.querySelector("article.live"))$("#camera").click();
+ const camera=$("#camera");
+ if(document.querySelector("article.live"))camera.click();
+ window.smartXrayRegionLabel=name;
+ const tip=$("#tip");
+ if(tip){tip.classList.add("busy");tip.textContent="Đang chuẩn bị vùng "+name+"…"}
+ let pending=null;
+ if(navigator.mediaDevices?.getUserMedia){
+  pending=navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:720}},audio:false});
+  pending.catch(()=>{});
+  window.smartXrayPendingStream=pending;
+ }
  gate.hidden=true;
  const n=name.toLowerCase();
  let mode="full";
@@ -4648,8 +4658,8 @@ async function openRegion(name){
    } else {const all=[...menu.options].find(o=>o.text==="Toàn thân");if(all){menu.value=all.value;menu.dispatchEvent(new Event("input",{bubbles:true}));}}
   }
  }
- const tip=$("#tip");
- if(tip)tip.textContent="Đã chọn "+name+" · Bật camera để căn lớp X-Ray vào vùng này.";
+ if(tip){tip.textContent="Đang bật camera và căn vùng "+name+"…";tip.classList.add("busy")}
+ camera.click();
 }
 $("#clinicOther").onclick=()=>{step="dept";lookup=true;search.value="";gate.hidden=false;render()};
 $("#clinicBack").onclick=()=>{step="dept";render()};
