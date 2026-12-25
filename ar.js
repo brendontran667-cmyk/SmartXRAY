@@ -45,7 +45,17 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   }
   return group
  })
- fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
+ const handTissue=arMaterials[2].clone()
+handTissue.uniforms.strength.value=.38
+const handDetails=[0,1].map(()=>{
+ const group=new T.Group();world.add(group)
+ const make=(material,order)=>{const mesh=new T.Mesh(new T.SphereGeometry(1,14,10),material);mesh.renderOrder=order;group.add(mesh);return mesh}
+ const carpals=Array.from({length:8},()=>make(handMaterial,5))
+ const forearm=Array.from({length:2},()=>make(handMaterial,5))
+ const muscles=Array.from({length:6},()=>make(handTissue,4))
+ return {group,carpals,forearm,muscles}
+})
+fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const controls={}
  for(const [key,title,min,max,initial] of [
  ['opacity','Độ đậm lớp phủ',10,100,56],['radius','Bán kính vùng soi',10,75,41],['edge','Mờ viền',0,60,9],
@@ -296,7 +306,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(!net.solo)trace(ctx,P,score,$('#eyes').checked,$('#lips').checked)
  head.updateMatrixWorld(true)
  for(const [layer,name,x,y,z] of [[0,'Xương trán',-32,28,80],[0,'Hàm dưới',10,-91,77],[1,'Não',16,68,28],[2,'Cơ thái dương',68,10,12]]){
- if(eye.children.some(m=>m.visible&&m.userData.layer===layer))notes.push([name,eye.localToWorld(name==="Hàm dưới"?faceRig.jawPoint(new V(x,y,z)):new V(x,y,z))])
+ if(!window.smartXrayHandMode&&eye.children.some(m=>m.visible&&m.userData.layer===layer))notes.push([name,eye.localToWorld(name==="Hàm dưới"?faceRig.jawPoint(new V(x,y,z)):new V(x,y,z))])
  }
  }
  head.visible=!!(lm&&matrix)&&!window.smartXrayHandMode
@@ -317,7 +327,43 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const y=d.normalize(),x=new V().crossVectors(y,palm)
  if(x.lengthSq()>.002){x.normalize();m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,new V().crossVectors(x,y)))}
  }
- notes.push(['Xương bàn tay',P[9]],['Đốt ngón trỏ',P[7]])
+ if(window.smartXrayHandMode)notes.push(['Bàn tay · cổ tay · cơ',P[9]]);else notes.push(['Xương bàn tay',P[9]],['Đốt ngón trỏ',P[7]])
+ })
+ handDetails.forEach((detail,i)=>{
+  const landmarks=h[i]
+  detail.group.visible=!!landmarks&&($('#hands').checked||window.smartXrayHandMode)
+  if(!detail.group.visible)return
+  const P=landmarks.map(point),wrist=P[0],middle=P[9]
+  const transverse=P[5].clone().sub(P[17]),width=transverse.length()
+  const longitudinal=middle.clone().sub(wrist),length=longitudinal.length()
+  if(width<4||length<4)return
+  const x=transverse.normalize(),y=longitudinal.normalize(),z=new V().crossVectors(x,y).normalize()
+  const rotation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
+  detail.carpals.forEach((mesh,j)=>{
+   const row=j<4?0:1,col=j%4
+   mesh.position.copy(wrist).addScaledVector(y,length*(.12+row*.14)).addScaledVector(x,(col-1.5)*width*.17)
+   mesh.position.z+=350;mesh.quaternion.copy(rotation)
+   mesh.scale.set(width*.075,length*.085,width*.065)
+  })
+  detail.forearm.forEach((mesh,j)=>{
+   const offset=(j===0?-1:1)*width*.13
+   const a=wrist.clone().addScaledVector(y,-length*.04).addScaledVector(x,offset)
+   const b=wrist.clone().addScaledVector(y,-length*.62).addScaledVector(x,offset*.82)
+   const d=b.clone().sub(a)
+   mesh.position.copy(a).lerp(b,.5);mesh.position.z+=350
+   mesh.quaternion.copy(rotation);mesh.scale.set(width*.052,d.length()*.53,width*.052)
+  })
+  const palmStart=wrist.clone().lerp(middle,.32)
+  const musclePairs=[
+   [wrist.clone().lerp(P[1],.35),P[2]],
+   [wrist.clone().lerp(P[17],.35),P[17]],
+   [palmStart,P[5]],[palmStart,P[9]],[palmStart,P[13]],[palmStart,P[17]]
+  ]
+  detail.muscles.forEach((mesh,j)=>{
+   const [a,b]=musclePairs[j],d=b.clone().sub(a)
+   mesh.position.copy(a).lerp(b,.5);mesh.position.z+=352
+   mesh.quaternion.copy(rotation);mesh.scale.set(width*(j<2?.095:.038),d.length()*(j<2?.42:.46),width*(j<2?.075:.032))
+  })
  })
  const finger=mode.value==='finger'
  if(finger&&h.length){const p=point(h[0][8]);center=[p.x/w,1-p.y/H]}
