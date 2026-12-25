@@ -179,3 +179,5 @@ Khi thay đổi docs/tracker.js hoặc docs/outline.js, tăng số phiên bản 
 Khi người dùng đứng nghiêng, hai vai (hoặc hai hông) gần như chồng lên nhau trên ảnh. Độ dốc của đoạn nối rất ngắn này không còn cho biết hướng thẳng đứng, nên torso.js lấy hướng đứng từ cổ và phương thẳng đứng, còn góc xoay lấy từ bề rộng bị thiếu so với kích cỡ cơ thể đã biết. Độ sâu của MediaPipe chỉ dùng để biết bên nào ở phía trước.
 
 settle trong sizing.js kéo hai khớp lại gần nhau khi gần nghiêng hẳn, vì lúc đó bộ nhận diện chỉ đoán vị trí từng bên. farSide trong full.js làm mờ vai, tay và chân ở phía bị thân che. Tay hoặc chân đưa ra khỏi thân vẫn hiện rõ, và khi chọn riêng một bên thì bên đó không bị mờ. Kiểm tra bằng node fit-test.mjs.
+
+Khi hai hông nằm trong khung hình, cột sống đi theo đường nối giữa hai vai và giữa hai hông. Khi hông ra khỏi khung, hướng cuối cùng được nhớ thêm vài giây. sizing.js nhớ bên nào đang ở phía trước để mô hình không quay ngược khi bộ nhận diện nhầm trước sau trong chốc lát. trunkGlide trong torso.js biến các thay đổi đột ngột của phép khớp thành một chuyển động ngắn, còn chuyển động bình thường không bị trễ.

@@ -102,3 +102,26 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
  }
  console.log('Turning to profile OK')
 }
+
+// Turning back and forth: neither hips at the edge of the picture nor a detector that
+// briefly swaps front and back may make the spine jump.
+{
+ const {partialFit,trunkGlide}=await import('./torso.js'),{bodySizing}=await import('./sizing.js')
+ const point=p=>new V((.5-p.x)*640,(.5-p.y)*640,-p.z*640),size=bodySizing(),glide=trunkGlide(),memory={age:0}
+ let last=null,pair,worst=0,off=0
+ for(let t=0;t<12000;t+=33){
+  const a=80*Math.sin(t/3000*2*Math.PI)*Math.PI/180,slot=Math.floor(t/330),lm=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0}))
+  const at=(x,y,z)=>{const X=x*Math.cos(a)+z*Math.sin(a),Z=-x*Math.sin(a)+z*Math.cos(a);return {x:.5+(X+.12*y)*.5/640,y:.4-y*.5/640,z:-Z*.5/640,visibility:.9}}
+  for(const [i,...p] of [[7,72,302,-12],[8,-72,302,-12],[0,0,300,90],[11,172,113,0],[12,-172,113,0]])lm[i]=at(...p)
+  if(slot%3)for(const [i,x] of [[23,98],[24,-98]])lm[i]=at(x,-410,0)
+  if(slot%4===1)[lm[11].z,lm[12].z]=[lm[12].z,lm[11].z]
+  size.update(lm,point,null,33);memory.age+=33
+  const pose=partialFit(size.settle(lm,point,33),point,defaults,true,'Cột sống',true,pair,size.unit,memory)
+  pair=pose.pair;glide.apply(pose.matrix,pose.pivot,33,pose.mode)
+  const now=[113,-150,-400].map(y=>{const p=at(0,y,0);return new V(0,y,0).applyMatrix4(pose.matrix).sub(point(p)).setZ(0)})
+  if(t>1500){worst=Math.max(worst,...now.map((p,i)=>p.distanceTo(last[i])));off=Math.max(off,...now.map(p=>p.length()))}
+  last=now
+ }
+ assert(worst<12,'the spine jumps '+worst.toFixed(1)+' px in one frame');assert(off<45,'the spine is '+off.toFixed(1)+' px off')
+ console.log('Spine while turning OK, largest step',worst.toFixed(1),'px, largest error',off.toFixed(1),'px')
+}
