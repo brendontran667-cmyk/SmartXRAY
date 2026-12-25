@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import {stabilizer,handTracker} from './stabilizer.js'
+const W=640,H=480,p=(x,y=.5,visibility=1)=>({x,y,z:0,visibility})
+const body=set=>Array.from({length:33},(_,i)=>set[i]||null)
+// A weak detection cannot start a track, but keeps an existing one.
+{
+ const s=stabilizer(33)
+ s.observe(body({25:p(.4,.5,.45)}),0,W,H);assert.equal(s.sample(0)[25],null)
+ s.observe(body({25:p(.4,.5,.8)}),100,W,H);assert(s.sample(100)[25])
+ s.observe(body({25:p(.4,.5,.4)}),200,W,H);assert(!s.sample(200)[25].held)
+}
+// Short gaps are invisible, long ones fade and then end, also at 4 detections per second.
+for(const step of [40,250]){
+ const s=stabilizer(33)
+ let t=0
+ for(;t<3000;t+=step){s.observe(body({25:p(.4)}),t,W,H);s.sample(t)}
+ const end=t-step
+ assert.equal(s.sample(end+step*1.9)[25].fade,1)
+ const fades=[]
+ for(let dt=step*2;dt<1300;dt+=20)fades.push(s.sample(end+dt)[25]?.fade??0)
+ assert(fades.some(f=>f>.1&&f<.9)&&fades.at(-1)===0)
+ assert(fades.every((f,i)=>!i||f<=fades[i-1]))
+}
+// Noise shrinks at rest, also on a slow device; motion is followed.
+for(const step of [50,200]){
+ const s=stabilizer(33)
+ let seed=5,raw=0,out=0,n=0
+ for(let t=0;t<20000;t+=step){
+  seed=seed*16807%2147483647
+  const e=(seed/2147483647-.5)*.012
+  s.observe(body({25:p(.4+e)}),t,W,H)
+  const x=s.sample(t)[25].x
+  if(t>2000){raw+=e*e;out+=(x-.4)**2;n++}
+ }
+ assert(Math.sqrt(out/raw)<.75,'noise not reduced at '+step)
+ for(let t=20000;t<21000;t+=step)s.observe(body({25:p(.4+(t-20000)*.0003)}),t,W,H)
+ assert(Math.abs(s.sample(21000)[25].x-.7)<.05)
+}
+// One wild landmark is ignored; a real jump is accepted at the second detection.
+{
+ const s=stabilizer(33)
+ for(let t=0;t<500;t+=50){s.observe(body({25:p(.4)}),t,W,H);s.sample(t)}
+ s.observe(body({25:p(.8)}),500,W,H);assert(Math.abs(s.sample(500)[25].x-.4)<.01)
+ s.observe(body({25:p(.8)}),550,W,H);for(let t=550;t<900;t+=50){s.observe(body({25:p(.8)}),t,W,H);s.sample(t)}
+ assert(Math.abs(s.sample(900)[25].x-.8)<.03)
+}
+// Briefly exchanged legs stay on their side; a lasting exchange is followed.
+{
+ const legs=flip=>body(Object.fromEntries([23,25,27].flatMap((k,i)=>[[k+flip,p(.35,.4+i*.2)],[k+1-flip,p(.6,.4+i*.2)]])))
+ const s=stabilizer(33,{sides:true})
+ let t=0
+ for(;t<500;t+=50){s.observe(legs(0),t,W,H);s.sample(t)}
+ for(;t<750;t+=50){s.observe(legs(1),t,W,H);assert(Math.abs(s.sample(t)[25].x-.35)<.02)}
+ for(;t<2500;t+=50){s.observe(legs(1),t,W,H);s.sample(t)}
+ assert(Math.abs(s.sample(t)[25].x-.6)<.02)
+}
+// Hand identity and side survive reordering, a wrong label and a cropped fingertip.
+{
+ const hand=(x,tip=.2)=>Array.from({length:21},(_,i)=>({x,y:i===12?tip:.5+i*.01,z:0}))
+ const left=[{categoryName:'Left',score:.9}],right=[{categoryName:'Right',score:.9}]
+ const h=handTracker()
+ h.observe({landmarks:[hand(.3)],handednesses:[left]},0,W,H);h.sample(0)
+ h.observe({landmarks:[hand(.8),hand(.3)],handednesses:[left,right]},50,W,H)
+ let r=h.sample(50);assert(Math.abs(r.hand[9].x-.3)<.01);assert.equal(r.side,'l')
+ h.observe({landmarks:[hand(.3,-.05)],handednesses:[left]},100,W,H);assert(h.sample(100).hand)
+ for(let t=150;t<1000;t+=50){h.observe({landmarks:[hand(.3)],handednesses:[right]},t,W,H);r=h.sample(t)}
+ assert.equal(r.side,'r')
+ h.observe({landmarks:[]},1050,W,H);assert(h.sample(1050).hand)
+ assert.equal(h.sample(3000).hand,null)
+}
+console.log('Stabilizer OK')

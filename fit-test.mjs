@@ -27,8 +27,8 @@ import {partialFit} from './torso.js'
 const point=p=>new V(p.x*500,p.y*500,0)
 for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
  const lm=[]
- lm[a]={x:.25,y:.4,visibility:.95}
- lm[b]={x:.75,y:.48,visibility:.95}
+ lm[a]={x:.25,y:.4,z:0,visibility:.95}
+ lm[b]={x:.75,y:.48,z:0,visibility:.95}
  assert(partialFit(lm,point,defaults,true)?.matrix.elements.every(Number.isFinite))
  lm[b].visibility=.1
  assert.equal(partialFit(lm,point,defaults,true),undefined)

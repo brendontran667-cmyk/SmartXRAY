@@ -4,17 +4,6 @@ export function response(error,dt,tolerance=1.5){
  const ratio=error/tolerance
  return Math.max(1-Math.exp(-dt*(.014+.003*ratio*ratio)),1-1/Math.max(1,ratio))
 }
-export function smoothPose(current,history,dt,w,h){
- if(!history||history.length!==current.length||dt>160)return current
- return current.map((p,i)=>{
-  const old=history[i]
-  if(!p||!old||Math.min(p.visibility??1,old.visibility??1)<.42)return p
-  const dx=p.x-old.x,dy=p.y-old.y,dz=p.z-old.z
-  if(![dx,dy,dz].every(Number.isFinite))return p
-  const k=response(Math.hypot(dx*w,dy*h),dt,Math.max(1.6,Math.min(w,h)*.004))
-  return {...p,x:old.x+k*dx,y:old.y+k*dy,z:old.z+dz*response(Math.abs(dz*w),dt,9)}
- })
-}
 // Fit a similarity transform using pair hypotheses and a consensus refit.
 export function similarity(src,dst){
  const ids=src.map((_,i)=>i).filter(i=>dst[i])

@@ -1,4 +1,4 @@
-import {continuity} from './continuity.js'
+import {stabilizer,handTracker,inFrame} from './stabilizer.js'
 import {response} from './motion.js'
 import {scanner} from './scan.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
@@ -71,8 +71,8 @@ import bones from './bones.js'
   })
   return mapped
  }
- function jointValid(spec,points,w,h){
-  if(!points||points.length!==spec.ids.length||points.some(p=>!p||![p.x,p.y,p.z].every(Number.isFinite)||p.x<.012||p.x>.988||p.y<.012||p.y>.988))return false
+ function jointValid(spec,points,w,h,margin=-.012){
+  if(!points||points.length!==spec.ids.length||points.some(p=>!inFrame(p,margin)))return false
   return spec.links.every(([a,b])=>Math.hypot((points[a].x-points[b].x)*w,(points[a].y-points[b].y)*h)>(spec.ids[b]===29?3:9))
  }
 
@@ -226,7 +226,7 @@ import bones from './bones.js'
     if(manual)return null
     if(points&&flowReady&&now-lastPose<75)return null
     // Search in blocks so that consecutive acquisition frames share coordinates.
-    if(!points&&(!candidate||now-candidate.time>450))attempt++
+    if(!points&&(!candidate||now-candidate.time>1000))attempt++
     if(Math.floor((attempt-1)/8)%2===1){
      const w=Math.round(input.width*1.65),h=Math.round(input.height*1.65)
      if(pad.width!==w||pad.height!==h){pad.width=w;pad.height=h}
@@ -238,7 +238,7 @@ import bones from './bones.js'
    },
    track(result,input,now){
     const img=jointImage(input,frameCanvas);frameCanvas=img.canvas
-    let detected=null,detectedSide='',best=-Infinity
+    let detected=null,detectedSide='',best=-Infinity,missed=false
     if(!manual&&result){
      const lm=result.landmarks?.[0]
      for(const s of ['l','r']){
@@ -247,12 +247,12 @@ import bones from './bones.js'
        const p=lm?.[id+off];if(!p||Math.min(p.visibility??0,p.presence??1)<(points ? .41 : .57))return null
        return transform?{...p,x:(p.x*transform.w-transform.x)/transform.iw,y:(p.y*transform.h-transform.y)/transform.ih,z:p.z*transform.w/transform.iw}:p
       })
-      if(!jointValid(spec,pts,img.w,img.h))continue
+      if(!jointValid(spec,pts,img.w,img.h,.1))continue
       const score=pts.reduce((a,p)=>a+p.visibility,0)- (points?pts.reduce((a,p,i)=>a+Math.hypot(p.x-points[i].x,p.y-points[i].y),0)*3:0)
       if(score>best){best=score;detected=pts;detectedSide=s}
      }
     }
-    const flow=points&&previous&&now-lastFrame<220?jointFlow(previous,img,points):null
+    const flow=points&&previous&&now-lastFrame<450?jointFlow(previous,img,points):null
     const goodFlow=jointValid(spec,flow,img.w,img.h)&&spec.links.every(([a,b])=>{
      const dist=(p)=>Math.hypot((p[a].x-p[b].x)*img.w,(p[a].y-p[b].y)*img.h)
      const ratio=dist(flow)/dist(points);return ratio>.65&&ratio<1.55
@@ -264,26 +264,21 @@ import bones from './bones.js'
     // Require two coherent AI observations for acquisition/reacquisition. A
     // single hallucinated landmark set must not attach the anatomy.
     if(detected&&!points){
-     const consistent=candidate&&candidate.side===detectedSide&&now-candidate.time<450&&detected.every((p,i)=>Math.hypot((p.x-candidate.pts[i].x)*img.w,(p.y-candidate.pts[i].y)*img.h)<Math.max(img.w,img.h)*.14)
+     const consistent=candidate&&candidate.side===detectedSide&&now-candidate.time<1000&&detected.every((p,i)=>Math.hypot((p.x-candidate.pts[i].x)*img.w,(p.y-candidate.pts[i].y)*img.h)<Math.max(img.w,img.h)*.14)
      candidate={side:detectedSide,time:now,pts:detected}
      if(!consistent)detected=null
     }
     if(detected){
      candidate=null
-     points=detected.map((p,i)=>{
-      const old=goodFlow?flow[i]:points?.[i]
-      if(!old||detectedSide!==lockedSide)return p
-      const speed=Math.hypot((p.x-old.x)*img.w,(p.y-old.y)*img.h)/Math.max(img.w,img.h)
-      const gain=Math.min(.95,Math.max(.52,.52+speed*6))
-      return {...p,x:old.x+(p.x-old.x)*gain,y:old.y+(p.y-old.y)*gain,z:old.z+(p.z-old.z)*gain}
-     })
+     points=detected
      lockedSide=detectedSide;lastPose=now;status=result?.specialist?'AI khớp chuyên biệt · tự động (2D)':'AI toàn thân dự phòng · tự động'
-    }else if(goodFlow&&(manual||now-lastPose<450)){points=flow;status=manual?'Theo dõi theo mốc · ước tính 2D':'Theo dõi chuyển động cục bộ'}
-    else if(points&&now-lastPose<170){flowReady=false}
+    }else if(goodFlow&&(manual||now-lastPose<900)){points=flow;status=manual?'Theo dõi theo mốc · ước tính 2D':'Theo dõi chuyển động cục bộ'}
+    else if(points&&now-lastPose<900)missed=true
     else if(points&&!previous){status='Đang khóa mốc theo hình ảnh…'}
-    else if(!taps){points=null;lockedSide='';if(manual){manual=false;action.textContent='Đặt mốc';status='Mất mốc. Chạm Đặt mốc hoặc giữ camera ổn định'}else status=candidate&&now-candidate.time<450?'Đang xác nhận khớp…':specialist?'AI khớp: chưa nhận diện đủ điểm. Giữ vùng khớp trong khung':'Chưa đủ mốc. Đưa khớp vào khung hoặc chọn Đặt mốc'}
+    else if(!taps){points=null;lockedSide='';if(manual){manual=false;action.textContent='Đặt mốc';status='Mất mốc. Chạm Đặt mốc hoặc giữ camera ổn định'}else status=candidate&&now-candidate.time<1000?'Đang xác nhận khớp…':specialist?'AI khớp: chưa nhận diện đủ điểm. Giữ vùng khớp trong khung':'Chưa đủ mốc. Đưa khớp vào khung hoặc chọn Đặt mốc'}
     previous=img;lastFrame=now
-    if(!points||taps)return {landmarks:[],localRegion:true}
+    // Report the miss; the stabilizer decides how long to hold and fade.
+    if(!points||missed||taps)return {landmarks:[],localRegion:true}
     const landmarks=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0})),offset=lockedSide==='r'?1:0
     points.forEach((p,i)=>landmarks[spec.ids[i]+offset]={...p,visibility:Math.max(.7,p.visibility)})
     return {landmarks:[landmarks],localRegion:true}
@@ -322,7 +317,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   return material
  })
  for(const m of eye.children)m.material=arMaterials[m.userData.layer]
- let shapeJaw,faceRig,geometryReady,running,detailPool
+ let shapeJaw,faceRig,geometryReady,running
  const back=$('#back')
  const layers=[0,1,2].map(i=>scene.children.find(m=>m.userData.layer===i))
  const overlay=$('#expression'),ctx=overlay.getContext('2d')
@@ -393,7 +388,6 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  let manual=false
  window.endTrauma=()=>{if(active)stop()}
  function stop(message=''){
- detailPool?.close();detailPool=null
  scan.stop();panel.hidden=true;manual=false
  toggle.textContent='◎ Quét tự do';toggle.setAttribute('aria-pressed','false')
  video.style.transform=video.style.objectFit=''
@@ -470,18 +464,130 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
- if(body.full&&!localJoint&&!handOnly&&!window.endTrauma){
-  parallel(['face','hand']).then(worker=>{
-   if(session!==id)worker.close()
-   else detailPool=worker
-  }).catch(console.warn)
- }
- const stable=continuity()
- let pendingRatio=0,inputLimit=localJoint?640:800,history=[],timestamp=0,frames=0,mark=performance.now()
+ const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true})
+ let shadow=0,busy=false,shownAt=0,latency=0,recent=[],ceiling=Math.min(devicePixelRatio,1.25)
+ let pendingRatio=0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
  function schedule(){
   if(id!==session)return
-  if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(frame)
-  else requestAnimationFrame(frame)
+  const next=live?liveFrame:frame
+  if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(next)
+  else requestAnimationFrame(next)
+ }
+ const fail=e=>{if(id!==session)return;console.error(e);stop('Lỗi theo dõi. Hãy bật lại camera.')}
+ // Detection runs at its own pace. Every video frame is shown with the pose
+ // estimated for that moment, so a slow detector no longer freezes the picture.
+ function grab(){
+  const vw=video.videoWidth,vh=video.videoHeight,ratio=Math.min(1,inputLimit/Math.max(vw,vh))
+  const iw=Math.round(vw*ratio),ih=Math.round(vh*ratio)
+  if(input.width!==iw||input.height!==ih){input.width=iw;input.height=ih}
+  small.filter=exposureFilter;small.drawImage(video,0,0,iw,ih);small.filter='none'
+  if(++exposureTick%5)return
+  probeCtx.drawImage(video,0,0,32,24)
+  const pixels=probeCtx.getImageData(0,0,32,24).data
+  let dark=0
+  for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)dark++
+  shadow+=(dark/(pixels.length/4)-shadow)*.2
+  // Hysteresis: toggling the exposure moves every landmark slightly.
+  if(shadow>.36)exposureFilter='brightness(1.28) contrast(1.06)'
+  else if(shadow<.26)exposureFilter='none'
+ }
+ async function detect(now){
+  const w=input.width,h=input.height
+  if(handOnly){
+   let result
+   if(pool)try{[result]=await pool.run(input,now,true)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
+   if(id!==session)return
+   if(!result){
+    const detector=await handFallback()
+    if(id!==session)return
+    result=detector.detectForVideo(input,now)
+   }
+   tracker.observe(result,now,w,h)
+   return
+  }
+  const specialty=localJoint?await localJoint.infer(input,now):null
+  if(id!==session)return
+  if(specialty?.handled&&pose){pose.close();pose=null;running=null}
+  if(!specialty?.handled&&!pose){await localPose();if(id!==session){pose.close();return}running=pose}
+  const poseInput=specialty?.handled?null:localJoint?localJoint.prepare(input,now):input
+  let result=specialty?.result
+  if(poseInput&&pose.run){
+   try{[result]=await pose.run(poseInput,now,false)}
+   catch(e){
+    if(id!==session)return
+    pose.close();await localPose()
+    if(id!==session){pose.close();return}
+    running=pose
+   }
+  }
+  if(id!==session)return
+  if(poseInput)result??=pose.detectForVideo(poseInput,now)
+  if(localJoint)result=localJoint.track(result,input,now)
+  tracker.observe(result?.landmarks?.[0],now,w,h)
+ }
+ // Show the picture slightly late, by at most 180 ms, so that the detector has already
+ // seen it or a neighbour. This keeps the model on the body during motion.
+ function delayed(now){
+  const vw=video.videoWidth,vh=video.videoHeight
+  const item=recent.length>7?recent.shift():{canvas:document.createElement('canvas')}
+  const c=item.canvas
+  if(c.width!==vw||c.height!==vh){c.width=vw;c.height=vh}
+  c.getContext('2d',{alpha:false}).drawImage(video,0,0);item.time=now;recent.push(item)
+  const due=now-Math.min(180,latency)
+  return recent.findLast(f=>f.time<=due&&f.time>=shownAt)||recent.find(f=>f.time>=shownAt)
+ }
+ function present(shot){
+  const now=shot.time,vw=shot.canvas.width,vh=shot.canvas.height,w=canvas.clientWidth,H=canvas.clientHeight
+  if(!w||!H)return
+  const k=(body.full?Math.min:Math.max)(w/vw,H/vh),dt=Math.max(1,now-shownAt)
+  shownAt=now
+  if(back.width!==vw||back.height!==vh){back.width=vw;back.height=vh}
+  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
+  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
+  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
+  const point=p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k)
+  preview.drawImage(shot.canvas,0,0)
+  canvas.style.opacity=val('opacity')
+  ctx.clearRect(0,0,w,H)
+  if(handOnly){
+   const {hand,side,fade,held}=tracker.sample(now)
+   const seen=body.trackHand(hand,side,point,r,cam,dt,net,{fade,held})
+   tags.replaceChildren();ring.hidden=true
+   overlay.style.maskImage='none';overlay.style.opacity='1'
+   state.textContent=seen?'Đang theo dõi từng khớp bàn tay':'Đưa toàn bộ bàn tay vào khung'
+   return
+  }
+  const points=tracker.sample(now)
+  const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint}
+  const seen=body.track(result,cam,point,r,dt,net)
+  localJoint?.draw(ctx,w,H,vw,vh,k)
+  state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
+ }
+ function adapt(){
+  frames++
+  const elapsed=performance.now()-mark
+  if(frames<4||elapsed<1000)return
+  const fps=frames*1000/elapsed,density=r.getPixelRatio()
+  $('#rate').textContent=Math.round(fps)+' fps'
+  // Remember the density that was too slow, otherwise sharpness keeps pulsing.
+  if(fps<20&&density>.8){pendingRatio=Math.max(.8,density-.2);ceiling=pendingRatio}
+  else if(fps>27&&density<ceiling)pendingRatio=Math.min(density+.1,ceiling)
+  frames=0;mark=performance.now()
+ }
+ function liveFrame(now){
+  if(id!==session)return
+  try{
+   if(video.readyState>=2&&video.currentTime!==last){
+    last=video.currentTime
+    if(!busy){
+     busy=true;grab()
+     const started=performance.now()
+     detect(now).then(()=>{latency+=(performance.now()-started-latency)*.15}).catch(fail).finally(()=>{busy=false})
+    }
+    present(delayed(now));adapt()
+   }
+   schedule()
+  }catch(e){fail(e)}
  }
  async function frame(now){
  if(id!==session)return
@@ -497,80 +603,18 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
  }
  capture.drawImage(video,0,0);if(++exposureTick%5===0){probeCtx.drawImage(raw,0,0,32,24);const pixels=probeCtx.getImageData(0,0,32,24).data;let shadows=0;for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)shadows++;const ratio=shadows/(pixels.length/4);exposureFilter=ratio>.38?'brightness(1.28) contrast(1.06)':ratio>.2?'brightness(1.14) contrast(1.03)':'none'}small.filter=exposureFilter;small.drawImage(raw,0,0,input.width,input.height);small.filter='none'
- if((pose||localJoint)&&!handOnly){
- const details=detailPool?.run(input,now,true).catch(()=>{if(id===session){detailPool?.close();detailPool=null}})
- let specialty=localJoint?await localJoint.infer(input,now):null
- if(id!==session)return
- if(specialty?.handled&&pose){pose.close();pose=null;running=null}
- if(!specialty?.handled&&!pose){await localPose();if(id!==session){pose.close();return}running=pose}
- let result=specialty?.result,poseInput=specialty?.handled?null:localJoint?localJoint.prepare(input,now):input
- if(poseInput&&pose.run){
-  try{[result]=await pose.run(poseInput,now,false)}
-  catch(e){
-   if(id!==session)return
-   pose.close();await localPose()
-   if(id!==session){pose.close();return}
-   running=pose
-  }
- }
- if(id!==session)return
- if(poseInput)result??=pose.detectForVideo(poseInput,now)
- if(details){
-  const pair=await details
-  if(id!==session)return
-  if(pair&&result){
-   history=smoothHands(history,pair[1].landmarks||[],Math.max(1,now-timestamp))
-   result.details={face:pair[0],hands:history}
-  }
- }
- if(localJoint)result=localJoint.track(result,input,now)
- const current=result?.landmarks?.[0],dt=Math.max(1,now-timestamp)
- if(!localJoint){
-  const tracked=stable.pose(current,now,dt,vw,vh)
-  result={...result,landmarks:tracked?[tracked]:[]}
- }
- const w=canvas.clientWidth,H=canvas.clientHeight,k=(body.full?Math.min:Math.max)(w/vw,H/vh)
- cam.right=w;cam.top=H;cam.updateProjectionMatrix()
- if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
- preview.drawImage(raw,0,0)
- canvas.style.opacity=val('opacity')
- if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
- ctx.clearRect(0,0,w,H)
- const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
- localJoint?.draw(ctx,w,H,vw,vh,k)
- timestamp=now;state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp'+(result.details?.fitted||''):'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
- }else{
- const trackHands=handOnly||$('#hands').checked||mode.value==='finger'
+ const trackHands=$('#hands').checked||mode.value==='finger'
  let result
  if(pool)try{result=await pool.run(input,now,trackHands)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
  if(id!==session)return
- const [face,hand]=result?[]:handOnly?[null,await handFallback()]:await fallback()
+ const [face,hand]=result?[]:await fallback()
  if(id!==session)return
- const [f,h]=handOnly?(result?[null,result[0]]:[null,hand.detectForVideo(input,now)]):result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
+ const [f,h]=result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
  const dt=Math.max(1,now-timestamp);timestamp=now
- if(!handOnly)history=smoothHands(history,h?.landmarks||[],dt)
- if(handOnly){
-  const w=canvas.clientWidth,H=canvas.clientHeight,k=(body.full?Math.min:Math.max)(w/vw,H/vh)
-  const {hand,side}=stable.hand(h,now,dt)
-  const point=p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k)
-  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
-  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
-  preview.drawImage(raw,0,0);canvas.style.opacity=val('opacity')
-  const seen=body.trackHand(hand,side,point,r,cam,dt,net)
-  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
-  ctx.clearRect(0,0,w,H);tags.replaceChildren();ring.hidden=true
-  canvas.style.maskImage='none';overlay.style.maskImage='none';overlay.style.opacity='1'
-  if(hand&&!seen){
-   ctx.fillStyle='#8deaff'
-   for(const lm of hand){const p=point(lm);if(Number.isFinite(p.x)&&Number.isFinite(p.y)){ctx.beginPath();ctx.arc(p.x,H-p.y,3,0,Math.PI*2);ctx.fill()}}
-  }
-  state.textContent=seen?'Đang theo dõi từng khớp bàn tay':hand?'Đã nhận diện 21 điểm tay · chưa hiện lớp 3D':'Đưa toàn bộ bàn tay vào khung'
- }else{
+ history=smoothHands(history,h?.landmarks||[],dt)
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
  paint(f,history,dt)
- }
- }
  frames++
  if(frames>=4&&performance.now()-mark>1000){
  const fps=frames*1000/(performance.now()-mark)
