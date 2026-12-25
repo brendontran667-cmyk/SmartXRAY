@@ -464,6 +464,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
+ let outline=null
  const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true})
  let shadow=0,busy=false,shownAt=0,latency=0,recent=[],ceiling=Math.min(devicePixelRatio,1.25)
  let pendingRatio=0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
@@ -522,6 +523,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   }
   if(id!==session)return
   if(poseInput)result??=pose.detectForVideo(poseInput,now)
+  outline=poseInput===input?result?.outline:null
   if(localJoint)result=localJoint.track(result,input,now)
   tracker.observe(result?.landmarks?.[0],now,w,h)
  }
@@ -559,7 +561,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
    return
   }
   const points=tracker.sample(now)
-  const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint}
+  const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint,outline}
   const seen=body.track(result,cam,point,r,dt,net)
   localJoint?.draw(ctx,w,H,vw,vh,k)
   state.textContent=localJoint?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')

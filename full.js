@@ -10,13 +10,13 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const regions={
  shoulder:'Dây chằng và đĩa khớp vai',elbow:'Dây chằng khuỷu',wrist:'Dây chằng cổ tay',pelvic:'Dây chằng hông',knee:'Dây chằng gối',cartilage:'Sụn chêm gối',ankle:'Dây chằng cổ chân và bàn chân',
- girdle:'Đai vai',sacrum:'Xương cùng và cụt',pecs:'Cơ ngực',trap:'Cơ thang',glute:'Cơ mông',
+ girdle:'Đai vai',sacrum:'Xương cùng và cụt',pecs:'Cơ ngực',sternum:'Xương ức',trap:'Cơ thang',glute:'Cơ mông',
  cuff:'Cơ sâu vùng vai',handM:'Cơ bàn tay',footM:'Cơ bàn chân',
  head:'Hộp sọ',brain:'Não',face:'Cơ mặt',neck:'Đốt sống cổ',chest:'Lồng ngực và cột sống',hip:'Khung chậu',
  arm:'Cánh tay',fore:'Cẳng tay',hand:'Bàn tay',thigh:'Đùi',leg:'Cẳng chân',foot:'Bàn chân',
  organs:'Nội tạng',core:'Cơ thân mình',back:'Cơ lưng và cổ',armM:'Cơ cánh tay',foreM:'Cơ cẳng tay',thighM:'Cơ đùi',legM:'Cơ cẳng chân'
 }
-const bone='head neck chest girdle hip sacrum arm fore hand thigh leg foot'
+const bone='head neck chest girdle sternum hip sacrum arm fore hand thigh leg foot'
 const ligaments='shoulder elbow wrist pelvic knee cartilage ankle'
 const muscle='pecs trap glute cuff handM footM face core back armM foreM thighM legM'
 const views=[
@@ -26,10 +26,10 @@ const views=[
  ['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],['Chi dưới','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
  ['Cột sống và lưng','neck chest sacrum back trap glute'],['Ngực và bụng','chest girdle organs core back pecs trap'],
  ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg thighM legM knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','leg foot legM footM ankle'],['Hệ cơ',muscle],
- ["Cánh tay","arm armM"],["Cẳng tay","fore foreM"],["Khớp khuỷu","arm fore armM foreM elbow"],["Vai","arm armM cuff shoulder girdle pecs trap"],["Đùi","thigh thighM"],["Cẳng chân","leg legM"],["Khớp hông","hip sacrum thigh thighM glute pelvic"],["Bàn chân","foot footM ankle"]
+ ["Cánh tay","arm armM"],["Cẳng tay","fore foreM"],["Khớp khuỷu","arm fore armM foreM elbow"],["Vai","arm armM cuff shoulder girdle sternum pecs trap"],["Đùi","thigh thighM"],["Cẳng chân","leg legM"],["Khớp hông","hip sacrum thigh thighM glute pelvic"],["Bàn chân","foot footM ankle"]
 ]
 async function readLOD(){
- const res=await fetch('./trauma-ar.bin?v=2')
+ const res=await fetch('./trauma-ar.bin?v=3')
  if(!res.ok)throw Error('full-ar.bin')
  const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let p=0
@@ -292,30 +292,59 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
 
 
  // One rigid transform per visible anatomical segment, shared by every layer.
- function limbSegment(T,spec,side,root,points,heelRest){
-  const V=T.Vector3,M=T.Matrix4,offset=side==='r'?1:0
+ function limbSegment(T,spec,side,base,points,heelRest,unit,parent){
+  const V=T.Vector3,M=T.Matrix4,Q=T.Quaternion,offset=side==='r'?1:0
   const [start,end,a,b]=spec,from=points[start+offset],to=points[end+offset]
   if(!from||!to)return null
-  const rest=p=>new V(offset?-p[0]:p[0],p[1],p[2]).applyMatrix4(root)
-  const origin=rest(a),axis=rest(b).sub(origin),dest=to.clone().sub(from)
-  const length=axis.length(),target=dest.length()
+  const rest=p=>new V(offset?-p[0]:p[0],p[1],p[2])
+  const origin=rest(a),axis=rest(b).sub(origin).applyMatrix4(base),dest=to.clone().sub(from)
+  // A bone keeps its length. What is missing on screen points towards or away from the camera.
+  const full=.97*unit*axis.length(),flat=Math.hypot(dest.x,dest.y)
+  const depth=Math.sqrt(Math.max(0,full*full-flat*flat)),lean=T.MathUtils.clamp(dest.z/(.2*full),-1,1)
+  dest.z=depth*lean
+  const length=unit*axis.length(),target=dest.length()
   if(length<1e-5||target<2||!Number.isFinite(target/length))return null
   const scale=target/length
   if(scale<.08||scale>6)return null
-  const y=axis.normalize(),next=dest.normalize(),stretch=new M()
-  for(let i=0;i<3;i++)for(let j=0;j<3;j++)stretch.elements[i+4*j]+=(scale-1)*y.getComponent(i)*y.getComponent(j)
-  let turn=new M().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(y,next))
+  const y=axis.normalize(),next=dest.normalize()
+  // The shortest turn from the resting pose is undefined for a raised arm or a fully bent
+  // elbow. Going through the parent bone, or sideways for the shoulder, avoids the jump.
+  let spin
+  if(parent){
+   const carried=y.clone().applyQuaternion(parent)
+   spin=new Q().setFromUnitVectors(carried,next).multiply(parent)
+  }else if(start===11){
+   const out=new V(offset?-1:1,0,0).applyMatrix4(base).normalize()
+   spin=new Q().setFromUnitVectors(out,next).multiply(new Q().setFromUnitVectors(y,out))
+  }else spin=new Q().setFromUnitVectors(y,next)
+  let turn=new M().makeRotationFromQuaternion(spin)
   // Ankle + toe determine the long axis; the detected heel supplies the roll.
   const heel=points[29+offset]
   if(start===27&&heel&&heelRest){
-   const u=heelRest.clone().applyMatrix4(root).sub(origin),v=heel.clone().sub(from)
+   const u=heelRest.clone().sub(origin).applyMatrix4(base),v=heel.clone().sub(from)
    u.addScaledVector(y,-u.dot(y));v.addScaledVector(next,-v.dot(next))
-   if(u.length()>2&&v.length()>2){
+   if(u.length()>2&&v.length()>2*unit){
     u.normalize();v.normalize()
     turn=new M().makeBasis(v,next,new V().crossVectors(v,next).normalize()).multiply(new M().makeBasis(u,y,new V().crossVectors(u,y).normalize()).invert())
    }
   }
-  return root.clone().premultiply(new M().makeTranslation(origin.negate())).premultiply(stretch).premultiply(turn).premultiply(new M().makeTranslation(from))
+  // Same thickness on every side of the bone; only the length follows the joints.
+  const place=thick=>{
+   const size=new M().makeScale(thick,thick,thick)
+   for(let i=0;i<3;i++)for(let j=0;j<3;j++)size.elements[i+4*j]+=(scale-thick)*y.getComponent(i)*y.getComponent(j)
+   return new M().makeTranslation(origin.negate()).premultiply(base).premultiply(size.premultiply(new M().makeScale(unit,unit,unit))).premultiply(turn).premultiply(new M().makeTranslation(from))
+  }
+  return {place:thick=>{const m=place(thick);origin.negate();return m},spin}
+ }
+ // Orientation of the trunk without its proportions. Limbs must not inherit a trunk
+ // that is wider than it is deep, or they flatten as they turn.
+ function limbBase(T,root){
+  const V=T.Vector3,x=new V(),y=new V(),z=new V()
+  root.extractBasis(x,y,z)
+  y.normalize();x.addScaledVector(y,-x.dot(y)).normalize()
+  const w=new V().crossVectors(x,y)
+  if(w.dot(z)<0)w.negate()
+  return new T.Matrix4().makeBasis(x,y,w)
  }
  function createLimbRests(T,specs){
   const V=T.Vector3,rests={}
@@ -330,14 +359,23 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
  function limbSegmentKey(key,binding){
   return crossing[key]||binding[key]||key.replace(/M$/,'')
  }
- function buildLimbRig(T,specs,root,points,rests,heels,partial,cache,trunks){
+ function buildLimbRig(T,specs,root,points,rests,heels,partial,cache,trunks,sizing){
   const poses=new Map(),warps=new Map()
   if(!root)return {poses,warps}
-  const local=root.clone().invert(),M=T.Matrix4
+  const local=root.clone().invert(),M=T.Matrix4,base=limbBase(T,root)
+  const unit=sizing?.unit||new T.Vector3().setFromMatrixColumn(root,1).length()
   for(const side of ['l','r'])for(const chain of [['arm','fore','hand'],['thigh','leg','foot']]){
    const id=chain[0]+'.'+side,rest=rests[id]
-   const frames=chain.map(key=>limbSegment(T,specs[key],side,root,points,heels[side]))
-   frames.forEach((m,i)=>{if(m)poses.set(chain[i]+'.'+side,m)})
+   let parent=null
+   // Muscles take the measured girth. Bones vary much less between people.
+   const frames=chain.map(key=>{
+    const segment=limbSegment(T,specs[key],side,base,points,heels[side],unit,parent)
+    parent=segment?.spin||parent
+    if(!segment)return null
+    const girth=sizing?.girth[key]||1
+    poses.set(key+'.'+side,segment.place(T.MathUtils.clamp(girth**.4,.88,1.15)))
+    return segment.place(girth)
+   })
    if(!frames.some(Boolean))continue
    const matrices=cache[id]??=Array.from({length:20},()=>new M())
    // If an adjacent segment is outside the image, use its closest visible parent
@@ -411,7 +449,7 @@ export function wholeBody(head,torso,material,update,warp){
   mesh.name=regions[key]+(side?side==='r'?' phải':' trái':'')
   group.add(mesh)
   const copy=mesh.clone()
-  if(['core','chest','girdle','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle')
+  if(['core','chest','girdle','sternum','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle'?'shoulder':['hip','sacrum'].includes(key)?'pelvis':'')
   copy.geometry=light
   mesh.scanGeometry=light
   copy.matrixAutoUpdate=false;copy.visible=false
@@ -440,7 +478,7 @@ export function wholeBody(head,torso,material,update,warp){
   for(const source of torso.children){
    const {layer:i,side}=source.userData,m=source.clone()
    m.material=m.material.clone()
-   const key=i===8?'girdle':i===16?'pecs':[0,9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
+   const key=i===0?'sternum':i===8?'girdle':i===16?'pecs':[9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
    add(m,key,['girdle','pecs'].includes(key)?side:'',lod(m.geometry))
    m.name=source.name
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
@@ -489,7 +527,7 @@ export function wholeBody(head,torso,material,update,warp){
  let handRig=null
  const anchor=new T.Group()
  anchor.matrixAutoUpdate=false
- function track(lm,point,root,r,cam,dt,net,offset,partial,handData,details,pass){
+ function track(lm,point,root,r,cam,dt,net,offset,partial,handData,details,pass,sizing){
   for(const rig of Object.values(fingerRigs))rig.hide()
   handRig?.hide()
   const picked=matches.value?entries[+matches.value]:null
@@ -509,13 +547,14 @@ export function wholeBody(head,torso,material,update,warp){
     p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
    }
   }
+  if(root&&partial!=='hand')sizing?.centre(points,settings.index===0)
   if(root&&partial!=='hand')for(const i of [11,12])if(points[i])points[i].addScaledVector(new V().setFromMatrixColumn(root,0),i===11?SHOULDER_OUT:-SHOULDER_OUT)
   const project=p=>{const v=point(p);v.x+=offset?.x||0;v.y+=offset?.y||0;return v}
   const face=root&&details&&faceFit(details.face,project,points)
   const hands=root&&details?matchHands(details.hands,project,points):{}
   const trunks=partial==='hand'?{}:reanchor(root,points,partial,settings.index,joints)
   trunks.midline=warp.midline
-  const rig=buildLimbRig(T,joints,partial==='hand'?null:root,points,limbRests,heelRest,partial,limbMatrices,trunks)
+  const rig=buildLimbRig(T,joints,partial==='hand'?null:root,points,limbRests,heelRest,partial,limbMatrices,trunks,sizing)
   const poses=rig.poses
   anchor.userData.poses=poses;anchor.userData.limbWarps=rig.warps
   anchor.userData.torsoWarp=root&&partial!=='local'&&partial!=='hand'?warp:null

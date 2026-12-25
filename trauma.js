@@ -167,7 +167,7 @@ export function frameUI(points,hands,cam,root,trunks={}){
    if(!p||!q)continue
    const f=use(p,q)
    // Wide enough for the whole shoulder blade, collarbone or half pelvis.
-   if(r)mask(p,q,r,f,i===0?235*unit:i===5?225*unit:0)
+   if(r)mask(p,q,r,f,i===0?235*unit:i===5?225*unit:r*unit*({2:248,7:363,9:165}[i]||0))
    else if(hands?.length>1&&hands.some(h=>h[0].fade<1)){
     // One hand fades without dimming the other.
     const c=hand[9],reach=1.4*Math.max(...hand.map(v=>Math.hypot(v.x-c.x,v.y-c.y)))

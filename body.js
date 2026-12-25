@@ -1,6 +1,7 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
 import {earCentre,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
+import {bodySizing} from './sizing.js'
 import {inFrame} from './stabilizer.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
@@ -41,7 +42,7 @@ export function bodyViewer(material,update,head){
  })
  document.querySelector('#all').onclick=()=>{select(inputs.map((_,i)=>i));update()}
  async function load(){
-  const response=await fetch('./trauma-body.bin?v=2')
+  const response=await fetch('./trauma-body.bin?v=3')
   if(!response.ok)throw Error('body.bin')
   const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   let p=0
@@ -89,12 +90,14 @@ export function bodyViewer(material,update,head){
  const ar=new T.Scene(),pose=new T.Group()
  ar.add(pose)
  pose.matrixAutoUpdate=false
- const fit=torsoFit()
+ const fit=torsoFit(),sizing=bodySizing()
  function track(result,cam,point,r,dt,net){
   const lm=result?.landmarks?.[0]
   const ids=[11,12,23,24]
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
-  const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair)
+  sizing.update(lm,point,result?.outline,dt)
+  warp.neckGirth=sizing.girth.neck
+  const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values(),sizing.unit)||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair,sizing.unit)
   pose.userData.pair=solution?.pair
   warp.update(solution?.shape,dt,solution?.matrix,solution&&earCentre(lm,point))
   pose.visible=!!solution
@@ -118,7 +121,7 @@ export function bodyViewer(material,update,head){
   }
   pose.userData.found=pose.visible
   pose.userData.torsoWarp=pose.visible?warp:null
-  if(full){return whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset,solution?.partial,null,result?.details)}
+  if(full){return whole.track(lm,point,pose.visible?pose.matrix:null,r,cam,dt,net,solution?.offset,solution?.partial,null,result?.details,null,sizing)}
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
