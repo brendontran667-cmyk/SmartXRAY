@@ -144,3 +144,11 @@ Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc đ
 Kiểm tra logic bằng node stabilizer-test.mjs. Khi đang phục vụ docs trên cổng 3100, chạy node stability-test.cjs để đo số lần chớp tắt, độ rung và độ lệch với bộ nhận diện giả lập có nhiễu. Đặt URL để đo bản dựng khác, LATENCY để giả lập máy chậm và REPORT=1 để chỉ in số liệu. Đây không phải số đo trên điện thoại thật.
 
 Trong Quét tự do, căn mô hình, bật kính soi và đặt kính lên vùng có họa tiết ổn định trước khi bật Bám vùng ảnh đã căn. Nếu tắt kính, vùng bám ban đầu ở giữa màn hình. Theo dõi 2D ước tính dịch chuyển, xoay và tỷ lệ. Khi mất dấu, mô hình dừng ở vị trí cuối. Căn lại và bật lại công tắc. Vải, bóng đổ và vật che có thể làm sai vị trí. Không dùng để xác định vị trí giải phẫu thực tế.
+
+## Đai vai và khung chậu
+
+Vùng Vai hiển thị xương đòn, xương bả vai và xương cánh tay. Vùng Hông hiển thị xương chậu, xương cùng cụt và xương đùi. Khi thấy đủ hai bên, cặp vai hoặc cặp hông quyết định vị trí và tỉ lệ. Khi chỉ thấy một bên, chỉ bên đó được vẽ, với giả định thân người thẳng đứng. Khi khuỷu hoặc gối ở ngoài khung hình, xương cánh tay hoặc xương đùi được vẽ theo tư thế nghỉ của atlas, nên hướng xương lúc đó chỉ là ước tính. Đưa khuỷu hoặc gối vào khung để bám đúng hướng.
+
+Lớp Cơ có thêm cơ ngực, cơ thang ở vùng Vai và cơ mông ở vùng Hông. Động mạch, tĩnh mạch và thần kinh của phần thân được vẽ ở các vùng Vai, Hông và Cột sống. Các vùng Cánh tay, Cẳng tay, Đùi và Cẳng chân không vẽ dây chằng, vì các xương mà dây chằng bám vào không có trong vùng đó. Xem dây chằng ở vùng khớp tương ứng.
+
+Vùng Bàn tay và cổ tay chưa có đầu dưới xương quay và xương trụ, vì bộ nhận diện bàn tay không cho biết hướng cẳng tay.

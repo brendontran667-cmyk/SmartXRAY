@@ -33,3 +33,34 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
  lm[b].visibility=.1
  assert.equal(partialFit(lm,point,defaults,true),undefined)
 }
+
+// Shoulder and hip views: a whole girdle from the joint pair, or one side hung from its joint.
+{
+ const {partialFit,reanchor}=await import('./torso.js')
+ const values={width:100,height:100,depth:100,dx:0,dy:0}
+ const point=p=>new V((.5-p.x)*1000,(.5-p.y)*1000,0)
+ const joints={arm:[11,13,[172,113,-25],[222,-169,-30]],thigh:[23,25,[98,-410,-22],[82,-837,-25]]}
+ const frame=marks=>{const lm=[];for(const [i,x,y] of marks)lm[i]={x,y,z:0,visibility:.9};return lm}
+ const fit=(marks,region)=>{const lm=frame(marks);return [partialFit(lm,point,values,true,region,true),lm.map(p=>p&&point(p))]}
+ const near=(m,v,p)=>assert(new V(...v).applyMatrix4(m).setZ(0).distanceTo(p)<12,'joint off its landmark')
+ for(const [region,view,a,b,atlas] of [['Vai',0,11,13,[172,113,-25]],['Hông',5,23,25,[98,-410,-22]]]){
+  // Facing the camera, then facing away: always upright.
+  for(const x of [.65,.35]){
+   const [pose,points]=fit([[a,x,.4],[a+1,1-x,.4],[b,x,.8],[b+1,1-x,.8]],region)
+   assert.equal(pose.pair,a+'-'+(a+1))
+   assert(pose.matrix.elements[5]>0)
+   near(pose.matrix,atlas,points[a])
+  }
+  // No elbow or knee in the picture.
+  let [pose,points]=fit([[a,.65,.6],[a+1,.35,.6]],region)
+  assert(!Object.keys(reanchor(pose.matrix,points,pose.partial,view,joints)).includes('l'))
+  assert(points[b].estimated&&points[b].y<points[a].y)
+  // One side only: that side is placed, the other is not invented.
+  ;[pose,points]=fit([[a,.45,.35],[b,.5,.8]],region)
+  const trunks=reanchor(pose.matrix,points,pose.partial,view,joints)
+  assert.equal(pose.partial,'local');assert(trunks.l&&!trunks.r)
+  near(trunks.l,atlas,points[a])
+  assert(!Object.keys(reanchor(pose.matrix,points,pose.partial,2,joints)).includes('l'))
+ }
+ console.log('Shoulder and pelvic girdle placement OK')
+}
