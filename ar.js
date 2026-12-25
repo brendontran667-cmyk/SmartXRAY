@@ -120,7 +120,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
  }
  if(body.active&&!handOnly&&!pose)await localPose()
- let pool=body.active&&!handOnly?pose:await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
+ let pool=body.active&&!handOnly?pose:await (handOnly?parallel(['hand']):parallel()).catch(e=>{console.warn('Tracking fallback',e);return null})
  if(id!==session){pool?.close();return}
  running=pool
  $('#rate').textContent=''
@@ -189,7 +189,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  if(id!==session)return
  const [face,hand]=result?[]:await fallback()
  if(id!==session)return
- const [f,h]=result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
+ const [f,h]=handOnly?(result?[null,result[0]]:[null,hand.detectForVideo(input,now)]):result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
  const dt=Math.max(1,now-timestamp);timestamp=now
  history=smoothHands(history,h?.landmarks||[],dt)
  if(handOnly){
