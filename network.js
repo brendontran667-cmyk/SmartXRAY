@@ -1,9 +1,10 @@
+import {settings} from './trauma.js'
 import {fold,indexName} from './lookup.js'
 import {applyHandDeformation} from './full.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-const systems=['Động mạch','Tĩnh mạch','Dây thần kinh']
-const colors=['#ff4545','#429aff','#ffcf58']
+const systems=['Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch']
+const colors=['#ff4545','#429aff','#ffcf58','#ffed94','#fe7194']
 async function load(area){
  const response=await fetch('./'+area+'-net.bin')
  if(!response.ok)throw Error(area)
@@ -12,9 +13,10 @@ async function load(area){
  let p=0
  function read(n){p+=n;return raw.slice(p-n,p)}
  while(p<raw.byteLength){
-  const [i,l,n,count]=new Uint32Array(read(16))
+  let [i,l,n,count]=new Uint32Array(read(16))
   const rawName=new TextDecoder().decode(read(l))
   const [zone,name]=area==='full'?rawName.split('|'):['core',rawName]
+  if(i===2&&!/branch|ramus|rami|cutaneous|digital|plexus|gangli/i.test(name))i=3
   const key=i+zone
   if(!sets.has(key))sets.set(key,{i,zone,list:[],names:[],count:0})
   const set=sets.get(key)
@@ -22,11 +24,40 @@ async function load(area){
   geometry.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(n*6)),v=>v/(area==='full'?25:100)),3))
   geometry.setIndex(new T.BufferAttribute(new Uint16Array(read(count*2)),1))
   geometry.computeVertexNormals()
+  // Illustrative microvascular loops on sampled arterial surfaces, in atlas mm.
+  if(i===0&&area==='full'&&zone!=='head'){
+   const k='4'+zone
+   if(!sets.has(k))sets.set(k,{i:4,zone,list:[],names:[],count:0})
+   const cap=sets.get(k),verts=[],faces=[]
+   const pos=geometry.attributes.position,normal=geometry.attributes.normal
+   for(let j=0;j<n;j+=Math.max(60,Math.ceil(n/18))){
+    const a=new T.Vector3().fromBufferAttribute(pos,j),out=new T.Vector3().fromBufferAttribute(normal,j)
+    const x=out.clone().cross(new T.Vector3(0,1,0)).normalize()
+    if(x.lengthSq()<.5)continue
+    const y=out.clone().cross(x)
+    for(let b=0;b<3;b++){
+     let index=verts.length/3
+     for(let q=0;q<=10;q++){
+      const t=q*Math.PI/10
+      const pt=a.clone().addScaledVector(out,(5+b)*Math.sin(t)).addScaledVector(x,1.6*Math.cos(t)+2*b-2)
+      for(const d of [-.22,.22])verts.push(...pt.clone().addScaledVector(y,d).toArray())
+      if(q)faces.push(index-2,index-1,index,index,index-1,index+1)
+      index+=2
+     }
+    }
+   }
+   if(faces.length){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(faces);g.computeVertexNormals()
+    cap.list.push(g);cap.count+=faces.length/3;cap.names.push({name,text:indexName(name),end:cap.count})
+   }
+  }
   set.list.push(geometry)
   set.count+=count/3
   set.names.push({end:set.count,name,text:indexName(name)})
  }
  for(const {i,zone,list,names} of sets.values()){
+  if(!list.length)continue
   const material=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,forceSinglePass:true,
    uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},light:{value:1}},
@@ -122,7 +153,8 @@ export function networks(body,update){
       g.setIndex(indices);u.lookup=lookup
      }
     }
-    m.material.uniforms.opacityLevel.value=alpha.value/100
+    m.material.uniforms.opacityLevel.value=settings.opacity[u.system+2]*($('#xray').classList.contains('on')?+$('#alpha').value/100:1)
+    m.material.depthWrite=false
     m.material.uniforms.light.value=$('#light').value/100
    })
    info.textContent=count+' cấu trúc · '+(solo.checked?'Đang ẩn các lớp nền':'Màu theo loại cấu trúc')

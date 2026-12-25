@@ -26,3 +26,31 @@ while(head.more()){
  out.push(Int8Array.from(vertex(geo.attributes.normal.array),v=>Math.round(127*v)))
 }
 fs.writeFileSync('docs/preview.bin',z.gzipSync(Buffer.concat(out.map(a=>Buffer.from(a.buffer)))))
+
+// Keep the trauma atlas and its matching AR indices in the same source order.
+{
+ const unpack=file=>z.gunzipSync(fs.readFileSync('docs/'+file+'.bin'))
+ const body=unpack('body'),limbs=unpack('full'),lod=unpack('full-ar')
+ const trunk=[],index=[]
+ let cursor=0
+ function takeLOD(n,keep){
+  if(lod.readUInt32LE(cursor)!==n)throw Error('Trauma LOD mismatch')
+  const end=cursor+8+2*lod.readUInt32LE(cursor+4)
+  if(keep)index.push(lod.subarray(cursor,end))
+  cursor=end
+ }
+ for(let p=0;p<limbs.length;){
+  const n=limbs.readUInt32LE(p+4)
+  takeLOD(n,true)
+  p+=12+limbs.readUInt32LE(p)+7*n+2*limbs.readUInt32LE(p+8)
+ }
+ for(let p=0;p<body.length;){
+  const keep=[8,9].includes(body.readUInt32LE(p)),n=body.readUInt32LE(p+8)
+  const end=p+16+body.readUInt32LE(p+4)+7*n+2*body.readUInt32LE(p+12)
+  if(keep)trunk.push(body.subarray(p,end))
+  takeLOD(n,keep)
+  p=end
+ }
+ for(const [name,data] of [['trauma-body',trunk],['trauma-ar',index]])
+  fs.writeFileSync('docs/'+name+'.bin',z.gzipSync(Buffer.concat(data)))
+}

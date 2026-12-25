@@ -60,4 +60,5 @@ export const finish=`
   vec3 lit=(diffuse+scatter)*(.18+.82*shade)+reflected*shade;
   gl_FragColor.rgb=brightness*lit/(1.+.16*lit);
  }
+ gl_FragColor.a*=layerAlpha;
  #include <colorspace_fragment>`

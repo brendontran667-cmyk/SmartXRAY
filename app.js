@@ -5,6 +5,8 @@ import {setupAR} from './ar.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 
+import {launch} from './trauma.js'
+launch()
 async function start(){
  const $=s=>document.querySelector(s),canvas=$('#model'),tip=$('#tip')
  const mobile=matchMedia('(max-width:720px)').matches||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
@@ -17,10 +19,10 @@ async function start(){
  const layers=[...document.querySelectorAll('#headLayers input,#labels')]
  const surfaceVolume=volume(T)
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
- transparent:true,uniforms:{surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
+ transparent:true,uniforms:{layerAlpha:{value:1},surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
  vertexShader:`attribute float ao;varying float shade;varying vec3 N,V,P;
  void main(){P=position;shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
- fragmentShader:`uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ fragmentShader:`uniform float layerAlpha;uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
  void main(){
  vec3 n=normalize(N),v=isOrthographic?vec3(0.,0.,1.):normalize(V);
  if(!gl_FrontFacing)n=-n;
@@ -47,43 +49,8 @@ async function start(){
  for(const material of mats){
   material.fragmentShader=material.fragmentShader.replace('#include <colorspace_fragment>',finish)
  }
- async function loadMesh(target,preview){
- const model=await fetch(preview?'./preview.bin':'./head.bin')
- if(!model.ok)throw Error('head.bin')
- const stream=model.body.pipeThrough(new DecompressionStream('gzip'))
- const raw=await new Response(stream).arrayBuffer(),view=new DataView(raw)
- let p=0
- function read(size){p+=size;return raw.slice(p-size,p)}
- while(p<raw.byteLength){
- const [i,l,n,f]=new Uint32Array(read(16)),name=new TextDecoder().decode(read(l))
- const pos=Float32Array.from(new Int16Array(read(n*6)),a=>a/100)
- const geometry=new T.BufferGeometry()
- geometry.setAttribute('position',new T.BufferAttribute(pos,3))
- geometry.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(read(f*2)):new Uint32Array(read(f*4)),1))
- geometry.setAttribute('ao',new T.BufferAttribute(i<=1?new Uint8Array(read(n)):new Uint8Array(n).fill(255),1,true))
- if(preview)geometry.setAttribute('normal',new T.BufferAttribute(new Int8Array(read(n*3)),3,true))
- else geometry.computeVertexNormals()
- if(!preview&&target.children.length%16===0)await new Promise(resolve=>setTimeout(resolve,0))
- const mesh=new T.Mesh(geometry,mats[i])
- mesh.name=name;mesh.userData.layer=i;mesh.renderOrder=[2,1,3][i]
- target.add(mesh)
- }
- }
- await loadMesh(scene,true)
- const detail=new T.Scene()
- let high=false,loading,timer,interacting=false
- function settle(){
- clearTimeout(timer)
- timer=setTimeout(async()=>{
- if(interacting||live||body.active||x||orbit.autoRotate)return
- try{
- loading??=loadMesh(detail,false)
- await loading
- if(interacting||live||body.active||x||orbit.autoRotate)return
- high=true;draw()
- }catch(e){console.warn(e)}
- },350)
- }
+ let high=false,interacting=false
+ function settle(){}
  function motion(){high=false;draw();if(!orbit.autoRotate)settle()}
  orbit.addEventListener('start',()=>{interacting=true;high=false})
  orbit.addEventListener('end',()=>{interacting=false;settle()})
@@ -130,14 +97,12 @@ async function start(){
  let x=true
  let live=false,scan
  function draw(){
- if(live)return scan?.draw()
- if($('#busyScreen')?.hidden===false)return
- if(high)detail.children.forEach((m,i)=>m.visible=scene.children[i].visible)
- net.render(r,body.active?body.scene:high?detail:scene,cam,body.active?body.group:scene)
+  if(live)scan?.draw()
  }
  function update(){
  high=false;settle()
  tip.textContent=''
+ $('#solid').classList.toggle('on',!x);$('#xray').classList.toggle('on',x)
  net.sync()
  if(body.active)body.sync(x,alpha.value/100,light.value/100)
  for(const mesh of scene.children)mesh.visible=layers[mesh.userData.layer].checked
@@ -147,7 +112,6 @@ async function start(){
  }
  for(const a of [alpha,light])a.previousElementSibling.querySelector('output').value=a.value+'%'
  alpha.disabled=!x
- $('#solid').classList.toggle('on',!x);$('#xray').classList.toggle('on',x)
  draw()
  }
  document.oninput=e=>{
@@ -175,7 +139,7 @@ async function start(){
  tip.textContent=hit?hit.object.name.replace(/\.r$/,' (R)').replace(/\.l$/,' (L)'):''
  })
  new ResizeObserver(()=>{
- const w=canvas.clientWidth,h=canvas.clientHeight
+ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return
  cam.aspect=w/h;cam.fov=Math.max(32,2*Math.atan(.24/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()
  r.setPixelRatio(Math.min(devicePixelRatio,mobile||live?1.25:2));r.setSize(w,h,false);draw()
  }).observe(canvas)

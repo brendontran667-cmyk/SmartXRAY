@@ -1,3 +1,4 @@
+import {settings,frameUI} from './trauma.js'
 import {faceFit,matchHands} from './detail-fit.js'
 import catalog from './catalog.js'
 import fingerBones from './bones.js'
@@ -20,12 +21,12 @@ const views=[
  ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest hip organs core back'],
  ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chi trên','arm fore hand armM foreM cuff handM shoulder elbow wrist'],
  ['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],['Chi dưới','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
- ['Cột sống và lưng','head neck chest hip back'],['Ngực và bụng','chest organs core back'],
+ ['Cột sống và lưng','neck chest back'],['Ngực và bụng','chest organs core back'],
  ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg thighM legM knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','leg foot legM footM ankle'],['Hệ cơ',muscle],
- ["Cánh tay","arm armM shoulder elbow"],["Cẳng tay","fore foreM elbow wrist"],["Khớp khuỷu","arm fore armM foreM elbow"],["Vai","arm armM cuff shoulder"],["Đùi","thigh thighM pelvic knee"],["Cẳng chân","leg legM knee ankle"],["Khớp hông","hip thigh thighM pelvic"],["Bàn chân","foot footM ankle"]
+ ["Cánh tay","arm armM shoulder elbow"],["Cẳng tay","fore foreM elbow wrist"],["Khớp khuỷu","arm fore armM foreM elbow"],["Vai","arm armM cuff shoulder chest"],["Đùi","thigh thighM pelvic knee"],["Cẳng chân","leg legM knee ankle"],["Khớp hông","hip thigh thighM pelvic"],["Bàn chân","foot footM ankle"]
 ]
 async function readLOD(){
- const res=await fetch('./full-ar.bin?v=2')
+ const res=await fetch('./trauma-ar.bin')
  if(!res.ok)throw Error('full-ar.bin')
  const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let p=0
@@ -409,18 +410,9 @@ export function wholeBody(head,torso,material,update,warp){
    add(new T.Mesh(geo,m),key,side,small)
    register(group.children.at(-1),catalog[name],parts,low)
   }
-  for(const [i,key] of ['head','brain','face'].entries()){
-   const geo=mergeGeometries(head.children.filter(m=>m.userData.layer===i).map(m=>m.geometry))
-   geo.translate(0,330,0)
-   const m=material.clone()
-   m.uniforms.tissueType.value=i
-   add(new T.Mesh(geo,m),key)
-   const parts=head.children.filter(o=>o.userData.layer===i)
-   register(group.children.at(-1),parts.map(o=>o.name),parts.map(o=>o.geometry),parts.map(o=>o.geometry))
-  }
   for(const source of torso.children){
    const i=source.userData.layer,m=source.clone()
-   m.material=m.material.clone()
+   m.material=m.material.clone();m.atlasLayer=i
    add(m,[0,8,9,10].includes(i)?'chest':[7,15,16,17].includes(i)?'core':'organs','',lod(m.geometry))
    m.name=source.name
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
@@ -440,10 +432,14 @@ export function wholeBody(head,torso,material,update,warp){
    const key=m.userData.key
    m.visible=(!picked||single)&&checks[key].checked&&(!side||!m.userData.side||m.userData.side===side)
    const u=m.material.uniforms,isBone=bone.split(' ').includes(key),isMuscle=muscle.split(' ').includes(key)
+   const layer=Number(isMuscle)
+   if(key==='chest')m.visible=m.visible&&m.atlasLayer===(settings.index===0?8:9)
+   m.visible=m.visible&&settings.enabled[layer]&&settings.opacity[layer]>0
+   u.layerAlpha.value=settings.opacity[layer]
    if(!['chest','core','organs'].includes(key))u.ink.value.set(isBone?(x?'#b6e5ff':'#f3e6ce'):isMuscle?'#bf5445':'#ef91a6')
    if(binding[key])u.ink.value.set(key==='cartilage'?'#60ccdb':'#f3bf65')
    u.x.value=x;u.brightness.value=light;u.strength.value=alpha*(isMuscle?.56:1)
-   m.material.depthWrite=!x
+   m.material.depthWrite=!x&&u.layerAlpha.value===1
    m.renderOrder=binding[key]?4:isMuscle?3:isBone?2:1
    if(!m.visible)continue
    if(!m.geometry.boundingBox)m.geometry.computeBoundingBox()
@@ -547,6 +543,7 @@ export function wholeBody(head,torso,material,update,warp){
   })
   if(details)details.fitted=(face?' · Mặt':'')+(Object.keys(hands).length?' · Bàn tay':'')
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
+  frameUI(points,handData?.points,cam,root)
   net.render(r,ar,cam,anchor,!!root)
   return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }

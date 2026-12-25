@@ -72,7 +72,7 @@ import bones from './bones.js'
  }
  function jointValid(spec,points,w,h){
   if(!points||points.length!==spec.ids.length||points.some(p=>!p||![p.x,p.y,p.z].every(Number.isFinite)||p.x<.012||p.x>.988||p.y<.012||p.y>.988))return false
-  return spec.links.every(([a,b])=>Math.hypot((points[a].x-points[b].x)*w,(points[a].y-points[b].y)*h)>9)
+  return spec.links.every(([a,b])=>Math.hypot((points[a].x-points[b].x)*w,(points[a].y-points[b].y)*h)>(spec.ids[b]===29?3:9))
  }
 
  // Specialist models are optional, versioned and fail closed. No camera frames leave this device.
@@ -387,6 +387,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const scan=scanner({T,canvas,scene,body,net,r,video,jointImage,jointFlow})
  const toggle=$('#scanToggle'),panel=$('#scanPanel'),facing=$('#scanFacing')
  let manual=false
+ window.endTrauma=()=>{if(active)stop()}
  function stop(message=''){
  detailPool?.close();detailPool=null
  scan.stop();panel.hidden=true;manual=false
@@ -401,6 +402,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.remove('live');tags.replaceChildren()
  overlay.style.maskImage='';overlay.style.opacity='';canvas.style.maskImage='';canvas.style.opacity=''
  $('#region').disabled=false;button.textContent='Bật camera';state.hidden=!message;state.textContent=message
+ if(message)window.traumaError?.(message)
  $('#help').hidden=false;draw()
  }
  button.disabled=false
@@ -464,13 +466,13 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
- if(body.full&&!localJoint&&!handOnly){
+ if(body.full&&!localJoint&&!handOnly&&!window.endTrauma){
   parallel(['face','hand']).then(worker=>{
    if(session!==id)worker.close()
    else detailPool=worker
   }).catch(console.warn)
  }
- let pendingRatio=0,inputLimit=localJoint?512:720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
+ let pendingRatio=0,inputLimit=localJoint?640:800,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
  function schedule(){
   if(id!==session)return
   if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(frame)

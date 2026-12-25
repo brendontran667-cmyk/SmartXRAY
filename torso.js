@@ -5,7 +5,7 @@ export function torsoFit(){
  const panel=document.querySelector('#torsoFit'),canvas=document.querySelector('#model')
  const controls={}
  let preferences={}
- try{preferences=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
+ if(!document.querySelector('#welcome'))try{preferences=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
  const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(values()))}catch{}}
  function values(){return Object.fromEntries(Object.entries(controls).map(([k,v])=>[k,+v.value]))}
  function set(k,v){
@@ -30,7 +30,7 @@ export function torsoFit(){
  panel.append(reset)
  let drag,span=0,length=0
  canvas.addEventListener('pointerdown',e=>{
-  if(panel.hidden||!span)return
+  if(window.endTrauma||panel.hidden||!span)return
   canvas.setPointerCapture(e.pointerId)
   drag={...values(),id:e.pointerId,x:e.clientX,y:e.clientY}
  })
@@ -108,7 +108,7 @@ export function partialFit(lm,point,v,full,region='',strict=false){
  const lower=[[23,25,430],[24,26,430],[25,27,364],[26,28,364],[27,31,165],[28,32,165]]
  const n=region.toLowerCase()
  const priority=/cổ chân/.test(n)?lower.slice(4).concat(lower.slice(2,4)):/bàn chân/.test(n)?lower.slice(4):/gối/.test(n)?lower.slice(0,4):/chân|đùi|hông|chi dưới/.test(n)?lower:/khuỷu|cánh tay|cẳng tay|vai|chi trên/.test(n)?upper:[]
- const pairs=strict?priority:full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
+ const pairs=/cột sống/.test(n)?torso:strict?priority:full?priority.concat(torso,upper,lower,[[7,8,145,302]]):torso
  for(const [i,j,width,y] of pairs){
   if(![i,j].every(k=>lm[k]?.visibility>.5&&lm[k].x>=0&&lm[k].x<=1&&lm[k].y>=0&&lm[k].y<=1))continue
   const a=point(lm[i]),b=point(lm[j])

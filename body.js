@@ -40,7 +40,7 @@ export function bodyViewer(material,update,head){
  })
  document.querySelector('#all').onclick=()=>{select(inputs.map((_,i)=>i));update()}
  async function load(){
-  const response=await fetch('./body.bin?v=2')
+  const response=await fetch('./trauma-body.bin')
   if(!response.ok)throw Error('body.bin')
   const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   let p=0
@@ -138,7 +138,7 @@ export function bodyViewer(material,update,head){
   const ly=b.clone().sub(a).normalize(),lx=new T.Vector3(sign,0,0)
   lx.addScaledVector(ly,-lx.dot(ly)).normalize()
   const lz=new T.Vector3().crossVectors(lx,ly).normalize()
-  const scale=alongLength/b.clone().sub(a).length()
+  const scale=.55*point(hand[9]).setZ(0).distanceTo(wrist)/94+.45*index.distanceTo(pinky)/68
   const src=new T.Matrix4().makeBasis(lx,ly,lz),dst=new T.Matrix4().makeBasis(sx.clone().multiplyScalar(scale),sy.clone().multiplyScalar(scale),sz.clone().multiplyScalar(scale))
   const root=dst.multiply(src.invert())
   const translated=new T.Vector3().copy(a).applyMatrix4(root)
