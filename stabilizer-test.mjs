@@ -72,8 +72,9 @@ for(const [dt,period] of [[60,1500],[130,1500],[200,2000]]){
  for(let t=0;t<8000;t+=60){
   const x=.5+.15*Math.sin(t/400),e=ids.map(noise)
   s.observe(body(Object.fromEntries(ids.map((k,i)=>[k,p(x+i*.02+e[i],.2+i*.07)]))),t,W,H)
-  const r=s.sample(t)
-  if(t>2000){raw+=(e[3]-e[4])**2;out+=(r[11].x-r[12].x+.02)**2;assert(Math.abs(r[11].x-x-.06)<.02)}
+  // The picture is shown one detection late, as in ar.js.
+  const r=s.sample(Math.max(0,t-60)),then=.5+.15*Math.sin((t-60)/400)
+  if(t>2000){raw+=(e[3]-e[4])**2;out+=(r[11].x-r[12].x+.02)**2;assert(Math.abs(r[11].x-then-.06)<.015)}
  }
  assert(Math.sqrt(out/raw)<.6,'joints shake during motion')
 }
@@ -121,5 +122,29 @@ for(const [dt,period] of [[60,1500],[130,1500],[200,2000]]){
  }
  const [a,b]=h.sample(2000);assert(Math.abs(a.hand[9].x-b.hand[9].x)>.5)
  assert(Math.min(Math.abs(a.hand[0].y-.3),Math.abs(b.hand[0].y-.3))<.02)
+}
+// A hand waved quickly keeps its shape and stays one hand, seen or blurred out for a moment.
+for(const [step,speed] of [[66,1.6],[66,3],[100,2.5]]){
+ const shape=Array.from({length:21},(_,i)=>[(i%4)*.02,-(i>>2)*.03]),h=handTracker()
+ const where=t=>.5+.33*Math.sin(t/1000*speed*Math.PI)
+ for(let t=0;t<9000;t+=step){
+  const x=where(t),blurred=t%900>700&&t%900<800
+  h.observe({landmarks:blurred?[]:[shape.map(([a,b])=>({x:x+a,y:.6+b,z:0}))],handednesses:blurred?[]:[[{categoryName:'Left',score:.9}]]},t,W,H)
+  const shown=h.sample(t-step)
+  if(t<500)continue
+  assert(shown.length===1,'one waving hand became '+shown.length)
+  const p=shown[0].hand
+  for(let i=1;i<21;i++)assert(Math.hypot(p[i].x-p[0].x-shape[i][0],p[i].y-p[0].y-shape[i][1])<.01,'fingers stretched')
+ }
+}
+// A quickly raised arm is followed, not mistaken for a wild landmark.
+{
+ const s=stabilizer(33,{sides:true,patience:800}),step=66
+ const arm=t=>{const a=Math.PI/2-2.6*Math.min(1,Math.max(0,(t-1000)/350));return p(.6+.25*Math.cos(a),.4+.25*Math.sin(a))}
+ for(let t=0;t<2500;t+=step){
+  s.observe(body({11:p(.6,.4),12:p(.4,.4),13:arm(t)}),t,W,H)
+  const shown=s.sample(Math.max(0,t-step))[13],true_=arm(t-step)
+  if(t>300)assert(Math.hypot(shown.x-true_.x,shown.y-true_.y)<.07,'arm left behind at '+t)
+ }
 }
 console.log('Stabilizer OK')

@@ -4,10 +4,12 @@
 export function quality({light=false,software=false,ratio=1,memory={}}){
  const finest=Math.min(ratio,light?1.5:2),plain=Math.min(ratio,1.25),failed=software||memory.slow
  const start=light||failed
- let ceiling=start?plain:finest,before=0,smooth=0,tried=!light||failed,steady=0,judged=start,wait=0,trial=0,cleared=false
+ let ceiling=start?plain:finest,before=0,smooth=0,tried=!light||failed,steady=0,judged=start,wait=0,low=20,high=27,trial=0,cleared=false
  const q={density:ceiling,rich:!start,
   // lag: milliseconds per detection, which may share the graphics chip with the picture.
-  update(fps,lag=0){
+  // camera: pictures per second the camera delivered, if the browser tells.
+  update(fps,lag=0,camera=0){
+   low=camera>8?Math.min(24,.8*camera):20;high=camera>8?Math.min(27,.92*camera):27
    // The first reading after a change includes the change itself.
    if(wait){wait--;return}
    if(trial){
@@ -17,7 +19,7 @@ export function quality({light=false,software=false,ratio=1,memory={}}){
     trial=0;wait=1
     return
    }
-   if(q.rich&&!cleared&&fps>=20&&lag>70){trial=lag;q.rich=false;q.density=ceiling=plain;wait=3;return}
+   if(q.rich&&!cleared&&fps>=low&&lag>70){trial=lag;q.rich=false;q.density=ceiling=plain;wait=3;return}
    const old=q.density+q.rich
    decide(fps)
    if(old!==q.density+q.rich)wait=1
@@ -29,7 +31,7 @@ export function quality({light=false,software=false,ratio=1,memory={}}){
    if(fps>=.75*steady)return
    steady=0
   }
-  if(fps<20){
+  if(fps<low){
    smooth=0
    if(q.rich||q.density>plain){
     // Go to the light look in one step instead of stuttering through every level.
@@ -40,7 +42,7 @@ export function quality({light=false,software=false,ratio=1,memory={}}){
     if(before>=10&&fps<1.15*before){q.density=ceiling=finest;q.rich=true;steady=fps}
     else lower()
    }else lower()
-  }else if(fps>27){
+  }else if(fps>high){
    smooth++
    if(!q.rich&&before)memory.slow=true
    if(q.density<ceiling)q.density=Math.min(q.density+.1,ceiling)

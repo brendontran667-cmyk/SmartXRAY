@@ -3,6 +3,7 @@ import {response} from './motion.js'
 import {scanner} from './scan.js'
 import {quality,remembered,drawsInSoftware} from './quality.js'
 import {roomLight} from './roomlight.js'
+import {measuring} from './measure.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,adaptive,smoothHands} from './tracking.js'
 import {skeleton} from './skeleton.js'
@@ -227,7 +228,6 @@ import bones from './bones.js'
    prepare(input,now){
     transform=null
     if(manual)return null
-    if(points&&flowReady&&now-lastPose<75)return null
     // Search in blocks so that consecutive acquisition frames share coordinates.
     if(!points&&(!candidate||now-candidate.time>1000))attempt++
     if(Math.floor((attempt-1)/8)%2===1){
@@ -366,6 +366,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const reset=document.createElement('button');reset.textContent='Đặt lại căn chỉnh';fit.append(reset)
  reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput();i.onchange?.()}drag=[.5,.5]}
  // What this device could keep up with. Remembered while the page is open.
+ const meter=measuring()
  const budget=quality({light:matchMedia('(max-width:720px)').matches||navigator.maxTouchPoints>1,software:drawsInSoftware(r.getContext()),ratio:devicePixelRatio,memory:remembered})
  let localJoint,detectors,handDetector,session=0,active=false,drag=[.5,.5],last=-1
  function move(e){
@@ -473,7 +474,9 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
  let outline=null,wholePose=false
  const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true,patience:800})
- let shadow=0,busy=false,shownAt=0,latency=0,recent=[]
+ let shadow=0,busy=false,shownAt=0,latency=0,wobble=0,recent=[],newest=0,spacing=33,behind=2,settled=0
+ const MAX_DELAY=170
+ let seen=null,shownPoints=null,cameraFrames=0,cameraMark=0
  const sun=roomLight()
  net.rich=live&&budget.rich
  let pendingRatio=live?budget.density:0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
@@ -513,7 +516,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
     if(id!==session)return
     result=detector.detectForVideo(input,now)
    }
-   tracker.observe(result,now,w,h)
+   tracker.observe(result,now,w,h);seen=result?.landmarks?.[0]
    return
   }
   const specialty=localJoint?await localJoint.infer(input,now):null
@@ -539,20 +542,27 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   // Once the second detector has answered it stays in charge until it fails for good.
   if(poseInput===input&&result?.landmarks?.length)wholePose=!!result.skeleton
   if(localJoint&&(!wholePose||localJoint.manual))result=localJoint.track(result,input,now)
-  tracker.observe(result?.landmarks?.[0],now,w,h)
+  tracker.observe(seen=result?.landmarks?.[0],now,w,h)
  }
- // Show the picture slightly late, by at most 60 ms, so that the detector has already
- // seen it or a neighbour. This keeps the model on the body during motion.
+ // Show the picture a fixed number of camera frames late, so that every shown frame lies
+ // between two detections and the model is never guessed ahead of the body. Counting frames
+ // instead of milliseconds keeps the rhythm of the camera: no frame is repeated or skipped.
  function delayed(now){
   const vw=video.videoWidth,vh=video.videoHeight
-  // A fast detector needs no delay, so skip the extra copy.
-  if(latency<25){recent.length=0;return {canvas:video,w:vw,h:vh,time:now}}
-  const item=recent.length>3?recent.shift():{canvas:document.createElement('canvas')}
+  if(newest)spacing+=(Math.min(200,now-newest)-spacing)*.08
+  newest=now
+  const wait=Math.min(MAX_DELAY,latency+wobble+Math.max(spacing,tracker.interval)-spacing)
+  const want=Math.max(1,Math.ceil(wait/spacing-.2))
+  // Changing the delay repeats or skips one frame, so only follow a lasting change.
+  if(want===behind)settled=now
+  else if(!settled||now-settled>(want>behind?400:2500)){behind+=Math.sign(want-behind);settled=now}
+  const item=recent.length>behind+1?recent.shift():{canvas:document.createElement('canvas')}
+  while(recent.length>behind+1)recent.shift()
   const c=item.canvas
   if(c.width!==vw||c.height!==vh){c.width=vw;c.height=vh}
   c.getContext('2d',{alpha:false}).drawImage(video,0,0);Object.assign(item,{time:now,w:vw,h:vh});recent.push(item)
-  const due=now-Math.min(60,latency)
-  return recent.findLast(f=>f.time<=due&&f.time>=shownAt)||recent.find(f=>f.time>=shownAt)
+  const shot=recent[Math.max(0,recent.length-1-behind)]
+  return shot.time>=shownAt?shot:recent.find(f=>f.time>=shownAt)
  }
  function present(shot){
   const now=shot.time,vw=shot.w,vh=shot.h,w=canvas.clientWidth,H=canvas.clientHeight
@@ -569,13 +579,14 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   canvas.style.opacity=val('opacity')
   ctx.clearRect(0,0,w,H)
   if(handOnly){
-   const seen=body.trackHands(tracker.sample(now),point,r,cam,dt,net)
+   const shown=tracker.sample(now),seen=body.trackHands(shown,point,r,cam,dt,net)
+   shownPoints=shown[0]?.hand||null
    tags.replaceChildren();ring.hidden=true
    overlay.style.maskImage='none';overlay.style.opacity='1'
    state.textContent=seen?'Đang theo dõi từng khớp bàn tay':'Đưa toàn bộ bàn tay vào khung'
    return
   }
-  const points=tracker.sample(now)
+  const points=shownPoints=tracker.sample(now)
   const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint&&(!wholePose||localJoint.manual),outline}
   const seen=body.track(result,cam,point,r,dt,net)
   localJoint?.draw(ctx,w,H,vw,vh,k)
@@ -587,12 +598,16 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(frames<4||elapsed<1000)return
   const fps=frames*1000/elapsed,density=r.getPixelRatio()
   $('#rate').textContent=Math.round(fps)+' fps'
-  budget.update(fps,latency)
+  // How many pictures the camera delivered meanwhile. A camera in dim light is slow by itself.
+  const camera=cameraFrames&&cameraMark?(cameraFrames-cameraMark)*1000/elapsed:0
+  cameraMark=cameraFrames
+  budget.update(fps,latency,camera)
+  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':''),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
   if(budget.density!==density)pendingRatio=budget.density
   net.rich=budget.rich
   frames=0;mark=performance.now()
  }
- function liveFrame(now){
+ function liveFrame(now,meta){
   if(id!==session)return
   try{
    if(video.readyState>=2&&video.currentTime!==last){
@@ -600,9 +615,17 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
     if(!busy){
      busy=true;grab()
      const started=performance.now()
-     detect(now).then(()=>{latency+=(performance.now()-started-latency)*.15}).catch(fail).finally(()=>{busy=false})
+     detect(now).then(()=>{
+      const took=performance.now()-started
+      if(!latency)latency=took
+      meter?.detection(now,took,seen)
+      wobble+=(Math.abs(took-latency)-wobble)*.1;latency+=(took-latency)*.1
+     }).catch(fail).finally(()=>{busy=false})
     }
-    present(delayed(now));adapt()
+    cameraFrames=meta?.presentedFrames||0
+    const shot=delayed(now),begun=performance.now()
+    present(shot);adapt()
+    meter?.picture(now,shot.time,cameraFrames,behind,performance.now()-begun,shownPoints)
    }
    schedule()
   }catch(e){fail(e)}

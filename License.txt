@@ -15,6 +15,8 @@ BodyParts3D – The Database Center for Life Science – CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
 Reference models: Brainder and White matter – University of Washington
 Cranial Nerves and Foramina – University of Dundee, CAHID – CC BY 4.0
+MoveNet and TensorFlow.js – Google – Apache License 2.0 (Apache.txt)
+MoveNet weights as converted in @vladmandic/human-models (MIT)
 Three.js (MIT)
 The MIT License
 
