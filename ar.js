@@ -45,16 +45,6 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   }
   return group
  })
- const handTissue=arMaterials[2].clone()
-handTissue.uniforms.strength.value=.38
-const handDetails=[0,1].map(()=>{
- const group=new T.Group();world.add(group)
- const make=(material,order)=>{const mesh=new T.Mesh(new T.SphereGeometry(1,14,10),material);mesh.renderOrder=order;group.add(mesh);return mesh}
- const carpals=Array.from({length:8},()=>make(handMaterial,5))
- const forearm=Array.from({length:2},()=>make(handMaterial,5))
- const muscles=Array.from({length:6},()=>make(handTissue,4))
- return {group,carpals,forearm,muscles}
-})
 fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const controls={}
  for(const [key,title,min,max,initial] of [
@@ -110,7 +100,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  state.hidden=false;state.classList.add('busy');state.textContent='Đang mở camera và bộ theo dõi…';button.textContent='Đang tải…'
  try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('HTTPS')
- const stream=await(window.smartXrayPendingStream||navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:false}));window.smartXrayPendingStream=null;const videoTrack=stream.getVideoTracks()[0];try{const caps=videoTrack.getCapabilities?.(),advanced=[];if(caps?.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});if(caps?.exposureMode?.includes('continuous'))advanced.push({exposureMode:'continuous'});if(advanced.length)await videoTrack.applyConstraints({advanced})}catch{}
+ const stream=await(window.smartXrayPendingStream||navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode||'environment'},width:{ideal:960},height:{ideal:720}},audio:false}));window.smartXrayPendingStream=null;const videoTrack=stream.getVideoTracks()[0];try{const caps=videoTrack.getCapabilities?.(),advanced=[];if(caps?.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});if(caps?.exposureMode?.includes('continuous'))advanced.push({exposureMode:'continuous'});if(advanced.length)await videoTrack.applyConstraints({advanced})}catch{}
  if(id!==session)return stream.getTracks().forEach(t=>t.stop())
  video.srcObject=stream
  stream.getVideoTracks()[0].onended=()=>{if(id===session)stop('Camera đã ngắt')}
@@ -123,13 +113,14 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const raw=document.createElement('canvas'),input=document.createElement('canvas'),probe=document.createElement('canvas')
  const capture=raw.getContext('2d',{alpha:false}),small=input.getContext('2d',{alpha:false}),probeCtx=probe.getContext('2d',{willReadFrequently:true});probe.width=32;probe.height=24;let exposureFilter='none',exposureTick=0
  const preview=back.getContext('2d',{alpha:false})
- let pose=body.active?await parallel(['pose']).catch(()=>null):null
+ const handOnly=!!window.smartXrayHandMode
+ let pose=body.active&&!handOnly?await parallel(['pose']).catch(()=>null):null
  async function localPose(){
  const mp=await import('./vision_bundle.mjs')
  pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
  }
- if(body.active&&!pose)await localPose()
- let pool=body.active?pose:await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
+ if(body.active&&!handOnly&&!pose)await localPose()
+ let pool=body.active&&!handOnly?pose:await parallel().catch(e=>{console.warn('Tracking fallback',e);return null})
  if(id!==session){pool?.close();return}
  running=pool
  $('#rate').textContent=''
@@ -137,7 +128,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  if(!pool)await fallback()
  if(id!==session)return
  rotate(false);orbit.enabled=false;setLive(true);state.classList.remove('busy');$('#tip').classList.remove('busy');$('#tip').textContent=''
- $('#torsoFit').hidden=!body.active;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
+ $('#torsoFit').hidden=!body.active||handOnly;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  let pendingRatio=0,inputLimit=720,history=[],poseHistory=[],timestamp=0,frames=0,mark=performance.now()
@@ -155,7 +146,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  input.width=Math.round(vw*ratio);input.height=Math.round(vh*ratio)
  }
  capture.drawImage(video,0,0);if(++exposureTick%5===0){probeCtx.drawImage(raw,0,0,32,24);const pixels=probeCtx.getImageData(0,0,32,24).data;let shadows=0;for(let j=0;j<pixels.length;j+=4)if(.2126*pixels[j]+.7152*pixels[j+1]+.0722*pixels[j+2]<78)shadows++;const ratio=shadows/(pixels.length/4);exposureFilter=ratio>.38?'brightness(1.28) contrast(1.06)':ratio>.2?'brightness(1.14) contrast(1.03)':'none'}small.filter=exposureFilter;small.drawImage(raw,0,0,input.width,input.height);small.filter='none'
- if(pose){
+ if(pose&&!handOnly){
  let result
  if(pose.run){
   try{[result]=await pose.run(input,now,false)}
@@ -192,7 +183,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
  timestamp=now;state.textContent=(body.full?(seen?'Toàn thân · Tư thế ước tính':'Đưa hai đầu đoạn chi hoặc hai vai vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  }else{
- const trackHands=$('#hands').checked||mode.value==='finger'
+ const trackHands=handOnly||$('#hands').checked||mode.value==='finger'
  let result
  if(pool)try{result=await pool.run(input,now,trackHands)}catch(e){if(id!==session)return;console.warn(e);pool.close();pool=running=null}
  if(id!==session)return
@@ -201,9 +192,19 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const [f,h]=result||[face.detectForVideo(input,now),trackHands?hand.detectForVideo(input,now):null]
  const dt=Math.max(1,now-timestamp);timestamp=now
  history=smoothHands(history,h?.landmarks||[],dt)
+ if(handOnly){
+  const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh),hand=history[0]
+  const point=p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k)
+  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
+  preview.drawImage(raw,0,0);canvas.style.opacity=val('opacity')
+  const side=String(h?.handednesses?.[0]?.[0]?.categoryName||h?.handedness?.[0]?.categoryName||'Right').toLowerCase().includes('left')?'l':'r'
+  body.trackHand(hand,side,point,r,cam,dt,net)
+  state.textContent=(hand?'Bàn tay · ': 'Đưa bàn tay vào khung · ')+(window.smartXrayRegionLabel||'')
+ }else{
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
  paint(f,history,dt)
+ }
  }
  frames++
  if(frames>=4&&performance.now()-mark>1000){
@@ -227,7 +228,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  }
  window.addEventListener('pagehide',()=>stop())
- button.click()
+ const flip=$('#flipCamera');if(flip)flip.onclick=()=>{const restart=active;if(restart)button.click();window.smartXrayFacingMode=window.smartXrayFacingMode==='environment'?'user':'environment';flip.textContent=window.smartXrayFacingMode==='environment'?'Camera trước':'Camera sau';const request=navigator.mediaDevices?.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:960},height:{ideal:720}},audio:false});window.smartXrayPendingStream=request;request?.catch(()=>{if(window.smartXrayPendingStream===request)window.smartXrayPendingStream=null});if(restart)button.click();else button.click()}
  function paint(f,h,dt){
  const w=canvas.clientWidth,H=canvas.clientHeight,vw=video.videoWidth,vh=video.videoHeight
  const scale=Math.max(w/vw,H/vh),W=vw*scale,B=vh*scale
@@ -248,7 +249,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   arMaterials[0].uniforms.ink.value=boneBlue
  }
  for(const k of ['x','ink','brightness','strength'])handMaterial.uniforms[k].value=arMaterials[0].uniforms[k].value
- handMaterial.uniforms.ink.value=ivory;handMaterial.uniforms.strength.value*=1.65;for(const k of ['x','ink','brightness','strength'])handTissue.uniforms[k].value=arMaterials[2].uniforms[k].value;handTissue.uniforms.strength.value*=.38
+ handMaterial.uniforms.ink.value=ivory;handMaterial.uniforms.strength.value*=1.65
  if(lm&&matrix){
  const now=performance.now()
  if(!head.visible)opening=null
@@ -311,7 +312,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  head.visible=!!(lm&&matrix)&&!window.smartXrayHandMode
  hands.forEach((group,i)=>{
- group.visible=!!h[i]&&($('#hands').checked||window.smartXrayHandMode)
+ group.visible=!!h[i]&&$('#hands').checked&&!window.smartXrayHandMode
  if(!group.visible)return
  const P=h[i].map(point)
  const unit=.55*P[0].distanceTo(P[9])/94+.45*P[5].distanceTo(P[17])/68
@@ -328,42 +329,6 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  if(x.lengthSq()>.002){x.normalize();m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,new V().crossVectors(x,y)))}
  }
  if(window.smartXrayHandMode)notes.push(['Bàn tay · cổ tay · cơ',P[9]]);else notes.push(['Xương bàn tay',P[9]],['Đốt ngón trỏ',P[7]])
- })
- handDetails.forEach((detail,i)=>{
-  const landmarks=h[i]
-  detail.group.visible=!!landmarks&&window.smartXrayHandMode
-  if(!detail.group.visible)return
-  const P=landmarks.map(point),wrist=P[0],middle=P[9]
-  const transverse=P[5].clone().sub(P[17]),width=transverse.length()
-  const longitudinal=middle.clone().sub(wrist),length=longitudinal.length()
-  if(width<4||length<4)return
-  const x=transverse.normalize(),y=longitudinal.normalize(),z=new V().crossVectors(x,y).normalize()
-  const rotation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
-  detail.carpals.forEach((mesh,j)=>{
-   const row=j<4?0:1,col=j%4
-   mesh.position.copy(wrist).addScaledVector(y,length*(.12+row*.14)).addScaledVector(x,(col-1.5)*width*.17)
-   mesh.position.z+=350;mesh.quaternion.copy(rotation)
-   mesh.scale.set(width*.075,length*.085,width*.065)
-  })
-  detail.forearm.forEach((mesh,j)=>{
-   const offset=(j===0?-1:1)*width*.13
-   const a=wrist.clone().addScaledVector(y,-length*.04).addScaledVector(x,offset)
-   const b=wrist.clone().addScaledVector(y,-length*.62).addScaledVector(x,offset*.82)
-   const d=b.clone().sub(a)
-   mesh.position.copy(a).lerp(b,.5);mesh.position.z+=350
-   mesh.quaternion.copy(rotation);mesh.scale.set(width*.052,d.length()*.53,width*.052)
-  })
-  const palmStart=wrist.clone().lerp(middle,.32)
-  const musclePairs=[
-   [wrist.clone().lerp(P[1],.35),P[2]],
-   [wrist.clone().lerp(P[17],.35),P[17]],
-   [palmStart,P[5]],[palmStart,P[9]],[palmStart,P[13]],[palmStart,P[17]]
-  ]
-  detail.muscles.forEach((mesh,j)=>{
-   const [a,b]=musclePairs[j],d=b.clone().sub(a)
-   mesh.position.copy(a).lerp(b,.5);mesh.position.z+=352
-   mesh.quaternion.copy(rotation);mesh.scale.set(width*(j<2?.095:.038),d.length()*(j<2?.42:.46),width*(j<2?.075:.032))
-  })
  })
  const finger=mode.value==='finger'
  if(finger&&h.length){const p=point(h[0][8]);center=[p.x/w,1-p.y/H]}
