@@ -16,7 +16,9 @@ const muscle='cuff handM footM face core back armM foreM thighM legM'
 const views=[
  ['Toàn thân',bone+' brain organs '+ligaments],['Bộ xương',bone],['Cơ và xương',bone+' '+muscle+' '+ligaments],
  ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest hip organs core back'],
- ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
+ ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chi trên','arm fore hand armM foreM cuff handM shoulder elbow wrist'],
+ ['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],['Chi dưới','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
+ ['Cột sống và lưng','head neck chest hip back'],['Ngực và bụng','chest organs core back'],
  ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','foot footM ankle'],['Hệ cơ',muscle]
 ]
 async function readLOD(){
@@ -144,6 +146,7 @@ export function wholeBody(head,torso,material,update,warp){
  }
  views.forEach(([title],i)=>menu.add(new Option(title,i)))
  menu.oninput=()=>choose(views[Number(menu.value)][1])
+ const anatomyList=document.createElement('details');anatomyList.id='anatomyList';anatomyList.innerHTML='<summary>Danh sách cấu trúc chi tiết</summary>';controls.append(anatomyList)
  for(const [key,title] of Object.entries(regions)){
   const row=document.createElement('div')
   row.className='part'
@@ -151,7 +154,7 @@ export function wholeBody(head,torso,material,update,warp){
   checks[key]=row.querySelector('input')
   checks[key].oninput=()=>{clear();menu.value='-1'}
   row.querySelector('button').onclick=()=>{menu.value='-1';choose(key);update()}
-  controls.append(row)
+  anatomyList.append(row)
  }
  function add(mesh,key,side='',light=mesh.geometry){
   mesh.userData={key,side,right:side==='r'}
