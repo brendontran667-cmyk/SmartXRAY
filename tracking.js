@@ -3,8 +3,8 @@ export async function optimize(T,eye){
  const meshes=eye.children
  const groups=new Map(),output=[]
  for(const m of meshes){
-  if(m.userData.layer===2){output.push(m);continue}
-  const key=m.userData.layer===1?'Brain':m.name==='Mandible'||/^Lower /.test(m.name)?'Mandible':'Skull'
+  if(m.userData.layer===2||m.name==='Mandible'){output.push(m);continue}
+  const key=m.userData.layer===1?'Brain':/^Lower /.test(m.name)?'Lower teeth':'Skull'
   if(!groups.has(key))groups.set(key,[])
   groups.get(key).push(m)
  }

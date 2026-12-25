@@ -1,3 +1,4 @@
+import {jawProfile,sculptJaw} from './jaw.js'
 import {optimize,parallel,smoothHands} from './tracking.js'
 import {rig,trace,mouthAngle} from './expression.js'
 import bones from './bones.js'
@@ -17,7 +18,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   return material
  })
  for(const m of eye.children)m.material=arMaterials[m.userData.layer]
- let faceRig,geometryReady,running
+ let shapeJaw,faceRig,geometryReady,running
  const back=$('#back')
  const layers=[0,1,2].map(i=>scene.children.find(m=>m.userData.layer===i))
  const overlay=$('#expression'),ctx=overlay.getContext('2d')
@@ -41,17 +42,25 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const controls={}
  for(const [key,title,min,max,initial] of [
  ['opacity','Độ đậm lớp phủ',10,100,56],['radius','Bán kính vùng soi',10,75,41],['edge','Mờ viền',0,60,9],
+ ['jawWidth','Độ rộng góc hàm',75,145,100],['jawDrop','Hạ góc hàm',-15,18,0],
  ['size','Kích thước đầu',65,140,100],['width','Chiều rộng',65,140,100],['height','Chiều cao',65,140,100],['depth','Chiều sâu',65,140,100],
  ['dx','Trái / phải',-30,30,0],['dy','Lên / xuống',-30,30,0],['handSize','Độ dày xương tay',50,170,100]]){
  const label=document.createElement('label'),input=document.createElement('input')
  label.htmlFor=key;label.innerHTML=title+'<output></output>'
  Object.assign(input,{type:'range',min,max,defaultValue:String(initial),id:key})
- input.oninput=()=>label.lastChild.value=input.value+'%';input.oninput()
- fit.append(label,input);controls[key]=input
+ input.oninput=()=>label.lastChild.value=input.value+(key==='jawDrop'?' mm mô hình':'%');input.oninput()
+ const jawControl=key.startsWith('jaw')
+ const container=jawControl?$('#jawFit'):fit
+ container.append(label,input);controls[key]=input
+ if(jawControl){
+  try{input.value=localStorage.getItem('fit-'+key)??input.defaultValue;input.oninput()}catch{}
+  input.onchange=()=>{try{localStorage.setItem('fit-'+key,input.value)}catch{}}
  }
+ }
+ $('#jawReset').onclick=()=>{for(const i of [controls.jawWidth,controls.jawDrop]){i.value=i.defaultValue;i.oninput();i.onchange()}}
  const val=k=>controls[k].value/100
  const reset=document.createElement('button');reset.textContent='Đặt lại căn chỉnh';fit.append(reset)
- reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput()}drag=[.5,.5]}
+ reset.onclick=()=>{for(const i of Object.values(controls)){i.value=i.defaultValue;i.oninput();i.onchange?.()}drag=[.5,.5]}
  let detectors,session=0,active=false,drag=[.5,.5],last=-1
  function move(e){
  if(!active||mode.value!=='drag')return
@@ -91,7 +100,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  await video.play()
  if(id!==session)return
  state.textContent=body.active?'Đang tải bộ theo dõi thân người…':'Đang tải bộ theo dõi đầu và tay…'
- if(!body.active)geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{faceRig=rig(T,eye)})
+ if(!body.active)geometryReady??=optimize(T,eye).catch(console.warn).then(()=>{shapeJaw=sculptJaw(eye);faceRig=rig(T,eye)})
  const fallback=()=>detectors??=load().catch(e=>{detectors=null;throw e})
  if(id!==session)return
  const raw=document.createElement('canvas'),input=document.createElement('canvas')
@@ -226,10 +235,12 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  const width=T.MathUtils.clamp(P[234].distanceTo(P[454])/unit/148,.86,1.15)
  const height=T.MathUtils.clamp((-local(P[152]).y-4-Math.max(0,gap-2)*.8)/95,.88,1.32)
  const crown=T.MathUtils.clamp((local(P[10]).y+39)/109,.86,1.16)
- if(!neutral)neutral={width,height,crown,rest:2}
- if(closed&&!locked&&Math.abs(q.y)<.21&&Math.abs(q.x)<.22){
+ const frontal=Math.abs(q.y)<.21&&Math.abs(q.x)<.22
+ const profile=frontal&&closed?jawProfile(P,local,width,height):{jawWidth:1.32,jawDrop:7}
+ if(!neutral)neutral={width,height,crown,rest:2,...profile}
+ if(closed&&!locked&&frontal){
   const mix=calibrating?1/(9-calibrating):.08
-  for(const [k,v] of Object.entries({width,height,crown,rest:gap}))neutral[k]+=(v-neutral[k])*mix
+  for(const [k,v] of Object.entries({width,height,crown,rest:gap,...profile}))neutral[k]+=(v-neutral[k])*mix
   if(calibrating>0){calibrating--;locked=calibrating===0}
  }
  $('#calibrate').textContent=locked?'Đã căn · Căn lại':calibrating?'Nhìn thẳng, khép miệng…':'Căn theo mặt tôi'
@@ -245,6 +256,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   m.uniforms.crown.value=neutral.crown/neutral.height
  }
  const angle=mouthAngle(gap,score('jawOpen'),neutral.rest)
+ shapeJaw(T.MathUtils.clamp(neutral.jawWidth*val('jawWidth'),.85,1.85),neutral.jawDrop+Number(controls.jawDrop.value))
  faceRig.animate(angle,score)
  if(!net.solo)trace(ctx,P,score,$('#eyes').checked,$('#lips').checked)
  head.updateMatrixWorld(true)
