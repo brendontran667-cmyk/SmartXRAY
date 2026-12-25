@@ -61,3 +61,8 @@ article video{position:absolute;inset:0;width:100%;height:100%;object-fit:contai
 #notes span{white-space:nowrap}
 #notes i{position:absolute;left:50%;height:1px;background:#bef6ffcb;transform-origin:left}
 #notes i:after{content:"";position:absolute;right:-2px;top:-2px;background:#86eaff;border-radius:50%;width:5px;height:5px}
+#trackState{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;pointer-events:none;max-width:92vw;padding:9px 15px;border-radius:14px;background:#051526cc;border:1px solid #c6efff40;font-size:14px;text-align:center}
+#trackState:before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#8fa6b5}
+#trackState[data-phase=tracking]:before{background:#6fe3a5}
+#trackState[data-phase=recovering]:before{background:#ffcf58}
+#trackState:empty,.waiting #trackState{display:none}
