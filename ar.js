@@ -214,7 +214,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
    ctx.fillStyle='#8deaff'
    for(const lm of hand){const p=point(lm);if(Number.isFinite(p.x)&&Number.isFinite(p.y)){ctx.beginPath();ctx.arc(p.x,H-p.y,3,0,Math.PI*2);ctx.fill()}}
   }
-  state.textContent=seen?'Đã căn mô hình bàn tay':hand?'Đã nhận diện 21 điểm tay · chưa hiện lớp 3D':'Đưa toàn bộ bàn tay vào khung'
+  state.textContent=seen?'Đang theo dõi từng khớp bàn tay':hand?'Đã nhận diện 21 điểm tay · chưa hiện lớp 3D':'Đưa toàn bộ bàn tay vào khung'
  }else{
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
