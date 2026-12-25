@@ -228,7 +228,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  }
  }
  window.addEventListener('pagehide',()=>stop())
- const flip=$('#flipCamera');if(flip)flip.onclick=()=>{const restart=active;if(restart)button.click();window.smartXrayFacingMode=window.smartXrayFacingMode==='environment'?'user':'environment';flip.textContent=window.smartXrayFacingMode==='environment'?'Camera trước':'Camera sau';const request=navigator.mediaDevices?.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:960},height:{ideal:720}},audio:false});window.smartXrayPendingStream=request;request?.catch(()=>{if(window.smartXrayPendingStream===request)window.smartXrayPendingStream=null});if(restart)button.click();else button.click()}
+ const flip=$('#flipCamera');if(flip)flip.onclick=()=>{const restart=active;if(restart)button.click();const currentFacing=window.smartXrayFacingMode||'environment';window.smartXrayFacingMode=currentFacing==='environment'?'user':'environment';flip.textContent=window.smartXrayFacingMode==='environment'?'Camera trước':'Camera sau';const request=navigator.mediaDevices?.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:960},height:{ideal:720}},audio:false});window.smartXrayPendingStream=request;request?.catch(()=>{if(window.smartXrayPendingStream===request)window.smartXrayPendingStream=null});if(restart)button.click();else button.click()}
  function paint(f,h,dt){
  const w=canvas.clientWidth,H=canvas.clientHeight,vw=video.videoWidth,vh=video.videoHeight
  const scale=Math.max(w/vw,H/vh),W=vw*scale,B=vh*scale
