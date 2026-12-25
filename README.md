@@ -173,3 +173,9 @@ sizing.js giữ một tỉ lệ cơ thể chung cho mọi bộ phận, lấy t�
 docs/outline.js chạy trong worker và đọc đường viền người từ mặt nạ của MediaPipe Pose. Nó đo khoảng cách từ trục mỗi đoạn chi tới hai mép, và bề rộng cổ. Từ đó mô hình chỉnh độ dày của cơ và đưa xương về giữa chi. Độ dày là ước lượng chậm, chỉ học khi đoạn chi nhìn rõ và gần song song với ảnh. Khi hai đùi dính nhau, tay áp sát thân hoặc quần áo rộng, số đo có thể thiếu hoặc sai và mô hình giữ giá trị đã học. Nếu worker không chạy được, mô hình dùng độ dày chuẩn của atlas.
 
 Khi thay đổi docs/tracker.js hoặc docs/outline.js, tăng số phiên bản trong tracking.js. Kiểm tra bằng node outline-test.mjs.
+
+## Khi xoay ngang người
+
+Khi người dùng đứng nghiêng, hai vai (hoặc hai hông) gần như chồng lên nhau trên ảnh. Độ dốc của đoạn nối rất ngắn này không còn cho biết hướng thẳng đứng, nên torso.js lấy hướng đứng từ cổ và phương thẳng đứng, còn góc xoay lấy từ bề rộng bị thiếu so với kích cỡ cơ thể đã biết. Độ sâu của MediaPipe chỉ dùng để biết bên nào ở phía trước.
+
+settle trong sizing.js kéo hai khớp lại gần nhau khi gần nghiêng hẳn, vì lúc đó bộ nhận diện chỉ đoán vị trí từng bên. farSide trong full.js làm mờ vai, tay và chân ở phía bị thân che. Tay hoặc chân đưa ra khỏi thân vẫn hiện rõ, và khi chọn riêng một bên thì bên đó không bị mờ. Kiểm tra bằng node fit-test.mjs.

@@ -1,6 +1,6 @@
 import {settings} from './trauma.js'
 import {fold,indexName} from './lookup.js'
-import {applyHandDeformation} from './full.js'
+import {applyHandDeformation,sideFade} from './full.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const systems=['Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch']
@@ -60,15 +60,15 @@ async function load(area){
   if(!list.length)continue
   const material=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,forceSinglePass:true,
-   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},light:{value:1}},
+   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},sideFade:{value:1},light:{value:1}},
    vertexShader:`varying vec3 N;
    void main(){N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying vec3 N;uniform vec3 color;uniform float opacityLevel,light;
+   fragmentShader:`varying vec3 N;uniform vec3 color;uniform float opacityLevel,sideFade,light;
    void main(){
     vec3 n=normalize(N);if(n.z<0.)n=-n;
     float d=max(dot(n,normalize(vec3(-.4,.65,.7))),0.);
     float s=pow(max(dot(n,normalize(vec3(-.25,.35,1.))),0.),22.);
-    gl_FragColor=vec4((color*(.26+.82*d)+vec3(.28*s))*light,opacityLevel);
+    gl_FragColor=vec4((color*(.26+.82*d)+vec3(.28*s))*light,opacityLevel*sideFade);
     #include <colorspace_fragment>
    }`
   })
@@ -192,6 +192,7 @@ export function networks(body,update){
    const activeSkin=m.visible?(limb||(m.userData.zone==='hand.'+skin?.side?skin:null)):null
    if(limb&&m.visible){m.matrix.copy(anchor.matrix);m.matrixWorldNeedsUpdate=true}
    applyHandDeformation(T,m,activeSkin)
+   m.material.uniforms.sideFade.value=sideFade(anchor.userData.sideFade,...m.userData.zone.split('.'))
    if(m.userData.zone==='core'&&anchor.userData.torsoWarp)anchor.userData.torsoWarp.attach(m)
    if(m.userData.torsoWarpActive)m.userData.torsoWarpActive.value=anchor.userData.torsoWarp?1:0
   }

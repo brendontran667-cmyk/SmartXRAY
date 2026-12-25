@@ -19,10 +19,10 @@ async function start(){
  const layers=[...document.querySelectorAll('#headLayers input,#labels')]
  const surfaceVolume=volume(T)
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
- transparent:true,uniforms:{layerAlpha:{value:1},surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
+ transparent:true,uniforms:{layerAlpha:{value:1},sideFade:{value:1},surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
  vertexShader:`attribute float ao;varying float shade;varying vec3 N,V,P;
  void main(){P=position;shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
- fragmentShader:`uniform float layerAlpha;uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
+ fragmentShader:`uniform float layerAlpha,sideFade;uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
  void main(){
  vec3 n=normalize(N),v=isOrthographic?vec3(0.,0.,1.):normalize(V);
  if(!gl_FrontFacing)n=-n;

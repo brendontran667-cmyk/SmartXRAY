@@ -394,6 +394,26 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
   return {poses,warps}
  }
 
+// Opacity of each side when the trunk is turned. The far shoulder, arm and leg lie behind
+// the body, where the camera cannot see them and their detected position is a guess.
+const legs=['thigh','leg','foot']
+export const sideFade=(fade,zone,side)=>!fade?.[side]?1:legs.includes(zone)?fade[side].thigh:joints[zone]?fade[side].arm:fade[side].trunk
+export function farSide(root,points,unit){
+ const fade={l:{trunk:1,arm:1,thigh:1},r:{trunk:1,arm:1,thigh:1}}
+ if(!root||!unit)return fade
+ const x=new V().setFromMatrixColumn(root,0),turn=x.z/x.length()
+ const far=turn>0?'r':'l',o=far==='r'?1:0,hidden=T.MathUtils.smoothstep(Math.abs(turn),.55,.85)
+ if(!hidden)return fade
+ fade[far].trunk=1-.9*hidden
+ for(const [key,a,b] of [['arm',11,13],['thigh',23,25]]){
+  // A limb held clear of the near one is in plain view.
+  const middle=k=>points[a+k]&&points[b+k]?points[a+k].clone().lerp(points[b+k],.7).setZ(0):null
+  const p=middle(o),q=middle(1-o),clear=p&&q?T.MathUtils.smoothstep(p.distanceTo(q)/unit,90,170):0
+  fade[far][key]=1-.9*hidden*(1-clear)
+ }
+ return fade
+}
+
 export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
@@ -447,6 +467,8 @@ export function wholeBody(head,torso,material,update,warp){
  function add(mesh,key,side='',light=mesh.geometry){
   mesh.userData={key,side,right:side==='r'}
   mesh.name=regions[key]+(side?side==='r'?' phải':' trái':'')
+  // The camera view shares this material and fades the far side of a turned body.
+  mesh.onBeforeRender=()=>{mesh.material.uniforms.sideFade.value=1}
   group.add(mesh)
   const copy=mesh.clone()
   if(['core','chest','girdle','sternum','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle'?'shoulder':['hip','sacrum'].includes(key)?'pelvis':'')
@@ -570,6 +592,9 @@ export function wholeBody(head,torso,material,update,warp){
     rig.warps.set(zone,{rest,matrices:palette,side})
    }
   }
+  const alone=picked||document.querySelector('#bodySide').value
+  const fade=farSide(alone||!root||partial==='local'||partial==='hand'?null:root,points,sizing?.unit)
+  anchor.userData.sideFade=fade
   group.children.forEach((base,i)=>{
    const m=ar.children[i]
    m.renderOrder=base.renderOrder
@@ -586,6 +611,7 @@ export function wholeBody(head,torso,material,update,warp){
    const limbSkin=partial!=='hand'&&soft?rig.warps.get(zone):null
    const transform=partial==='hand'?(handData?.side===side?root:null):joints[segment]&&side?rig.poses.get(zone)||(crossing[key]&&partial!=='local'?root:null):['head','brain','face'].includes(key)?headPose:trunk||root
    const tracked=!!(valid&&transform)
+   m.material.uniforms.sideFade.value=sideFade(fade,segment,side)
    if(tracked){m.matrix.copy(limbSkin?root:transform);m.matrixWorldNeedsUpdate=true}
    m.visible=tracked&&base.visible
    if(key==='hand'){
