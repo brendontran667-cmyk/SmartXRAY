@@ -171,7 +171,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
   }
   poseHistory=result.landmarks[0].map(point=>({...point}))
  }else poseHistory=[]
- const w=canvas.clientWidth,H=canvas.clientHeight,k=body.full?Math.min(w/vw,H/vh):Math.max(w/vw,H/vh)
+ const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh)
  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
  if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
  preview.drawImage(raw,0,0)
