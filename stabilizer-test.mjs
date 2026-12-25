@@ -44,6 +44,15 @@ for(const step of [50,200]){
  s.observe(body({25:p(.8)}),550,W,H);for(let t=550;t<900;t+=50){s.observe(body({25:p(.8)}),t,W,H);s.sample(t)}
  assert(Math.abs(s.sample(900)[25].x-.8)<.03)
 }
+// The body detector can miss a person for over half a second. That stays invisible.
+{
+ const s=stabilizer(33,{sides:true,patience:800})
+ let t=0
+ for(;t<2000;t+=100){s.observe(body({11:p(.6,.4),12:p(.4,.4)}),t,W,H);s.sample(t)}
+ for(const end=t+700;t<end;t+=100){s.observe(null,t,W,H);assert(s.sample(t)[11].fade>.9,'a short miss is visible')}
+ for(const end=t+800;t<end;t+=100){s.observe(null,t,W,H);s.sample(t)}
+ assert.equal(s.sample(t)[11],null)
+}
 // When the whole body moves, noise between joints stays small.
 {
  let seed=9

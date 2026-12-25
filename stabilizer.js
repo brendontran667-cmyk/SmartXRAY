@@ -43,12 +43,12 @@ function sharedMotion(pairs,ax,ay){
  return p=>{const [u,v]=at(p.x*ax,p.y*ay);return {x:u/ax-p.x,y:v/ay-p.y}}
 }
 
-export function stabilizer(count,{sides=false,margin=.12,agility=14}={}){
+export function stabilizer(count,{sides=false,margin=.12,agility=14,patience=450}={}){
  let points=[],interval=80,lastObservation=-Infinity,lastSample=-Infinity,swapped=[0,0]
  const reset=()=>{points=Array.from({length:count},()=>null);swapped=[0,0]}
  reset()
  // Slow devices see fewer frames, so a fixed timeout would expire between two of them.
- const hold=()=>clamp(3.5*interval,450,MAX_GAP-FADE_OUT)
+ const hold=()=>clamp(3.5*interval,patience,MAX_GAP-FADE_OUT)
  const lost=()=>hold()+FADE_OUT
  function predict(s,time){
   // Never extrapolate measurement noise while the subject is still.
