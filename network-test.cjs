@@ -17,11 +17,11 @@ await p.addInitScript(src=>{
 await p.goto(process.env.URL||'http://localhost:3100/')
 
 p.setDefaultTimeout(90000)
-await p.waitForSelector('#region:enabled')
+await p.waitForSelector('[data-region]:enabled')
 for(const area of ['head','body']){
  
- if(area==='body')await p.selectOption('#region','body')
- await p.waitForSelector('#region:enabled')
+ if(area==='body')await p.click('[data-region=body]')
+ await p.waitForSelector('[data-region]:enabled')
  await p.locator('#networks button').first().click()
  await p.waitForFunction(()=>document.querySelector('#netInfo').textContent.includes('cấu trúc'))
  await p.locator('#networks input').nth(1).check()

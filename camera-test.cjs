@@ -18,6 +18,11 @@ await p.goto(process.env.URL||'http://localhost:3100/')
 await p.click('#camera')
 await p.waitForFunction(()=>document.querySelector('#state').textContent.includes('bàn tay'),null,{timeout:45000})
 console.log(await p.innerText('#state'))
+for(const id of ['#eyes','#lips']){
+ if(await p.isChecked(id))throw Error('Expected disabled by default')
+ await p.check(id)
+ await p.uncheck(id)
+}
 await p.screenshot({path:'/tmp/ar.png'})
 await p.selectOption('#mode','finger')
 await p.waitForSelector('#ring',{state:'visible'})

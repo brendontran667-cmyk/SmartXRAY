@@ -71,7 +71,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  function stop(message=''){
  $('#torsoFit').hidden=true;running?.close();running=null;back.hidden=true;session++;active=false;setLive(false);orbit.enabled=true
  video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null
- overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
+ $('#adjust').hidden=true;overlay.hidden=video.hidden=ring.hidden=fit.hidden=$('#ar').hidden=true
  $('article').classList.remove('live');tags.replaceChildren()
  overlay.style.maskImage='';overlay.style.opacity='';canvas.style.maskImage='';canvas.style.opacity=''
  $('#region').disabled=false;button.textContent='Bật camera';state.hidden=!message;state.textContent=message
@@ -111,7 +111,7 @@ export function setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLiv
  if(!pool)await fallback()
  if(id!==session)return
  rotate(false);orbit.enabled=false;setLive(true)
- $('#torsoFit').hidden=!body.active;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
+ $('#torsoFit').hidden=!body.active;$('#adjust').hidden=false;$('aside').scrollTop=0;back.hidden=fit.hidden=false;$('#ar').hidden=body.active;$('#help').hidden=true
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  let pendingRatio=0,inputLimit=720,history=[],timestamp=0,frames=0,mark=performance.now()

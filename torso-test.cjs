@@ -17,8 +17,8 @@ await p.addInitScript(src=>{
 await p.goto(process.env.URL||'http://localhost:3100/')
 
 p.setDefaultTimeout(90000)
-await p.waitForSelector('#region:enabled')
-await p.selectOption('#region','body')
+await p.waitForSelector('[data-region]:enabled')
+await p.click('[data-region=body]')
 await p.waitForSelector('#organs:visible')
 await p.click('#camera')
 await p.waitForFunction(()=>document.querySelector('#state').textContent.includes('ước tính'))

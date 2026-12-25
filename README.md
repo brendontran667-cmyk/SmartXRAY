@@ -94,3 +94,7 @@ Tạo lại từ cùng tệp Z-Anatomy bằng blender -b -Y -P networks.py rồi
 Bật camera ở vùng Ngực và bụng. Giữ cả hai vai và hông trong ảnh. Bật Mốc vai và hông để kiểm tra bốn điểm do MediaPipe nhận diện. Kéo lớp phủ để dịch vị trí. Chiều rộng, chiều dài, chiều sâu và độ dịch được lưu trong localStorage của trình duyệt, không lưu hình ảnh. Chọn Đặt lại vị trí và kích thước để trở về giá trị gốc. Tỉ lệ được ước tính theo các mốc xương cánh tay và đùi của mô hình. Lớp phủ không đo được vị trí nội tạng thực tế.
 
 Chạy node torso-test.cjs với ảnh /tmp/pose.jpg và máy chủ kiểm thử như trên.
+
+## Giao diện 3D Archtech
+
+Logo ngang do 3D Archtech cung cấp, giữ nguyên tệp PNG. Màu chủ đạo lấy từ vector.svg của thương hiệu. Logo và nhãn hiệu thuộc chủ sở hữu tương ứng, không thuộc giấy phép của mô hình giải phẫu. Mắt và lông mày, Viền môi mặc định tắt. Bật từng lớp trong Camera trực tiếp khi cần.

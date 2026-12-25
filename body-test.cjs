@@ -17,10 +17,10 @@ await p.addInitScript(src=>{
 await p.goto(process.env.URL||'http://localhost:3100/')
 
 p.setDefaultTimeout(90000)
-await p.waitForSelector('#region:enabled')
-await p.selectOption('#region','brain')
+await p.waitForSelector('[data-region]:enabled')
+await p.click('[data-region=brain]')
 await p.screenshot({path:'/tmp/brain.png'})
-await p.selectOption('#region','body')
+await p.click('[data-region=body]')
 await p.waitForSelector('#organs:visible')
 await p.screenshot({path:'/tmp/thorax.png'})
 await p.click('#solid')

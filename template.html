@@ -1,58 +1,50 @@
-<!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SmartXRAY • Giải phẫu đầu</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#080e18;color:#eef5ff;font:15px Arial,sans-serif;--line:#233043;--blue:#81ddff}
-header,section,footer,label,nav{display:flex;align-items:center;gap:12px}header{height:68px;padding:0 4%;border-bottom:1px solid var(--line)}strong{font-size:21px;letter-spacing:3px}small,footer,a,p{color:#9daec4;font-size:13px;line-height:1.6}header small{border-left:1px solid var(--line);padding-left:18px}svg{color:var(--blue)}main{display:grid;grid-template-columns:1fr 340px;min-height:calc(100dvh - 68px)}
-article{position:relative;background:radial-gradient(ellipse,#19364c,transparent 70%);overflow:hidden}article:before{content:'';position:absolute;inset:0;background:radial-gradient(#91bbda27 1px,transparent 1px) center/24px 24px}
-canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-aside{background:#0f1724;padding:28px;border-left:1px solid var(--line)}
-h1{font-size:25px;margin:6px 0 24px}h2,b{font:bold 11px Arial;letter-spacing:1.8px;color:#97adc5}h2{margin:24px 0 15px}b,output{color:var(--blue)}
-label{padding:9px 0;cursor:pointer}i{width:10px;height:10px;border-radius:50%;background:var(--c)}input{accent-color:var(--blue);cursor:pointer;margin:0 0 0 auto;width:18px;height:18px}input[type=range]{width:100%}output{margin-left:auto;font-size:13px}
-button,nav{border:1px solid var(--line);background:#0a111d;border-radius:10px;color:#c8d6e7;padding:10px;cursor:pointer;font:inherit}nav{padding:4px;gap:4px}button:hover{color:white;background:#203349}nav button{flex:1;border:0;border-radius:7px}button.on{background:var(--blue);color:#092337}
-hr{border:0;border-top:1px solid var(--line);margin:22px 0}
-section{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);white-space:nowrap;gap:6px}section button{min-width:39px}footer{position:absolute;left:24px;top:20px;pointer-events:none}#tip{position:absolute;top:55px;left:24px;color:#bef0ff;pointer-events:none;text-shadow:0 1px 4px black}
-dialog{background:#111c2c;color:white;border:1px solid var(--line);border-radius:14px;width:min(90%,560px)}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;font:13px/1.6 Arial}
-@media(max-width:800px){main{display:block}article{height:60dvh;min-height:390px}aside{padding:21px}header{height:54px}section{bottom:10px}footer{top:10px;left:12px}#tip{top:35px;left:12px;font-size:12px}}
-
-[hidden],.live section,.live footer,.live #tip{display:none!important}
-header button{margin-left:auto;font-size:14px;background:#81ddff;color:#092337;font-weight:bold}
-article{height:calc(100dvh - 68px);position:sticky;top:0}
-video,#back{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#ring{position:absolute;border:1px solid #e2f4ff90;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
-#state{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#07121ddd;padding:8px 14px;border-radius:14px;width:max-content;max-width:95%;font-size:13px}
-#tags{pointer-events:none;position:absolute;inset:0}
-#tags span{position:absolute;color:white;font:11px Arial;text-shadow:0 1px 3px black;background:#07121d52;padding:4px;border-radius:4px;white-space:nowrap}
-#tags span:before{content:'•  ';color:#8eeaff}
-select{background:#152537;color:white;padding:9px;border:1px solid var(--line);border-radius:8px;width:100%}
-#fit label{font-size:14px}
-@media(max-width:800px){article{height:54dvh;z-index:2;background-color:#080e18}header small{display:none}strong{font-size:16px;letter-spacing:1px}header{position:sticky;top:0;z-index:3;background:#080e18}article{top:54px;min-height:260px}aside{padding-bottom:80px}}
-#region{margin:12px 0 20px;font-size:18px;font-weight:bold}.part{display:flex;align-items:center;gap:10px}.part label{flex:1;font-size:14px}.part button{font-size:11px;padding:6px;color:#aadeff}#organs p{margin:8px 0}#all{width:100%}body.torso #help{display:none}body.torso #fit>*:not(:nth-child(2),:nth-child(3)){display:none}
-</style>
-<header><svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 11L16 3 30 11 16 19Z M2 18L16 26 30 18M2 25L16 33 30 25"/></svg><strong>SmartXRAY</strong><small>Giải phẫu 3D</small><button id="camera" disabled>Bật camera</button></header>
-<main><article><video muted autoplay playsinline hidden></video><canvas hidden id="back"></canvas><canvas id="model"></canvas><canvas hidden id="expression" style="pointer-events:none"></canvas><div id="ring" hidden></div><div id="tags"></div><div id="state" hidden role="status"></div><footer>Kéo để xoay · Cuộn hoặc chụm để thu phóng</footer><div id=tip>Đang tải mô hình…</div>
-<section><button id=minus aria-label="Thu nhỏ">−</button><button id=plus aria-label="Phóng to">+</button><button id=spin>↻ Tự xoay</button><button id=reset>Đặt lại</button></section></article>
-<aside><b>VÙNG GIẢI PHẪU</b><select id="region" aria-label="Vùng giải phẫu" disabled><option value="head">Đầu và tay</option><option value="brain">Não bộ</option><option value="body">Ngực và bụng</option></select>
+<!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SmartXRAY • 3D Archtech</title>
+<link rel="stylesheet" href="./studio.css?v=1"><body>
+<header><div class="brand"><img src="./3d-archtech.png" alt="3D Archtech"><strong>Smart<span>XRAY</span></strong></div>
+<div class="regions" role="group" aria-label="Vùng giải phẫu"><select id="region" aria-label="Vùng giải phẫu" disabled><option value="head">Đầu và tay</option><option value="brain">Não bộ</option><option value="body">Ngực và bụng</option></select><button data-region="head"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22v-4H5v-5H2l3-5a8 8 0 1 1 13 8v6M9 9h1"/></svg>Đầu và tay</button><button data-region="brain"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-6 1 4 4 0 0 0-2 6 4 4 0 0 0 2 6 3 3 0 0 0 6 1V5a3 3 0 0 1 6 1 4 4 0 0 1 2 6 4 4 0 0 1-2 6 3 3 0 0 1-6 1M6 6q0 3 2 3m10 9q0-3-2-3M4 12h2m14 0h-2"/></svg>Não bộ</button><button data-region="body"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v2L3 8l2 5 2-1v9h10v-9l2 1 2-5-6-3V3M12 8v7M9 11l3 1 3-1"/></svg>Ngực và bụng</button></div><button id="camera" disabled>Bật camera</button></header><main><article><video muted autoplay playsinline hidden></video><canvas hidden id="back"></canvas><canvas id="model"></canvas><canvas hidden id="expression" style="pointer-events:none"></canvas><div id="ring" hidden></div><div id="tags"></div><div id="state" hidden role="status"></div><footer><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg> Kéo để xoay · Chạm để xem tên</footer><div id=tip>Đang tải mô hình…</div>
+<section aria-label="Góc nhìn"><button id=minus aria-label="Thu nhỏ">−</button><button id=plus aria-label="Phóng to">+</button><button id=spin>↻ Tự xoay</button><button id=reset><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Đặt lại</button></section></article>
+<aside><div class="title"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/></svg>Điều khiển</div>
 <nav><button class=on id=xray>X-Ray</button><button id=solid>Khối đặc</button></nav>
-<div id="ar" hidden><small id="rate"></small>
-<button style="width:100%;margin-top:14px;color:#86ddff" id="calibrate">Căn theo mặt tôi</button>
+<div id="ar" hidden><h2>Camera trực tiếp</h2><small id="rate"></small>
+<button  id="calibrate">Căn theo mặt tôi</button>
 <small>Nhìn thẳng và khép miệng khi căn.</small>
-<label>Mắt và lông mày<input type=checkbox id="eyes" checked></label>
-<label>Viền môi<input type=checkbox id="lips" checked></label>
+<label>Mắt và lông mày<input type=checkbox id="eyes"></label>
+<label>Viền môi<input type=checkbox id="lips"></label>
 <label><i style="--c:#a3daff"></i>Xương bàn tay<input id="hands" type=checkbox checked></label>
-<select id="mode" aria-label="Vùng hiển thị"><option value="full">Toàn bộ</option><option value="half" selected>Kính nửa mặt</option><option value="head">Kính theo đầu</option><option value="finger">Kính theo ngón trỏ</option><option value="drag">Kéo kính tự do</option></select>
-</div><div hidden id="torsoFit"><h2>CĂN NGỰC VÀ BỤNG</h2><p>Đứng sao cho thấy cả hai vai và hông. Kéo mô hình trên video để chỉnh vị trí.</p><label>Mốc vai và hông<input id="guides" type="checkbox"></label></div><div id="organs" hidden><h2>NỘI TẠNG VÀ XƯƠNG</h2><button id="all">Hiện tất cả</button><p>Để dùng camera, lùi lại để thấy cả vai và hông. Vị trí nội tạng chỉ là ước tính.</p></div><div id="headLayers"><h2>LỚP GIẢI PHẪU</h2>
+<label for="mode">Vùng soi</label><select id="mode" aria-label="Vùng hiển thị"><option value="full">Toàn bộ</option><option value="half" selected>Kính nửa mặt</option><option value="head">Kính theo đầu</option><option value="finger">Kính theo ngón trỏ</option><option value="drag">Kéo kính tự do</option></select>
+</div><div hidden id="torsoFit"><h2>CĂN NGỰC VÀ BỤNG</h2><p>Đứng sao cho thấy cả hai vai và hông. Kéo mô hình trên video để chỉnh vị trí.</p><label>Mốc vai và hông<input id="guides" type="checkbox"></label></div><details id="adjust" hidden><summary>Căn chỉnh nâng cao</summary><div id="fit" hidden></div></details><div id="organs" hidden><h2>Nội tạng và xương</h2><button id="all">Hiện tất cả</button><p>Để dùng camera, lùi lại để thấy cả vai và hông. Vị trí nội tạng chỉ là ước tính.</p></div><div id="headLayers"><h2>Lớp giải phẫu</h2>
 <label><i style="--c:#a3daff"></i>Hộp sọ và răng<input type=checkbox checked></label>
 <label><i style="--c:#ff97b4"></i>Não<input type=checkbox checked></label>
 <label><i style="--c:#ff825f"></i>Cơ đầu và mặt<input type=checkbox></label>
-</div><hr><h2>MẠCH MÁU VÀ THẦN KINH</h2>
+</div><details open><summary><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V9m0 4 7-5V3m-7 14 9-4 5-7M5 9 2 5m12 8 6 4"/></svg>Mạch máu và thần kinh</summary>
 <div id="networks"></div>
 <label>Ẩn mô hình nền<input id="netSolo" type="checkbox"></label>
 <label for="netAlpha">Độ đậm chi tiết<output>90%</output></label><input type="range" id="netAlpha" value="90" min="10" max="100">
 <small id="netInfo" role="status"></small>
-<hr><h2>HIỂN THỊ</h2>
+</details><details open><summary><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg>Hiển thị</summary>
 <label for=alpha>Độ đậm X-Ray<output></output></label><input type=range min=10 max=100 value=65 id=alpha>
 <label for=light>Độ sáng<output></output></label><input type=range min=40 max=160 value=100 id=light>
-<hr><label>Chú thích<input type=checkbox checked id=labels></label>
-<div id="fit" hidden></div><p>Camera chỉ xử lý trên thiết bị. Chế độ 3D dùng được khi tắt camera.</p><p id="help">Chạm vào mô hình để xem tên tiếng Anh. Ở chế độ khối đặc, chọn não hoặc hộp sọ để xem riêng từng lớp.</p>
-<a href="https://github.com/brendontran667-cmyk/SmartXRAY">Mã nguồn</a><br><small>Mô phỏng phục vụ học tập. Không dùng để chẩn đoán.</small><br><a href="#" onclick="document.querySelector('dialog').showModal();return false">Z-Anatomy · Nguồn và giấy phép</a></aside></main>
+<label>Chú thích<input type=checkbox checked id=labels></label>
+</details><details><summary>Hướng dẫn và nguồn</summary><p>Camera chỉ xử lý trên thiết bị. Chế độ 3D dùng được khi tắt camera.</p><p id="help">Chạm vào mô hình để xem tên tiếng Anh. Ở chế độ khối đặc, chọn não hoặc hộp sọ để xem riêng từng lớp.</p>
+<a href="https://github.com/brendontran667-cmyk/SmartXRAY">Mã nguồn</a><br><small>Mô phỏng phục vụ học tập. Không dùng để chẩn đoán.</small><br><a href="#" onclick="document.querySelector('dialog').showModal();return false">Z-Anatomy · Nguồn và giấy phép</a></details></aside></main>
 <dialog><form method=dialog><button>Đóng</button></form><pre>LICENSE_TEXT</pre></dialog>
-<script>APP_SCRIPT</script></html>
+<script>
+const regionControl=document.querySelector('#region')
+const choices=document.querySelectorAll('[data-region]')
+function syncRegion(){
+ for(const b of choices){
+ b.disabled=regionControl.disabled
+ b.setAttribute('aria-pressed',String(regionControl.value===b.dataset.region))
+ }
+}
+for(const b of choices)b.onclick=async()=>{
+ if(regionControl.disabled||regionControl.value===b.dataset.region)return
+ regionControl.value=b.dataset.region
+ syncRegion()
+ document.querySelector('aside').scrollTop=0
+ await regionControl.onchange()
+ syncRegion()
+}
+new MutationObserver(syncRegion).observe(regionControl,{attributes:true})
+syncRegion()
+</script><script>APP_SCRIPT</script></html>
