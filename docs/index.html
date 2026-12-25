@@ -132,6 +132,7 @@ function syncRegion(){
 }
 for(const b of choices)b.onclick=async()=>{
  if(regionControl.value===b.dataset.region)return
+ window.smartXrayHandMode=false
  if(document.querySelector("article.live"))document.querySelector("#camera").click()
  if(regionControl.disabled)return
  regionControl.value=b.dataset.region
