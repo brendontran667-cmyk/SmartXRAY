@@ -160,9 +160,10 @@ async function start(){
 
  }
  let x=true
- let live=false
+ let live=false,scan
  function draw(){
- if(live)return
+ if(live)return scan?.draw()
+ if($('#busyScreen')?.hidden===false)return
  if(high)detail.children.forEach((m,i)=>m.visible=scene.children[i].visible)
  net.render(r,body.active?body.scene:high?detail:scene,cam,body.active?body.group:scene)
  }
@@ -211,7 +212,7 @@ async function start(){
  r.setPixelRatio(Math.min(devicePixelRatio,mobile||live?1.25:2));r.setSize(w,h,false);draw()
  }).observe(canvas)
  update()
- setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;high=false;if(!on)settle();r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
+ scan=setupAR({net,body,T,scene,canvas,r,mats,orbit,rotate,draw,setLive:on=>{live=on;high=false;if(!on)settle();r.setPixelRatio(Math.min(devicePixelRatio,on?1.25:2))}})
  let lastTick=0
  function tick(now){
  if(!orbit.autoRotate)return

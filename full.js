@@ -392,6 +392,7 @@ export function wholeBody(head,torso,material,update,warp){
   const copy=mesh.clone()
   if(['core','chest','hip','organs','back','neck'].includes(key))warp.attach(copy)
   copy.geometry=light
+  mesh.scanGeometry=light
   copy.matrixAutoUpdate=false;copy.visible=false
   ar.add(copy)
  }

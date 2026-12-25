@@ -1,16 +1,71 @@
 <!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SmartXRAY • 3D Archtech</title>
-<link rel="stylesheet" href="./studio.css?v=4"><body>
+<link rel="stylesheet" href="./studio.css?v=9"><body><style>
+#clinicDock{position:fixed;z-index:20;top:12px;right:14px;display:flex;align-items:center;gap:8px;font:600 13px system-ui;color:#e8eef5}
+#clinicDock button{border:1px solid #384354;border-radius:10px;background:#151c27;color:#e8eef5;padding:10px 13px;cursor:pointer}
+#clinicDock .dept{color:#9fd5ee}
+#clinicGate{position:fixed;inset:0;left:0;right:0;top:0;bottom:0;width:auto;max-width:none;transform:none;z-index:50;background:rgba(7,11,17,.94);backdrop-filter:blur(12px);display:grid;place-items:center;padding:20px;font:14px system-ui;color:#edf3f8}
+#clinicGate[hidden]{display:none}
+#clinicPanel{width:min(940px,100%);max-height:min(92vh,850px);overflow:auto;background:#111823;border:1px solid #273345;border-radius:22px;padding:clamp(20px,4vw,38px);box-shadow:0 24px 90px #0009}
+#clinicPanel h1{font-size:clamp(25px,4vw,36px);margin:8px 0;color:#f5f8fb}
+#clinicPanel .sub{color:#a8b6c8;line-height:1.6;margin:0 0 24px}
+#clinicPanel .eyebrow{color:#85c8e7;letter-spacing:.12em;text-transform:uppercase;font-size:11px;font-weight:800}
+#clinicGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#clinicGrid button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:112px;text-align:left;border:1px solid #2d3948;border-radius:16px;background:#171f2b;color:#f0f4f7;padding:16px;cursor:pointer;transition:.18s}
+#clinicGrid button:hover,#clinicGrid button:focus-visible{border-color:#88cce9;background:#1c2936;transform:translateY(-2px);outline:none}
+#clinicGrid strong{display:block;font-size:15px;margin:8px 0 5px}
+#clinicGrid small{color:#a8b6c8;line-height:1.4}
+#clinicGrid .ico{font-size:23px}
+#clinicBack{border:0;background:none;color:#9bd3ec;padding:0 0 12px;cursor:pointer;font:600 13px system-ui}
+#clinicActions{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;color:#97a6b7;font-size:12px}
+#clinicActions button{background:transparent;border:0;color:#a9d9ed;cursor:pointer;font:600 13px system-ui}
+#clinicSearch{width:100%;box-sizing:border-box;background:#0c121a;border:1px solid #344255;border-radius:12px;padding:13px 15px;color:#f4f7fa;font:14px system-ui;margin:0 0 15px}
+@media(max-width:720px){#clinicGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#clinicDock{top:auto;bottom:10px;right:10px;left:10px;justify-content:flex-end}#clinicDock button{box-shadow:0 8px 30px #0008}#clinicPanel{padding:22px 18px}}
+@media(max-width:420px){#clinicGrid{grid-template-columns:1fr 1fr;gap:8px}#clinicGrid button{padding:12px;min-height:102px}}
+#clinicGate{background:rgba(221,236,239,.55);backdrop-filter:blur(26px) saturate(145%);color:#23343e}
+#clinicPanel{background:rgba(255,255,255,.77);border-color:rgba(255,255,255,.9);box-shadow:0 24px 80px rgba(51,79,93,.18)}
+#clinicPanel h1{color:#23343e}
+#clinicPanel .sub,#clinicGrid small{color:#5d717d}
+#clinicPanel .eyebrow{color:#8a672c}
+#clinicGrid button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;white-space:normal;width:100%;min-width:0;background:rgba(255,255,255,.66);border-color:rgba(101,128,143,.18);color:#273b46}
+#clinicGrid button:hover,#clinicGrid button:focus-visible{background:rgba(255,255,255,.96);border-color:#d5a55d}
+#clinicGrid strong,#clinicGrid small{display:block;max-width:100%;overflow-wrap:anywhere}
+#clinicBack,#clinicActions button{color:#8a642b}
+#clinicSearch{background:rgba(255,255,255,.8);border-color:rgba(101,128,143,.24);color:#283b45}
+#clinicDock{top:96px;right:calc(clamp(330px,27vw,390px) + 28px)}
+@media(max-width:820px){#clinicDock{top:108px;right:8px;bottom:auto;left:auto;max-width:calc(100vw - 16px)}}</style><div id="clinicDock"><span>Khoa đang xem: <b class="dept" id="clinicCurrent">Chọn khoa</b></span><button id="clinicOther">Tra cứu khoa khác</button></div>
+<section id="clinicGate" aria-label="Chọn khoa và vùng giải phẫu">
+ <div id="clinicPanel">
+  <div class="eyebrow" id="clinicStep">Bắt đầu phiên tra cứu</div>
+  <h1 id="clinicTitle">Chọn khoa của bác sĩ</h1>
+  <p class="sub" id="clinicHint">SmartXRAY sẽ ưu tiên vùng và hệ giải phẫu thường dùng trong khoa. Bác sĩ vẫn có thể tra cứu các khoa khác bất cứ lúc nào.</p>
+  <button id="clinicBack" hidden>← Quay lại chọn khoa</button>
+  <input id="clinicSearch" type="search" placeholder="Tìm khoa…" aria-label="Tìm khoa">
+  <div id="clinicGrid"></div>
+  <div id="clinicActions"><span id="clinicFoot">Có thể đổi khoa hoặc tra cứu chéo sau khi vào mô hình.</span><button id="freeStart" style="background:#895e25;color:white;padding:10px 14px;border-radius:12px">Quét tự do</button><button id="clinicSkip">Mở toàn thân</button></div>
+ </div>
+</section>
 <header><div class="brand"><img src="./3d-archtech.png" alt="3D Archtech"><strong>Smart<span>XRAY</span></strong></div>
-<div class="regions" role="group" aria-label="Vùng giải phẫu"><select id="region" aria-label="Vùng giải phẫu" disabled><option value="head">Đầu và tay</option><option value="brain">Não bộ</option><option value="body">Ngực và bụng</option><option value="full">Toàn thân</option></select><button data-region="head"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22v-4H5v-5H2l3-5a8 8 0 1 1 13 8v6M9 9h1"/></svg>Đầu và tay</button><button data-region="brain"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-6 1 4 4 0 0 0-2 6 4 4 0 0 0 2 6 3 3 0 0 0 6 1V5a3 3 0 0 1 6 1 4 4 0 0 1 2 6 4 4 0 0 1-2 6 3 3 0 0 1-6 1M6 6q0 3 2 3m10 9q0-3-2-3M4 12h2m14 0h-2"/></svg>Não bộ</button><button data-region="body"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v2L3 8l2 5 2-1v9h10v-9l2 1 2-5-6-3V3M12 8v7M9 11l3 1 3-1"/></svg>Ngực và bụng</button><button data-region="full"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="4" r="2.2"/><path d="M3 8l9 1 9-1M12 9v5m-4 8 4-8 4 8"/></svg>Toàn thân</button></div><button id="camera" disabled>Bật camera</button></header><main><article><video muted autoplay playsinline hidden></video><canvas hidden id="back"></canvas><canvas id="model"></canvas><canvas hidden id="expression" style="pointer-events:none"></canvas><div id="ring" hidden></div><div id="tags"></div><div id="state" hidden role="status"></div><footer><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg> Kéo để xoay · Chạm để xem tên</footer><div id=tip>Đang tải mô hình…</div>
+<div class="regions" role="group" aria-label="Vùng giải phẫu"><select id="region" aria-label="Vùng giải phẫu" disabled><option value="head">Đầu và tay</option><option value="brain">Não bộ</option><option value="body">Ngực và bụng</option><option value="full">Toàn thân</option></select><button data-region="head"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22v-4H5v-5H2l3-5a8 8 0 1 1 13 8v6M9 9h1"/></svg>Đầu và tay</button><button data-region="brain"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 0 0-6 1 4 4 0 0 0-2 6 4 4 0 0 0 2 6 3 3 0 0 0 6 1V5a3 3 0 0 1 6 1 4 4 0 0 1 2 6 4 4 0 0 1-2 6 3 3 0 0 1-6 1M6 6q0 3 2 3m10 9q0-3-2-3M4 12h2m14 0h-2"/></svg>Não bộ</button><button data-region="body"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v2L3 8l2 5 2-1v9h10v-9l2 1 2-5-6-3V3M12 8v7M9 11l3 1 3-1"/></svg>Ngực và bụng</button><button data-region="full"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="4" r="2.2"/><path d="M3 8l9 1 9-1M12 9v5m-4 8 4-8 4 8"/></svg>Toàn thân</button></div><div class="camera-actions"><button id="camera" disabled>Bật camera</button><button id="flipCamera" type="button" aria-label="Đổi camera">Camera trước</button></div></header><main><article><video muted autoplay playsinline hidden></video><canvas hidden id="back"></canvas><canvas id="model"></canvas><canvas hidden id="expression" style="pointer-events:none"></canvas><div id="ring" hidden></div><div id="tags"></div><div id="state" hidden role="status"></div><footer><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg> Kéo để xoay · Chạm để xem tên</footer><div id=tip>Đang tải mô hình…</div>
 <section aria-label="Góc nhìn"><button id=minus aria-label="Thu nhỏ">−</button><button id=plus aria-label="Phóng to">+</button><button id=spin>↻ Tự xoay</button><button id=reset><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Đặt lại</button></section></article>
-<aside><div class="title"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/></svg>Điều khiển</div>
-<nav><button class=on id=xray>X-Ray</button><button id=solid>Khối đặc</button></nav>
+<aside><button class="title" id="mobilePanelToggle" type="button" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/></svg>Điều khiển</button>
+<details id="useWarning"><summary>Điều kiện sử dụng tốt nhất</summary><div class="warning-body"><p><b>Để lớp phủ ổn định hơn:</b></p><ul><li>Đứng ở nơi đủ sáng, ánh sáng đều; tránh ngược sáng.</li><li>Đặt camera ngang tầm vùng đang xem, giữ máy cố định.</li><li>Đưa trọn vùng được chọn vào khung; với toàn thân, đứng lùi để thấy vai và hông.</li><li>Chỉ để một người trong khung; tránh che khuất và di chuyển đột ngột khi căn.</li><li>Nếu camera hỗ trợ, hệ thống sẽ dùng tự lấy nét và tự phơi sáng. Khi bị chói hoặc ngược sáng mạnh, hãy đổi góc hoặc chuyển tới nơi sáng đều vì camera vẫn có thể mất mốc.</li></ul><p class="warning-note">SmartXRAY là mô hình minh họa giải phẫu, không phải thiết bị chẩn đoán hoặc hướng dẫn điều trị.</p></div></details><nav><button class=on id=xray>X-Ray</button><button id=solid>Khối đặc</button></nav>
+<button id="scanToggle" aria-pressed="false" style="width:100%;margin:12px 0;color:var(--paper)">◎ Quét tự do</button>
+<div id="scanPanel" hidden>
+<p>Kéo để căn mô hình. Chụm hai ngón hoặc cuộn để đổi kích thước. Bật kính soi rồi kéo kính trên vùng đã căn.</p>
+<select id="scanFacing" aria-label="Chọn camera"><option value="user">Camera trước</option><option value="environment">Camera sau</option></select>
+<label>Di chuyển kính soi<input type="checkbox" id="scanLens"></label>
+<div hidden id="lensControl"><label for="scanSize">Kích thước kính soi</label><input id="scanSize" type="range" min="12" max="110" value="55"></div>
+<label for="scanZoom">Kích thước mô hình</label><input id="scanZoom" type="range" min="15" max="1200" value="100">
+<label for="scanAngle">Góc xoay</label><input id="scanAngle" type="range" min="-180" max="180" value="0">
+<label for="scanOpacity">Độ đậm mô hình</label><input id="scanOpacity" type="range" min="5" max="100" value="74">
+<button id="scanReset">Đưa mô hình về giữa</button>
+<p>Mô phỏng thủ công. Căn lại khi camera hoặc người di chuyển. Không dùng để xác định cấu trúc thật hay hướng dẫn thủ thuật.</p></div>
 <div id="ar" hidden><h2>Camera trực tiếp</h2><small id="rate"></small>
 <button  id="calibrate">Căn theo mặt tôi</button>
 <small>Nhìn thẳng và khép miệng khi căn.</small>
 <details><summary>Căn góc hàm</summary><div id="jawFit"></div><button id="jawReset">Về mức tự động</button></details><label>Mắt và lông mày<input type=checkbox id="eyes"></label>
 <label>Viền môi<input type=checkbox id="lips"></label>
-<label><i style="--c:#a3daff"></i>Xương bàn tay<input id="hands" type=checkbox checked></label>
+<label><i style="--c:#a3daff"></i>Bàn tay 3D · xương, cổ tay và cơ<input id="hands" type=checkbox checked></label>
 <label for="mode">Vùng soi</label><select id="mode" aria-label="Vùng hiển thị"><option value="full">Toàn bộ</option><option value="half" selected>Kính nửa mặt</option><option value="head">Kính theo đầu</option><option value="finger">Kính theo ngón trỏ</option><option value="drag">Kéo kính tự do</option></select>
 </div><div hidden id="torsoFit"><h2>CĂN NGỰC VÀ BỤNG</h2><p>Đưa hai vai hoặc hai hông vào khung để căn thân. Kéo mô hình trên video để chỉnh vị trí.</p><label>Mốc vai và hông<input id="guides" type="checkbox"></label></div><details id="adjust" hidden><summary>Căn chỉnh nâng cao</summary><div id="fit" hidden></div></details><div id="whole" hidden><h2>Giải phẫu toàn thân</h2><div id="systems" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
 <button>Động mạch</button><button>Tĩnh mạch</button><button>Thần kinh</button><button>Xương</button><button>Cơ</button><button>Mao mạch</button></div>
@@ -21,7 +76,7 @@
 <g stroke="url(#micro)" stroke-width="2.5"><path d="M48 72Q79 -20 148 26T252 72M48 72Q89 20 151 52T252 72M48 72Q95 54 151 78T252 72M48 72Q97 118 148 96T252 72M48 72Q95 149 153 118T252 72"/><path d="M48 72L94 46 117 69 141 48 151 78 186 91 202 60 252 72"/></g>
 <g fill="#eee" font-size="11"><text x="4" y="150">Tiểu động mạch</text><text x="204" y="150">Tiểu tĩnh mạch</text></g></svg>
 <p>Minh họa phóng đại. Không có dữ liệu mao mạch 3D hoặc vị trí mao mạch cá nhân.</p><button id="closeCap">Đóng sơ đồ</button></div>
-<div id="quickNet"><select id="netRegion" aria-label="Vùng mạch và thần kinh"><option value="">Tất cả vùng</option><option value="head">Đầu</option><option value="core">Cổ và thân</option><option value="arm fore hand">Chi trên</option><option value="hand">Bàn tay</option><option value="thigh leg foot">Chi dưới</option><option value="foot">Bàn chân</option></select></div><input type="search" id="findPart" aria-label="Tìm xương, cơ và nội tạng" placeholder="Xương, cơ, nội tạng · ví dụ xương đùi" style="width:100%;padding:10px;border-radius:8px;border:1px solid #555;cursor:text"><select id="matchPart" aria-label="Cấu trúc giải phẫu" hidden></select><select id="wholeView" aria-label="Chọn vùng toàn thân"><option value="-1" disabled>Tùy chọn</option></select><select id="bodySide" aria-label="Chọn bên tay chân"><option value="">Hai bên tay chân</option><option value="l">Tay chân bên trái</option><option value="r">Tay chân bên phải</option></select><p>Camera cần thấy hai mốc của vùng soi, ví dụ khuỷu và cổ tay. Đây là mô hình tham khảo, không dùng để định vị mạch hoặc chẩn đoán.</p></div><div id="organs" hidden><h2>Khám phá cơ thể</h2><select id="system" aria-label="Nhóm cơ quan"><option value="-1" disabled>Tùy chọn</option></select><select id="structure" aria-label="Xem riêng cấu trúc"><option value="">Chọn từng cấu trúc…</option></select><button id="all">Hiện tất cả</button><p>Để dùng camera, lùi lại để thấy cả vai và hông. Vị trí nội tạng chỉ là ước tính.</p></div><div id="headLayers"><h2>Lớp giải phẫu</h2>
+<div id="quickNet"><select id="netRegion" aria-label="Vùng mạch và thần kinh"><option value="">Tất cả vùng</option><option value="head">Đầu</option><option value="core">Cổ và thân</option><option value="arm fore hand">Chi trên</option><option value="hand">Bàn tay</option><option value="thigh leg foot">Chi dưới</option><option value="foot">Bàn chân</option><option value="leg foot">Cổ chân và bàn chân</option><option value="thigh leg">Đầu gối</option><option value="arm fore">Khuỷu tay</option><option value="arm">Cánh tay và vai</option><option value="fore">Cẳng tay</option><option value="thigh">Đùi và hông</option><option value="leg">Cẳng chân</option></select></div><input type="search" id="findPart" aria-label="Tìm xương, cơ và nội tạng" placeholder="Xương, cơ, nội tạng · ví dụ xương đùi" style="width:100%;padding:10px;border-radius:8px;border:1px solid #555;cursor:text"><select id="matchPart" aria-label="Cấu trúc giải phẫu" hidden></select><select id="wholeView" aria-label="Chọn vùng toàn thân"><option value="-1" disabled>Tùy chọn</option></select><select id="bodySide" aria-label="Chọn bên tay chân"><option value="">Hai bên tay chân</option><option value="l">Tay chân bên trái</option><option value="r">Tay chân bên phải</option></select><p>Camera cần thấy hai mốc của vùng soi, ví dụ khuỷu và cổ tay. Đây là mô hình tham khảo, không dùng để định vị mạch hoặc chẩn đoán.</p></div><div id="organs" hidden><h2>Khám phá cơ thể</h2><select id="system" aria-label="Nhóm cơ quan"><option value="-1" disabled>Tùy chọn</option></select><select id="structure" aria-label="Xem riêng cấu trúc"><option value="">Chọn từng cấu trúc…</option></select><button id="all">Hiện tất cả</button><p>Để dùng camera, lùi lại để thấy cả vai và hông. Vị trí nội tạng chỉ là ước tính.</p></div><div id="headLayers"><h2>Lớp giải phẫu</h2>
 <label><i style="--c:#a3daff"></i>Hộp sọ và răng<input type=checkbox checked></label>
 <label><i style="--c:#ff97b4"></i>Não<input type=checkbox checked></label>
 <label><i style="--c:#ff825f"></i>Cơ đầu và mặt<input type=checkbox></label>
@@ -47,16 +102,130 @@ function syncRegion(){
  }
 }
 for(const b of choices)b.onclick=async()=>{
- if(regionControl.value===b.dataset.region)return
- if(document.querySelector("article.live"))document.querySelector("#camera").click()
- if(regionControl.disabled)return
- regionControl.value=b.dataset.region
- syncRegion()
+ if(regionControl.value===b.dataset.region&&document.querySelector("article.live"))return
+ window.smartXrayHandMode=false
  document.querySelector('aside').scrollTop=0
- await regionControl.onchange()
+ await window.smartXrayOpenRegion(b.textContent.trim())
  syncRegion()
 }
 new MutationObserver(syncRegion).observe(regionControl,{attributes:true})
 new MutationObserver(syncRegion).observe(document.querySelector('article'),{attributes:true,attributeFilter:['class']})
 syncRegion()
-</script><script>APP_SCRIPT</script></html>
+</script><script>APP_SCRIPT</script><script>
+(()=>{const depts=[
+ ["Ngoại chấn thương","Chấn thương xương · khớp · gân · cơ","🦴",["Bàn tay và cổ tay","Bàn tay","Ngón tay","Cổ tay","Cánh tay","Cẳng tay","Vai","Khuỷu tay","Gối","Hông","Đùi","Cẳng chân","Cổ chân và bàn chân","Bàn chân","Cột sống"]],
+ ["Thần kinh","Não · tủy sống · dây thần kinh","🧠",["Não bộ","Đầu và cổ","Cột sống","Chi trên","Chi dưới"]],
+ ["Tim mạch","Tim · động mạch · tĩnh mạch","♡",["Ngực","Toàn thân","Đầu và cổ","Chi trên","Chi dưới"]],
+ ["Hô hấp","Phổi · đường thở · lồng ngực","◉",["Ngực","Đầu và cổ","Toàn thân"]],
+ ["Tiêu hóa","Ổ bụng · gan · ruột · cơ quan tiêu hóa","◌",["Bụng","Ngực và bụng","Toàn thân"]],
+ ["Răng hàm mặt","Hàm · răng · mặt","⌁",["Đầu và mặt","Hàm và răng","Đầu và tay"]],
+ ["Tai mũi họng","Tai · mũi · họng · cổ","◉",["Đầu và cổ","Đầu và tay"]],
+ ["Ngoại tổng quát","Ngoại tổng quát · chọn vùng","✚",["Đầu và cổ","Ngực","Bụng tổng quát","Bụng trên","Bụng dưới","Thận và tiết niệu","Mạch lớn","Chi trên","Chi dưới","Cột sống và lưng","Toàn thân"]],
+ ["Tất cả giải phẫu","Tra cứu toàn bộ mô hình","◎",["Toàn thân","Đầu và cổ","Ngực và bụng","Chi trên","Chi dưới","Cột sống"]]
+];
+const $=s=>document.querySelector(s),gate=$("#clinicGate"),grid=$("#clinicGrid"),search=$("#clinicSearch");
+let current=depts.find(d=>d[0]==="Ngoại tổng quát"),step="area",lookup=false;$("#clinicCurrent").textContent=current[0];
+function render(){const isDept=step==="dept";$("#clinicStep").textContent=lookup?"Tra cứu liên khoa":isDept?"Bắt đầu phiên tra cứu":"Bước 2 · Chọn vùng giải phẫu";$("#clinicTitle").textContent=isDept?(lookup?"Chọn khoa cần tra cứu":"Chọn khoa của bác sĩ"):"Chọn vùng cần xem";$("#clinicHint").textContent=isDept?"Chọn khoa để ưu tiên vùng và hệ giải phẫu thường dùng. Bác sĩ vẫn có thể xem và tra cứu các khoa khác sau đó.":"Chọn vùng cơ thể để mở mô hình phù hợp. Có thể tiếp tục lọc bên, hệ giải phẫu và cấu trúc trong bảng điều khiển.";$("#clinicBack").hidden=isDept;search.hidden=!isDept;$("#clinicFoot").textContent=isDept?"Lựa chọn này chỉ thay đổi cách điều hướng và bộ lọc trên giao diện.":"Sau khi mở mô hình, dùng tìm kiếm cấu trúc để đi sâu hơn.";
+grid.innerHTML="";
+const list=isDept?depts.filter(d=>d[0].toLowerCase().includes(search.value.toLowerCase())):current[3].map((n,i)=>[n,"Mở vùng giải phẫu",["◎","◉","◇","⌘","◌","✚"][i%6]]);
+list.forEach(item=>{const b=document.createElement("button");b.innerHTML='<span class="ico">'+item[2]+'</span><strong>'+item[0]+'</strong><small>'+item[1]+'</small>';b.onclick=()=>{if(isDept){current=item;$("#clinicCurrent").textContent=item[0];lookup=false;step="area";render()}else openRegion(item[0])};grid.append(b)});}
+function showLoading(show,title="Đang tải dữ liệu giải phẫu",detail="Vui lòng đợi trong giây lát…"){
+ let screen=$("#busyScreen");
+ if(!screen){screen=document.createElement("div");screen.id="busyScreen";screen.hidden=true;screen.setAttribute("role","status");screen.setAttribute("aria-live","polite");screen.innerHTML='<div class="busy-card"><div class="busy-spinner"></div><strong id="busyTitle"></strong><small id="busyDetail"></small></div>';document.body.append(screen)}
+ screen.hidden=!show;
+ if(show){$("#busyTitle").textContent=title;$("#busyDetail").textContent=detail}
+}
+window.smartXrayLoading=showLoading;
+window.smartXrayRequestCamera=()=>{
+ if(!navigator.mediaDevices?.getUserMedia)return null;
+ const request=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode||"user"},width:{ideal:640},height:{ideal:480}},audio:false});
+ request.catch(()=>{});window.smartXrayPendingStream=request;return request
+};
+async function openRegion(name,free=false){
+ const resume=free||!$('#scanPanel').hidden
+ window.smartXrayFacingMode=resume?$('#scanFacing').value:'user'
+
+ const panel=document.querySelector("aside"),panelToggle=$("#mobilePanelToggle");panel?.classList.remove("controlsOpen");panelToggle?.setAttribute("aria-expanded","false");
+ const camera=$("#camera");
+ if(document.querySelector("article.live"))camera.click();
+ window.smartXrayRegionLabel=name;
+ const tip=$("#tip");
+ if(tip){tip.classList.add("busy");tip.textContent="Đang chuẩn bị vùng "+name+"…"}
+ window.smartXrayLoading?.(true,"Đang chuẩn bị vùng "+name,"Đang nạp cấu trúc và mở camera…");
+ const pending=window.smartXrayRequestCamera?.();
+ gate.hidden=true;
+ const deadline=Date.now()+60000;
+ while(!camera.onclick&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,60));
+ if(!camera.onclick){
+  window.smartXrayPendingStream=null;
+  pending?.then(stream=>stream.getTracks().forEach(t=>t.stop())).catch(()=>{});
+  showLoading(false);gate.hidden=false;$('#clinicHint').textContent='Chưa tải được mô hình. Hãy thử lại.';return
+ }
+ const n=name.toLowerCase();
+ const handMode=/bàn tay|cổ tay|ngón tay/.test(n);window.smartXrayHandMode=handMode;
+ let mode="full";
+ if(!handMode){if(/não/.test(n))mode="brain";
+ else if(/cổ chân|bàn chân|gối|chân|đùi|hông|cánh tay|cẳng tay|khuỷu|vai|chi trên|chi dưới/.test(n))mode="full";
+ else if(/đầu|cổ|mặt|hàm|răng|tai|mũi/.test(n))mode="head";
+ else if(/ngực|bụng|thận|tiết niệu|mạch|tim|phổi/.test(n))mode="body";}
+ const control=$("#region");
+ if(control){control.value=mode;if(control.onchange)await control.onchange();else control.dispatchEvent(new Event("change",{bubbles:true}));}
+ if(handMode){
+  const hands=$("#hands"),lens=$("#mode");
+  if(hands)hands.checked=false;
+  if(lens)lens.value="full";
+  window.smartXrayRegionLabel=name;
+  const menu=$("#wholeView"),handView=[...menu.options].find(o=>o.text==="Bàn tay và cổ tay");
+  if(handView){menu.value=handView.value;menu.dispatchEvent(new Event("input",{bubbles:true}));}
+ }
+ const netRegion=$("#netRegion");
+ if(netRegion){
+  const target=handMode?"hand":/cổ chân/.test(n)?"leg foot":/bàn chân/.test(n)?"foot":/gối/.test(n)?"thigh leg":/cẳng chân/.test(n)?"leg":/đùi|hông/.test(n)?"thigh":/chi dưới|chân/.test(n)?"thigh leg foot":/khuỷu/.test(n)?"arm fore":/cánh tay|vai/.test(n)?"arm":/cẳng tay/.test(n)?"fore":/chi trên|tay/.test(n)?"arm fore hand":/đầu|não|mặt|hàm|răng|tai|mũi|cổ/.test(n)?"head":/ngực|bụng|tim|phổi|thận|tiết niệu/.test(n)?"core":"";
+  netRegion.value=target;netRegion.dispatchEvent(new Event("change",{bubbles:true}));
+ }
+ const netSolo=$("#netSolo");if(netSolo)netSolo.checked=false;
+ if(!resume)document.querySelectorAll("#networks input").forEach(input=>{input.checked=true;input.dispatchEvent(new Event("input",{bubbles:true}));});
+ if(mode==="body"){
+  const system=$("#system");
+  const target=/bụng trên|gan mật|tụy/.test(n)?"Bụng trên · gan mật tụy":/bụng dưới|ruột/.test(n)?"Bụng dưới · ruột và chậu":/thận|tiết niệu/.test(n)?"Thận · tiết niệu":/mạch lớn/.test(n)?"Mạch lớn":/thành bụng/.test(n)?"Thành bụng":/bụng/.test(n)?"Bụng tổng quát":/tim|phổi|ngực|hô hấp/.test(n)?"Lồng ngực · tim phổi":"Ngoại tổng quát";
+  const option=[...system.options].find(o=>o.text===target);
+  if(option){system.value=option.value;system.dispatchEvent(new Event("input",{bubbles:true}));}const bodyRows=[...document.querySelectorAll("#organs .part")],bodyIds=/bụng trên|gan mật|tụy/.test(n)?[3,4,5,6,18]:/bụng dưới|ruột/.test(n)?[12,13]:/thận|tiết niệu/.test(n)?[11,14]:/mạch lớn/.test(n)?[1,11]:/bụng/.test(n)?[3,4,5,6,11,12,13,14,17,18]:[0,1,2,7,8,9,10,15,16];if(bodyRows.length>=19){bodyRows.forEach((row,i)=>{const input=row.querySelector("input");if(input)input.checked=bodyIds.includes(i)});system.value="-1"}
+ }
+ if(tip?.textContent.includes("Không tải được")){
+  window.smartXrayPendingStream=null;
+  pending?.then(stream=>stream.getTracks().forEach(t=>t.stop())).catch(()=>{});
+  showLoading(false);return
+ }
+ if(mode==="full"){
+  const menu=$("#wholeView");
+  const title=/gối/.test(n)?"Khớp gối":/cổ tay|bàn tay|ngón tay/.test(n)?"Bàn tay và cổ tay":/cổ chân/.test(n)?"Bàn chân và cổ chân":/bàn chân/.test(n)?"Bàn chân":/khuỷu/.test(n)?"Khớp khuỷu":/cánh tay/.test(n)?"Cánh tay":/cẳng tay/.test(n)?"Cẳng tay":/vai/.test(n)?"Vai":/chi trên/.test(n)?"Chi trên":/hông/.test(n)?"Khớp hông":/đùi/.test(n)?"Đùi":/cẳng chân/.test(n)?"Cẳng chân":/chi dưới|chân/.test(n)?"Chi dưới":/cột sống|lưng/.test(n)?"Cột sống và lưng":/đầu và cổ/.test(n)?"Đầu và cổ":/ngực|bụng|chậu/.test(n)?"Ngực và bụng":/toàn thân/.test(n)?"Toàn thân":"";
+  const option=[...menu.options].find(o=>o.text===title);
+  if(option){menu.value=option.value;menu.dispatchEvent(new Event("input",{bubbles:true}));}
+  else{
+   const custom={
+    "vai":["Dây chằng và đĩa khớp vai","Cơ sâu vùng vai"],
+    "khuỷu":["Dây chằng khuỷu","Cánh tay","Cẳng tay"],
+    "hông":["Dây chằng hông","Khung chậu","Đùi"],
+    "cột sống":["Đốt sống cổ","Lồng ngực và cột sống","Khung chậu"]
+   };
+   const key=Object.keys(custom).find(k=>n.includes(k));
+   if(key){
+    const rows=[...document.querySelectorAll("#whole .part")];
+    for(const row of rows){const label=row.querySelector("label")?.textContent.trim();const input=row.querySelector("input");if(input)input.checked=custom[key].includes(label);}
+    menu.value="-1";
+    const input=document.querySelector("#whole .part input");
+    input?.dispatchEvent(new Event("input",{bubbles:true}));
+   } else {const all=[...menu.options].find(o=>o.text==="Toàn thân");if(all){menu.value=all.value;menu.dispatchEvent(new Event("input",{bubbles:true}));}}
+  }
+ }
+ if(tip){tip.textContent="Đang bật camera và căn vùng "+name+"…";tip.classList.add("busy")}
+ if(resume)$('#scanToggle').click();else camera.click();
+}
+window.smartXrayOpenRegion=openRegion;
+const panelToggle=$("#mobilePanelToggle"),controlPanel=document.querySelector("aside");if(panelToggle&&controlPanel)panelToggle.onclick=()=>{const open=controlPanel.classList.toggle("controlsOpen");panelToggle.setAttribute("aria-expanded",String(open));};
+$("#clinicOther").onclick=()=>{step="dept";lookup=true;search.value="";gate.hidden=false;render()};
+$("#clinicBack").onclick=()=>{step="dept";render()};
+$('#freeStart').onclick=()=>{ $('#scanFacing').value='environment';openRegion("Toàn thân",true) }
+$("#clinicSkip").onclick=()=>openRegion("Toàn thân");
+search.oninput=render;render();
+})();</script></html>

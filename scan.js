@@ -1,0 +1,83 @@
+// Manual registration works independently of pose and face inference.
+export function scanner({T,canvas,scene,body,net,r}){
+ const $=s=>document.querySelector(s)
+ const camera=new T.OrthographicCamera(-1,1,1,-1,-5000,5000)
+ const ring=$('#ring'),points=new Map()
+ const zoom=$('#scanZoom'),size=$('#scanSize'),angle=$('#scanAngle'),opacity=$('#scanOpacity')
+ let active=false,x=.5,y=.5,lx=.5,ly=.5,queued=false
+ const clamp=n=>Math.min(1,Math.max(0,n))
+ function lens(){
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  const radius=Math.min(w,h)*size.value/200
+  ring.hidden=!active||!$('#scanLens').checked
+  Object.assign(ring.style,{left:lx*w+'px',top:ly*h+'px',width:2*radius+'px',height:2*radius+'px'})
+  canvas.style.maskImage=ring.hidden?'none':`radial-gradient(circle at ${lx*w}px ${ly*h}px,black ${radius*.89}px,transparent ${radius}px)`
+  canvas.style.opacity=opacity.value/100
+ }
+ function paint(){
+  queued=false
+  if(!active)return
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  if(!w||!h)return
+  const scale=Math.min(w,h)*.88*zoom.value/22000
+  camera.left=-w*x/scale;camera.right=w*(1-x)/scale
+  camera.top=h*y/scale;camera.bottom=-h*(1-y)/scale
+  camera.rotation.z=T.MathUtils.degToRad(+angle.value)
+  camera.updateProjectionMatrix()
+  // The anatomical left is screen left in the selfie preview.
+  const selfie=$('#scanFacing').value==='user'
+  const base=body.active?body.scene:scene
+  const originals=[]
+  if(body.full)for(const mesh of body.group.children){
+   if(!mesh.scanGeometry)continue
+   originals.push([mesh,mesh.geometry])
+   mesh.geometry=mesh.scanGeometry
+  }
+  if(selfie)base.scale.x*=-1
+  lens()
+  try{net.render(r,base,camera,body.active?body.group:scene)}
+  finally{
+   if(selfie)base.scale.x*=-1
+   for(const [mesh,geometry] of originals)mesh.geometry=geometry
+  }
+ }
+ function draw(){
+  if(active&&!queued){queued=true;requestAnimationFrame(paint)}
+ }
+ function reset(){
+  x=y=lx=ly=.5;zoom.value=100;angle.value=0;size.value=55;opacity.value=74
+  draw()
+ }
+ function locate(e){
+  const b=canvas.getBoundingClientRect()
+  return {x:e.clientX-b.left,y:e.clientY-b.top,w:b.width,h:b.height}
+ }
+ function place(p){
+  lx=clamp(p.x/p.w);ly=clamp(p.y/p.h);lens()
+ }
+ const distance=()=>{const [a,b]=points.values();return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+ canvas.addEventListener('pointerdown',e=>{
+  if(!active)return
+  canvas.setPointerCapture(e.pointerId)
+  const p=locate(e);points.set(e.pointerId,p)
+  if($('#scanLens').checked&&points.size===1)place(p)
+ })
+ canvas.addEventListener('pointermove',e=>{
+  const old=points.get(e.pointerId)
+  if(!active||!old)return
+  const p=locate(e),before=points.size===2?distance():0
+  points.set(e.pointerId,p)
+  if(before)zoom.value=+zoom.value*distance()/before
+  else if($('#scanLens').checked)return place(p)
+  else{x+=(p.x-old.x)/p.w;y+=(p.y-old.y)/p.h}
+  draw()
+ })
+ for(const k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,e=>points.delete(e.pointerId))
+ canvas.addEventListener('wheel',e=>{
+  if(!active)return
+  e.preventDefault();zoom.value*=Math.exp(-e.deltaY*.001);draw()
+ },{passive:false})
+ $('#scanReset').onclick=reset
+ $('#scanLens').oninput=()=>{$('#lensControl').hidden=!$('#scanLens').checked;lens()}
+ return {draw,start(){active=true;reset()},stop(){active=false;points.clear()}}
+}

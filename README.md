@@ -125,3 +125,9 @@ Trong Toàn thân, chọn hệ rồi lọc vùng, nhập tên tiếng Anh hoặc
 Tạo lại full-net.bin bằng networks.py trong Blender rồi chạy python3 full_network.py. Tệp này chứa các đối tượng được phân nhóm theo tên trong Z-Anatomy. Số mục không đại diện cho số mạch riêng biệt. Mỗi đoạn được gán vùng theo vị trí gần đúng, có thể lệch hoặc hở tại khớp khi cử động. Sơ đồ mao mạch minh họa vi tuần hoàn, không phải dữ liệu từ atlas.
 
 Khi thiếu mốc vai hoặc hông, hệ thống thử căn theo một cặp mốc nhìn thấy. Cần có đủ ngữ cảnh cho MediaPipe nhận ra đoạn cơ thể. Chỉ nên dùng để minh họa giải phẫu. Không dùng lớp phủ để khám xác định bệnh, định vị mạch hoặc hướng dẫn thủ thuật.
+
+## Quét tự do
+
+Chọn Quét tự do tại màn hình chọn khoa hoặc trong bảng điều khiển. Chế độ này mở camera và vẽ mô hình giải phẫu mà không cần nhận diện khớp. Chọn vùng, kéo mô hình, dùng hai ngón hoặc con lăn để phóng to rồi chỉnh góc và độ đậm. Khi bật Di chuyển kính soi, thao tác kéo di chuyển kính trên mô hình đã căn. Tắt tùy chọn này để di chuyển mô hình. Khi thay đổi vị trí người hay camera, cần căn lại. Đây là phép ghép hình thủ công phục vụ minh họa, không dùng để xác định cấu trúc giải phẫu của người trước camera.
+
+Chạy node scan-test.cjs khi đang phục vụ docs trên cổng 3100 để kiểm tra với luồng video trống.
