@@ -47,6 +47,13 @@ export function torsoFit(){
 export function fitMatrix([a,b,c,d],v){
  // Monocular depth has a different error scale from screen coordinates.
  for(const p of [a,b,c,d])p.z*=.42
+ // The trunk length says how wide the shoulders and hips should look when facing the
+ // camera. Depth beyond the missing width is detector error and turns the chest too far.
+ const unit=Math.hypot(a.x+b.x-c.x-d.x,a.y+b.y-c.y-d.y)/2/523
+ for(const [p,q,width] of [[a,b,344],[c,d,196]]){
+  const flat=Math.hypot(p.x-q.x,p.y-q.y),limit=Math.sqrt(Math.max(0,(1.05*width*unit)**2-flat**2)),gap=p.z-q.z
+  if(Math.abs(gap)>limit){const cut=(gap-Math.sign(gap)*limit)/2;p.z-=cut;q.z+=cut}
+ }
  const top=a.clone().lerp(b,.5),bottom=c.clone().lerp(d,.5)
  const up=top.clone().sub(bottom),across=b.clone().sub(a)
  const hip=d.clone().sub(c)
@@ -67,7 +74,7 @@ export function fitMatrix([a,b,c,d],v){
   delta.z=clamp(delta.z,-.45,.45)
   return delta
  }
- const shape={shoulders:correction(a,b,344),pelvis:correction(c,d,196)}
+ const shape={shoulders:correction(a,b,344),pelvis:correction(c,d,196),ratio:(height/width)**2}
  const origin=top.addScaledVector(y,-113*height*v.height/100).addScaledVector(z,4*width*v.depth/100)
  origin.x+=v.dx*span/100;origin.y-=v.dy*length/100
  origin.z=0
@@ -75,32 +82,69 @@ export function fitMatrix([a,b,c,d],v){
  return {matrix:matrix.setPosition(origin),span,length,shape,offset:{x:v.dx*span/100,y:-v.dy*length/100}}
 }
 
-// Offsets per unit of lateral distance in the atlas. Each side of the
-// torso follows the measured shoulder and hip axes independently.
+// The shoulder landmarks sit inside the shoulder joint, about 17 mm nearer the midline.
+export const SHOULDER_OUT=17
+const EAR=302,C1=273
+// Lateral drift per mm of height at both ends of the trunk, perpendicular to the
+// measured shoulder and hip lines, plus the shift that brings the skull base under the ears.
+function spineCurve({shoulders,pelvis,ratio=1},matrix,ears){
+ const slope=d=>clamp(-.6*d.y*ratio,-.25,.25)
+ const bend=new Vector3(slope(shoulders),slope(pelvis),0),neck=new Vector3()
+ if(ears){
+  const rest=new Vector3(bend.x*(EAR-113),EAR,-12).applyMatrix4(matrix)
+  // Screen offset only. Detector depth is too noisy to place the neck.
+  const d=new Vector3(ears.x-rest.x,ears.y-rest.y,0),e=matrix.elements
+  const along=k=>(d.x*e[k]+d.y*e[k+1])/(e[k]**2+e[k+1]**2+e[k+2]**2)
+  neck.set(clamp(along(0),-70,70),clamp(along(4),-40,85),clamp(along(8),-70,70))
+ }
+ return {bend,neck}
+}
+// Each side of the torso follows the measured shoulder and hip axes independently.
+// Offsets per unit of lateral distance in the atlas.
 export function torsoWarp(){
- const shoulders=new Vector3(),pelvis=new Vector3()
+ const shoulders=new Vector3(),pelvis=new Vector3(),bend=new Vector3(),neck=new Vector3()
  let initialized=false
  return {
-  attach(mesh){
+  attach(mesh,girdle=false){
    if(mesh.userData.torsoWarpActive)return
    const source=mesh.material,m=source.clone(),active={value:1}
    mesh.userData.torsoWarpActive=active
-   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},torsoWarpActive:active}
-   m.vertexShader='uniform vec3 shoulders,pelvis;uniform float torsoWarpActive;'+source.vertexShader.replace('vec4(position,1.)',`vec4(position+torsoWarpActive*position.x*
-    mix(pelvis,shoulders,smoothstep(-410.,113.,position.y))*
-    (1.-smoothstep(125.,242.,position.y)),1.)`)
+   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},torsoWarpActive:active}
+   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck;uniform float torsoWarpActive;
+   vec3 torsoShift(vec3 p){
+    vec3 d=p.x*mix(pelvis,shoulders,smoothstep(-410.,113.,p.y))*(1.-smoothstep(125.,242.,p.y));
+    ${girdle?`d.x+=p.x*${(SHOULDER_OUT/172).toFixed(4)};`:`
+    float t=clamp((p.y+410.)/523.,0.,1.),u=clamp(p.y/${C1}.,0.,1.1);
+    float near=1.-smoothstep(60.,150.,abs(p.x));
+    d.x+=near*(523.*(spineBend.y*(t*t*t-2.*t*t+t)+spineBend.x*(t*t*t-t*t))+spineBend.y*min(p.y+410.,0.)+spineBend.x*max(p.y-113.,0.));
+    d+=near*spineNeck*u*u*(2.-u);
+    d.y-=near*p.x*spineNeck.x*(4.*u-3.*u*u)/${C1}.;`}
+    return d;
+   }
+   `+source.vertexShader.replace('vec4(position,1.)','vec4(position+torsoWarpActive*torsoShift(position),1.)')
    mesh.material=m
   },
-  update(shape,dt){
-   if(!shape){initialized=false;shoulders.set(0,0,0);pelvis.set(0,0,0);return}
-   const gain=initialized?1-Math.exp(-dt/70):1
+  // Where a midline atlas point is drawn after the curve above.
+  midline(y){
+   const t=clamp((y+410)/523,0,1),u=clamp(y/C1,0,1.1),f=u*u*(2-u)
+   const x=523*(bend.y*(t**3-2*t*t+t)+bend.x*(t**3-t*t))+bend.y*Math.min(y+410,0)+bend.x*Math.max(y-113,0)
+   return new Vector3(x,y,0).addScaledVector(neck,f)
+  },
+  update(shape,dt,matrix,ears){
+   if(!shape){initialized=false;for(const v of [shoulders,pelvis,bend,neck])v.set(0,0,0);return}
+   const gain=initialized?1-Math.exp(-dt/70):1,curve=spineCurve(shape,matrix,ears)
    shoulders.lerp(shape.shoulders,gain)
    pelvis.lerp(shape.pelvis,gain)
+   bend.lerp(curve.bend,gain)
+   neck.lerp(curve.neck,gain)
    initialized=true
   }
  }
 }
 
+export function earCentre(lm,point){
+ return lm&&[7,8].every(i=>lm[i]?.visibility>.5&&inFrame(lm[i]))?point(lm[7]).lerp(point(lm[8]),.5):null
+}
 // Infer the reference frame from one visible pair. Never invent distal joints.
 export function partialFit(lm,point,v,full,region='',strict=false,preferred=''){
  if(!lm)return
@@ -128,9 +172,29 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred=''){
    const mark=lm[i===23?25:0],lean=mark?.visibility>.5&&inFrame(mark)?up.dot(point(mark).setZ(0).sub(center.clone().setZ(0)))*(i===23?-1:1):0
    if(Math.abs(lean)>.25*span?lean<0:up.y<0)up.negate()
   }
-  center.addScaledVector(up,-(y||0)*scale)
-  const p=(dx,dy)=>center.clone().addScaledVector(x,dx*scale).addScaledVector(up,dy*scale)
-  const result=fitMatrix([p(-172,113),p(172,113),p(-98,-410),p(98,-410)],v)
+  const origin=center.clone().addScaledVector(up,-(y||0)*scale)
+  const p=(dx,dy)=>origin.clone().addScaledVector(x,dx*scale).addScaledVector(up,dy*scale)
+  let frame=[p(-172,113),p(172,113),p(-98,-410),p(98,-410)]
+  if(j===12||j===24){
+   // One raised shoulder or hip must not swing the far end of the spine, so lean
+   // towards the vertical and the neck. A subject lying down keeps the measured axis.
+   const top=i===11,mid=a.clone().setZ(0),guide=new Vector3(0,1,0)
+   let height=scale
+   const ears=earCentre(lm,point)
+   if(top&&ears){
+    const neck=ears.setZ(0).sub(mid),length=neck.length()
+    // The neck keeps its length when the subject turns and the shoulder width shrinks.
+    if(length>scale*60){guide.add(neck.normalize()).normalize();height=clamp(.75*length/189,scale,1.4*scale)}
+   }
+   const angle=up.angleTo(guide),w=.65*(1-clamp((angle-.45)/.35,0,1))
+   const axisUp=up.clone().lerp(guide,w).normalize(),side=new Vector3(axisUp.y,-axisUp.x,0)
+   if(side.dot(x)<0)side.negate()
+   const far=mid.clone().addScaledVector(axisUp,(top?-523:523)*height),half=(top?98:172)*scale
+   const other=[far.clone().addScaledVector(side,-half),far.clone().addScaledVector(side,half)]
+   const own=[point(lm[i]).setZ(0),point(lm[j]).setZ(0)]
+   frame=top?[...own,...other]:[...other,...own]
+  }
+  const result=fitMatrix(frame,v)
   if(result)return {...result,pair:i+'-'+j,partial:i===11&&j===12?'upper':i===23&&j===24?'lower':'local'}
  }
 }
@@ -146,8 +210,8 @@ export function reanchor(root,points,partial,view,joints){
   const p=points[start+right]
   if(!p)continue
   const at=v=>new Vector3(right?-v[0]:v[0],v[1],v[2]).applyMatrix4(root)
-  const origin=at(a)
-  if(!points[end+right])points[end+right]=Object.assign(p.clone().add(at(b)).sub(origin),{fade:p.fade,held:p.held,estimated:true})
+  const origin=at(chain==='arm'?[a[0]+SHOULDER_OUT,a[1],a[2]]:a),joint=at(a)
+  if(!points[end+right])points[end+right]=Object.assign(p.clone().add(at(b)).sub(joint),{fade:p.fade,held:p.held,estimated:true})
   if(partial==='local')trunks[side]=new Matrix4().makeTranslation(p.clone().sub(origin)).multiply(root)
  }
  return trunks

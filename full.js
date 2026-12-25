@@ -4,7 +4,7 @@ import {inFrame} from './stabilizer.js'
 import catalog from './catalog.js'
 import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
-import {reanchor} from './torso.js'
+import {reanchor,SHOULDER_OUT} from './torso.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -411,7 +411,7 @@ export function wholeBody(head,torso,material,update,warp){
   mesh.name=regions[key]+(side?side==='r'?' phải':' trái':'')
   group.add(mesh)
   const copy=mesh.clone()
-  if(['core','chest','girdle','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy)
+  if(['core','chest','girdle','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle')
   copy.geometry=light
   mesh.scanGeometry=light
   copy.matrixAutoUpdate=false;copy.visible=false
@@ -509,10 +509,12 @@ export function wholeBody(head,torso,material,update,warp){
     p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
    }
   }
+  if(root&&partial!=='hand')for(const i of [11,12])if(points[i])points[i].addScaledVector(new V().setFromMatrixColumn(root,0),i===11?SHOULDER_OUT:-SHOULDER_OUT)
   const project=p=>{const v=point(p);v.x+=offset?.x||0;v.y+=offset?.y||0;return v}
   const face=root&&details&&faceFit(details.face,project,points)
   const hands=root&&details?matchHands(details.hands,project,points):{}
   const trunks=partial==='hand'?{}:reanchor(root,points,partial,settings.index,joints)
+  trunks.midline=warp.midline
   const rig=buildLimbRig(T,joints,partial==='hand'?null:root,points,limbRests,heelRest,partial,limbMatrices,trunks)
   const poses=rig.poses
   anchor.userData.poses=poses;anchor.userData.limbWarps=rig.warps
