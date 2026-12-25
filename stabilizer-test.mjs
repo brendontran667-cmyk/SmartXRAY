@@ -59,13 +59,34 @@ for(const step of [50,200]){
  const hand=(x,tip=.2)=>Array.from({length:21},(_,i)=>({x,y:i===12?tip:.5+i*.01,z:0}))
  const left=[{categoryName:'Left',score:.9}],right=[{categoryName:'Right',score:.9}]
  const h=handTracker()
- h.observe({landmarks:[hand(.3)],handednesses:[left]},0,W,H);h.sample(0)
- h.observe({landmarks:[hand(.8),hand(.3)],handednesses:[left,right]},50,W,H)
- let r=h.sample(50);assert(Math.abs(r.hand[9].x-.3)<.01);assert.equal(r.side,'l')
- h.observe({landmarks:[hand(.3,-.05)],handednesses:[left]},100,W,H);assert(h.sample(100).hand)
- for(let t=150;t<1000;t+=50){h.observe({landmarks:[hand(.3)],handednesses:[right]},t,W,H);r=h.sample(t)}
- assert.equal(r.side,'r')
- h.observe({landmarks:[]},1050,W,H);assert(h.sample(1050).hand)
- assert.equal(h.sample(3000).hand,null)
+ h.observe({landmarks:[hand(.3)],handednesses:[left]},0,W,H);assert.equal(h.sample(0).length,1)
+ // A second hand appears and is listed first.
+ h.observe({landmarks:[hand(.8),hand(.3)],handednesses:[right,left]},50,W,H)
+ let r=h.sample(50)
+ assert.deepEqual(r.map(s=>s.side),['l','r'])
+ assert(Math.abs(r[0].hand[9].x-.3)<.01&&Math.abs(r[1].hand[9].x-.8)<.01)
+ h.observe({landmarks:[hand(.3,-.05)],handednesses:[left]},100,W,H);assert.equal(h.sample(100).length,2)
+ // One hand leaves, the other stays.
+ let t=150
+ for(;t<2500;t+=50){h.observe({landmarks:[hand(.3)],handednesses:[left]},t,W,H);r=h.sample(t)}
+ assert.equal(r.length,1);assert.equal(r[0].fade,1)
+ h.observe({landmarks:[hand(.3)],handednesses:[right]},t,W,H);assert.equal(h.sample(t)[0].side,'l')
+ for(;t<3500;t+=50){h.observe({landmarks:[hand(.3)],handednesses:[right]},t,W,H);r=h.sample(t)}
+ assert.equal(r[0].side,'r')
+ // The same hand reported twice is one hand.
+ h.observe({landmarks:[hand(.3),hand(.305)],handednesses:[right,left]},t,W,H);assert.equal(h.sample(t).length,1)
+ h.observe({landmarks:[]},t+50,W,H);assert.equal(h.sample(t+50).length,1)
+ assert.equal(h.sample(t+3000).length,0)
+}
+// Hands that pass each other keep their identity.
+{
+ const hand=(x,y)=>Array.from({length:21},(_,i)=>({x,y:y+i*.01,z:0}))
+ const h=handTracker()
+ for(let t=0;t<=2000;t+=50){
+  const x=.2+.6*t/2000,list=[hand(x,.3),hand(1-x,.42)]
+  h.observe({landmarks:t%100?list:list.reverse()},t,W,H);h.sample(t)
+ }
+ const [a,b]=h.sample(2000);assert(Math.abs(a.hand[9].x-b.hand[9].x)>.5)
+ assert(Math.min(Math.abs(a.hand[0].y-.3),Math.abs(b.hand[0].y-.3))<.02)
 }
 console.log('Stabilizer OK')

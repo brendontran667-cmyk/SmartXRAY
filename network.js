@@ -167,9 +167,14 @@ export function networks(body,update){
    if(id===version)update()
   }).catch(()=>{delete cache[area];if(id===version)info.textContent='Lỗi tải. Tắt rồi bật lại lớp để thử lại.'})
  }
- function render(r,base,cam,anchor,visible=true){
+ // keep draws over the previous pass instead of starting a new picture.
+ function render(r,base,cam,anchor,visible=true,keep=false){
+  if(keep){r.autoClear=false;r.clearDepth()}
+  try{paint(r,base,cam,anchor,visible,keep)}finally{r.autoClear=true}
+ }
+ function paint(r,base,cam,anchor,visible,keep){
   if(!current||!visible){r.render(base,cam);return}
-  if(solo.checked)r.clear()
+  if(solo.checked){if(!keep)r.clear()}
   else r.render(base,cam)
   anchor.updateWorldMatrix(true,false)
   const poses=anchor.userData.poses
