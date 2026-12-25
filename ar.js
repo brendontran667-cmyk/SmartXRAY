@@ -188,7 +188,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  if(overlay.width!==w||overlay.height!==H){overlay.width=w;overlay.height=H}
  ctx.clearRect(0,0,w,H)
  const seen=body.track(result,cam,p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k),r,now-timestamp,net)
- timestamp=now;state.textContent=(body.full?(seen?'Toàn thân · Tư thế ước tính':'Đưa hai đầu đoạn chi hoặc hai vai vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
+ timestamp=now;state.textContent=(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
  }else{
  const trackHands=handOnly||$('#hands').checked||mode.value==='finger'
  let result
