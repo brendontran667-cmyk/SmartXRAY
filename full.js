@@ -2,19 +2,23 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const regions={
+ shoulder:'Dây chằng và đĩa khớp vai',elbow:'Dây chằng khuỷu',wrist:'Dây chằng cổ tay',pelvic:'Dây chằng hông',knee:'Dây chằng gối',cartilage:'Sụn chêm gối',ankle:'Dây chằng cổ chân và bàn chân',
+ cuff:'Cơ sâu vùng vai',handM:'Cơ bàn tay',footM:'Cơ bàn chân',
  head:'Hộp sọ',brain:'Não',face:'Cơ mặt',neck:'Đốt sống cổ',chest:'Lồng ngực và cột sống',hip:'Khung chậu',
  arm:'Cánh tay',fore:'Cẳng tay',hand:'Bàn tay',thigh:'Đùi',leg:'Cẳng chân',foot:'Bàn chân',
  organs:'Nội tạng',core:'Cơ thân mình',back:'Cơ lưng, cổ và mông',armM:'Cơ cánh tay',foreM:'Cơ cẳng tay',thighM:'Cơ đùi',legM:'Cơ cẳng chân'
 }
 const bone='head neck chest hip arm fore hand thigh leg foot'
-const muscle='face core back armM foreM thighM legM'
+const ligaments='shoulder elbow wrist pelvic knee cartilage ankle'
+const muscle='cuff handM footM face core back armM foreM thighM legM'
 const views=[
- ['Toàn thân',bone+' brain organs'],['Bộ xương',bone],['Cơ và xương',bone+' '+muscle],
+ ['Toàn thân',bone+' brain organs '+ligaments],['Bộ xương',bone],['Cơ và xương',bone+' '+muscle+' '+ligaments],
  ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest hip organs core back'],
- ['Tay và bàn tay','arm fore hand armM foreM'],['Chân và bàn chân','hip thigh leg foot thighM legM']
+ ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
+ ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','foot footM ankle']
 ]
 async function readLOD(){
- const res=await fetch('./full-ar.bin')
+ const res=await fetch('./full-ar.bin?v=2')
  if(!res.ok)throw Error('full-ar.bin')
  const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let p=0
@@ -31,7 +35,7 @@ async function readLOD(){
  }
 }
 async function limbs(){
- const res=await fetch('./full.bin')
+ const res=await fetch('./full.bin?v=2')
  if(!res.ok)throw Error('full.bin')
  const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let p=0
@@ -56,9 +60,27 @@ const joints={
  foot:[27,31,[91,-1200,-36],[94,-1251,120]]
 }
 const V=T.Vector3,M=T.Matrix4
+const binding={shoulder:'arm',elbow:'fore',wrist:'hand',pelvic:'thigh',knee:'leg',cartilage:'leg',ankle:'foot'}
+export function headTransform(root,left,right,nose){
+ const center=left.clone().lerp(right,.5)
+ const earLine=left.clone().sub(right)
+ const bodyScale=new V().setFromMatrixColumn(root,1).length()
+ if(earLine.length()<bodyScale*30)return root.clone()
+ const scale=T.MathUtils.clamp(earLine.length()/145,bodyScale*.72,bodyScale*1.34)
+ const x=earLine.normalize()
+ const y=new V().setFromMatrixColumn(root,1).normalize()
+ const z=nose?nose.clone().sub(center):new V().setFromMatrixColumn(root,2)
+ z.addScaledVector(x,-z.dot(x))
+ if(z.length()<.001||z.z<=0)z.crossVectors(y,x)
+ z.normalize()
+ const up=new V().crossVectors(x,z).normalize()
+ if(up.dot(y)<.25)return root.clone()
+ const orientation=new M().makeBasis(x,up,z).scale(new V(scale,scale,scale))
+ return orientation.setPosition(center).multiply(new M().makeTranslation(0,-302,12))
+}
 function articulate(mesh,root,points,base,dt){
  const {key,right}=mesh.userData
- const segment=joints[key.replace(/M$/,'')]
+ const segment=joints[binding[key]||key.replace(/M$/,'')]
  const mat=root.clone()
  if(segment){
   const [start,end,a,b]=segment
@@ -75,15 +97,14 @@ function articulate(mesh,root,points,base,dt){
   const rotation=new M().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(axis,dest.normalize()))
   mat.premultiply(new M().makeTranslation(origin.negate())).premultiply(stretch).premultiply(rotation).premultiply(new M().makeTranslation(from))
  }else if(['head','face','brain'].includes(key)&&points[7]&&points[8]){
-  const shift=points[7].clone().lerp(points[8],.5).sub(new V(0,302,-12).applyMatrix4(root))
-  mat.premultiply(new M().makeTranslation(shift))
+  mat.copy(headTransform(root,points[7],points[8],points[0]))
  }
  const gain=mesh.visible?1-Math.exp(-dt/34):1
  for(let i=0;i<16;i++)mesh.matrix.elements[i]+=(mat.elements[i]-mesh.matrix.elements[i])*gain
  mesh.matrixWorldNeedsUpdate=true
  return base.visible
 }
-export function wholeBody(head,torso,material,update){
+export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
  const controls=document.querySelector('#whole'),menu=document.querySelector('#wholeView')
@@ -103,10 +124,11 @@ export function wholeBody(head,torso,material,update){
   controls.append(row)
  }
  function add(mesh,key,side='',light=mesh.geometry){
-  mesh.userData={key,right:side==='r'}
+  mesh.userData={key,side,right:side==='r'}
   mesh.name=regions[key]+(side?side==='r'?' phải':' trái':'')
   group.add(mesh)
   const copy=mesh.clone()
+  if(['core','chest','hip','organs','back','cuff','neck'].includes(key))warp.attach(copy)
   copy.geometry=light
   copy.matrixAutoUpdate=false;copy.visible=false
   ar.add(copy)
@@ -115,7 +137,8 @@ export function wholeBody(head,torso,material,update){
   const [sets,lod]=await Promise.all([limbs(),readLOD().catch(()=>g=>g)])
   for(const [name,parts] of sets){
    const [key,side]=name.split('.'),m=material.clone()
-   m.uniforms.tissueType.value=muscle.split(' ').includes(key)?2:0
+   m.uniforms.tissueType.value=muscle.split(' ').includes(key)?2:binding[key]?3:0
+   if(binding[key])m.side=T.DoubleSide
    const geo=mergeGeometries(parts)
    const small=mergeGeometries(parts.map(lod))
    for(const [name,attr] of Object.entries(geo.attributes))small.setAttribute(name,attr)
@@ -137,17 +160,24 @@ export function wholeBody(head,torso,material,update){
  }
  function sync(x,alpha,light){
   const box=new T.Box3()
+  const kneeView=menu.value==='8'
+  const side=document.querySelector('#bodySide').value
   for(const m of group.children){
    const key=m.userData.key
-   m.visible=checks[key].checked
+   m.visible=checks[key].checked&&(!side||!m.userData.side||m.userData.side===side)
    const u=m.material.uniforms,isBone=bone.split(' ').includes(key),isMuscle=muscle.split(' ').includes(key)
    if(!['chest','core','organs'].includes(key))u.ink.value.set(isBone?(x?'#b6e5ff':'#f3e6ce'):isMuscle?'#bf5445':'#ef91a6')
+   if(binding[key])u.ink.value.set(key==='cartilage'?'#60ccdb':'#f3bf65')
    u.x.value=x;u.brightness.value=light;u.strength.value=alpha*(isMuscle?.56:1)
    m.material.depthWrite=!x
-   m.renderOrder=isMuscle?3:isBone?2:1
+   m.renderOrder=binding[key]?4:isMuscle?3:isBone?2:1
    if(!m.visible)continue
    if(!m.geometry.boundingBox)m.geometry.computeBoundingBox()
    box.union(m.geometry.boundingBox)
+  }
+  if(kneeView){
+   const cx=side==='l'?82:side==='r'?-82:0
+   box.setFromCenterAndSize(new V(cx,-836,-25),new V(side?158:320,side?188:320,155))
   }
   if(!box.isEmpty()){
    const size=box.getSize(new V())
@@ -173,5 +203,5 @@ export function wholeBody(head,torso,material,update){
   net.render(r,ar,cam,anchor,!!root)
  }
  let ready
- return {scene,group,track,sync,reset(){menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}
+ return {scene,group,track,sync,reset(){document.querySelector('#bodySide').value='';menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}
 }

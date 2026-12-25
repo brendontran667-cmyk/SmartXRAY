@@ -58,9 +58,42 @@ export function fitMatrix([a,b,c,d],v){
  if(z.length()<.35)return
  z.normalize()
  const horizontal=side.clone().lerp(new Vector3().crossVectors(y,z),.5).normalize()
+ const inverse=new Matrix4().makeBasis(horizontal.clone().multiplyScalar(-width),y.clone().multiplyScalar(height),z.clone().multiplyScalar(width)).invert()
+ function correction(left,right,span){
+  const delta=left.clone().sub(right).applyMatrix4(inverse).divideScalar(span)
+  delta.x=clamp(delta.x-1,-.35,.40)
+  delta.y=clamp(delta.y,-.45,.45)
+  delta.z=clamp(delta.z,-.45,.45)
+  return delta
+ }
+ const shape={shoulders:correction(a,b,344),pelvis:correction(c,d,196)}
  const origin=top.addScaledVector(y,-113*height*v.height/100).addScaledVector(z,4*width*v.depth/100)
  origin.x+=v.dx*span/100;origin.y-=v.dy*length/100
  origin.z=0
  const matrix=new Matrix4().makeBasis(horizontal.multiplyScalar(-width*v.width/100),y.multiplyScalar(height*v.height/100),z.multiplyScalar(width*v.depth/100))
- return {matrix:matrix.setPosition(origin),span,length,offset:{x:v.dx*span/100,y:-v.dy*length/100}}
+ return {matrix:matrix.setPosition(origin),span,length,shape,offset:{x:v.dx*span/100,y:-v.dy*length/100}}
+}
+
+// Offsets per unit of lateral distance in the atlas. Each side of the
+// torso follows the measured shoulder and hip axes independently.
+export function torsoWarp(){
+ const shoulders=new Vector3(),pelvis=new Vector3()
+ let initialized=false
+ return {
+  attach(mesh){
+   const source=mesh.material,m=source.clone()
+   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis}}
+   m.vertexShader='uniform vec3 shoulders,pelvis;'+source.vertexShader.replace('vec4(position,1.)',`vec4(position+position.x*
+    mix(pelvis,shoulders,smoothstep(-410.,113.,position.y))*
+    (1.-smoothstep(125.,242.,position.y)),1.)`)
+   mesh.material=m
+  },
+  update(shape,dt){
+   if(!shape){initialized=false;return}
+   const gain=initialized?1-Math.exp(-dt/70):1
+   shoulders.lerp(shape.shoulders,gain)
+   pelvis.lerp(shape.pelvis,gain)
+   initialized=true
+  }
+ }
 }

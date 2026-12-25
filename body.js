@@ -1,6 +1,6 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
-import {torsoFit,fitMatrix} from './torso.js'
+import {torsoFit,fitMatrix,torsoWarp} from './torso.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
 const colors=['#e4d8bb','#be434b','#e68887','#9b4445','#f19a87','#fac375','#994564','#bc6662','#ead8b5','#e7d7bd','#9bcaca','#df4550','#ec9a83','#c57467','#a84447','#b44f48','#bf5046','#c95850','#96b550']
@@ -8,7 +8,8 @@ export function bodyViewer(material,update,head){
  const scene=new T.Scene(),group=new T.Group(),controls=document.querySelector('#organs')
  scene.add(group)
  let ready,active=false,full=false
- const whole=wholeBody(head,group,material,update)
+ const warp=torsoWarp()
+ const whole=wholeBody(head,group,material,update,warp)
  const system=document.querySelector('#system'),focus=document.querySelector('#structure')
  presets.forEach(([title],i)=>system.add(new Option(title,i)))
  const sections=[]
@@ -92,6 +93,7 @@ export function bodyViewer(material,update,head){
   const lm=result.landmarks[0]
   const ids=[11,12,23,24]
   const solution=lm&&ids.every(i=>lm[i].visibility>.45)&&fitMatrix(ids.map(i=>point(lm[i])),fit.values())
+  warp.update(solution?.shape,dt)
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
   if(solution){
@@ -110,7 +112,7 @@ export function bodyViewer(material,update,head){
     ctx.stroke()
     for(const p of pts){ctx.beginPath();ctx.arc(p.x,canvas.height-p.y,4,0,Math.PI*2);ctx.fill()}
    }
-   if(!full&&!pose.children.length)for(const m of group.children)pose.add(m.clone())
+   if(!full&&!pose.children.length)for(const m of group.children){const copy=m.clone();warp.attach(copy);pose.add(copy)}
    pose.children.forEach((m,i)=>m.visible=group.children[i].visible)
   }
   pose.userData.found=pose.visible

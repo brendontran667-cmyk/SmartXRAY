@@ -101,7 +101,7 @@ Logo ngang do 3D Archtech cung cấp, giữ nguyên tệp PNG. Màu chủ đạo
 
 ## Toàn thân
 
-Chọn Toàn thân để tải thêm mô hình xương và cơ từ đầu đến bàn chân. Bảy góc xem theo nhóm và 19 lớp cho phép tách riêng từng vùng. Chuyển vùng sẽ dừng camera. Bật lại camera và giữ người trong khung hình từ đầu đến chân để theo dõi tư thế. Mô hình dựa trên một bộ dữ liệu giải phẫu chung. MediaPipe ước tính vị trí các khớp, các đoạn chi có thể bị ẩn khi khuất. Bàn tay và bàn chân chuyển động theo khối. Muốn xem từng ngón tay, chọn Đầu và tay. Lớp mạch máu và thần kinh trong Toàn thân chỉ phủ phần thân.
+Chọn Toàn thân để tải thêm mô hình xương và cơ từ đầu đến bàn chân. 11 chế độ xem theo nhóm và 29 lớp cho phép tách riêng từng vùng. Chuyển vùng sẽ dừng camera. Bật lại camera và giữ người trong khung hình từ đầu đến chân để theo dõi tư thế. Mô hình dựa trên một bộ dữ liệu giải phẫu chung. MediaPipe ước tính vị trí các khớp, các đoạn chi có thể bị ẩn khi khuất. Bàn tay và bàn chân chuyển động theo khối. Muốn xem từng ngón tay, chọn Đầu và tay. Lớp mạch máu và thần kinh trong Toàn thân chỉ phủ phần thân.
 
 Để tạo lại dữ liệu, đặt tệp Z-Anatomy ở /tmp/z.blend và tạo docs/body.bin trước, sau đó chạy các lệnh sau.
 
@@ -111,3 +111,9 @@ Chọn Toàn thân để tải thêm mô hình xương và cơ từ đầu đế
     node build.cjs
 
 Tạo lại full-ar.bin sau mỗi lần thay đổi body.bin hoặc full.bin để chỉ số tam giác khớp với tọa độ đỉnh. Kiểm tra bằng node full-test.cjs với ảnh tư thế /tmp/pose.jpg và máy chủ cục bộ ở cổng 3100.
+
+## Tỷ lệ cơ thể và khớp
+
+Camera đo tương quan hai vai và hai hông trong mỗi khung hình. Mô hình nội suy hai trục ngang theo chiều cao thân, làm mượt theo thời gian và giới hạn mức biến dạng khi có điểm đo bất thường. Vị trí hai tai và mũi giúp căn đầu trong chế độ toàn thân. Chạy `node fit-test.mjs` để kiểm tra các trường hợp giả lập.
+
+Chọn Toàn thân, Khớp gối, rồi chọn bên trái hoặc phải theo phía giải phẫu của mô hình. Sụn chêm có màu xanh và dây chằng có màu vàng. Các mô liên kết bám theo đoạn chi gần nhất. Ứng dụng không mô phỏng lực căng dây chằng.

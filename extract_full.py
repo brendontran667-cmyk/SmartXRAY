@@ -9,6 +9,16 @@ with bpy.data.libraries.load('/tmp/z.blend') as (a,b):
  add('hip','Sacrum|Coccyx')
  for s in ['.l','.r']:
   for k,v in {
+  'shoulder':'Superior glenohumeral ligament|Middle glenohumeral ligament|Inferior glenohumeral ligament|Acromioclavicular ligament|Articular disc of acromioclavicular joint',
+  'elbow':'Annular ligament of radius|Ulnar collateral ligament|Radial collateral ligament',
+  'wrist':'Dorsal radiocarpal ligament|Radial collateral ligament of wrist joint|Ulnar collateral ligament of wrist joint',
+  'pelvic':'Transverse part of iliofemoral ligament|Descending part of iliofemoral ligament|Ischiofemoral ligament|Pubofemoral ligament',
+  'knee':'Anterior cruciate ligament|Posterior cruciate ligament|Fibular collateral ligament|Deep part of tibial collateral ligament|Superficial part of tibial collateral ligament',
+  'cartilage':'Medial meniscus|Lateral meniscus',
+  'ankle':'Anterior talofibular ligament|Posterior talofibular ligament|Calcaneofibular ligament|Talocalcaneal interosseous ligament|Medial talocalcaneal ligament|Lateral talocalcaneal ligament|Long plantar ligament',
+  'cuff':'Subscapularis muscle|Teres minor muscle|Infraspinatus muscle|Supraspinatus muscle|Teres major muscle',
+  'handM':'Palmar interossei muscles|Dorsal interossei muscles of hand|Lumbrical muscles of hand|Opponens pollicis muscle|Abductor pollicis brevis|Transverse head of adductor pollicis|Oblique head of adductor pollicis|Superficial head of flexor pollicis brevis|Deep head of flexor pollicis brevis',
+  'footM':'Plantar interossei muscles|Dorsal interossei muscles of foot|Lumbrical muscles of foot|Abductor hallucis|Extensor hallucis brevis|Medial head of flexor hallucis brevis|Lateral head of flexor hallucis brevis|Flexor digitorum brevis|Extensor digitorum brevis',
   'hip':'Hip bone','arm':'Humerus','fore':'Radius|Ulna',
   'hand':'Scaphoid bone|Lunate bone|Triquetrum bone|Pisiform bone|Trapezium bone|Trapezoid bone|Capitate bone|Hamate bone',
   'thigh':'Femur|Patella','leg':'Tibia|Fibula','foot':'Talus|Calcaneus|Navicular bone|Cuboid bone|Medial cuneiform bone|Intermediate cuneiform bone|Lateral cuneiform bone',
@@ -24,10 +34,14 @@ with bpy.data.libraries.load('/tmp/z.blend') as (a,b):
    if 'metatarsal bone.' in n or ('phalanx' in n and 'of foot.' in n):groups[n]='foot'+s
  b.objects=list(groups)
 data=[]
+for obj in b.objects:
+ if groups[obj.name].split(".")[0] in ("shoulder","elbow","wrist","pelvic","knee","cartilage","ankle"):
+  bpy.context.scene.collection.objects.link(obj)
+graph=bpy.context.evaluated_depsgraph_get()
 for o in b.objects:
  if o.type!='MESH':continue
  i=groups[o.name]
- m=o.data if o.type=='MESH' else o.to_mesh()
+ m=o.evaluated_get(graph).data if o.users_collection else o.data
  if not m.polygons:continue
  v=np.empty(len(m.vertices)*3,'f')
  m.vertices.foreach_get('co',v)
