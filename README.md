@@ -142,6 +142,8 @@ Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc đ
 - Bỏ qua một mốc nhảy bất thường, và giữ đúng bên trái phải khi AI đổi nhầm trong thời gian ngắn.
 
 - AI bắt đầu bằng bộ xử lý thường. Nếu máy có card đồ họa, ứng dụng thử thêm trên card trong worker thứ hai với cùng khung hình, và chỉ chuyển sang khi kết quả khớp và nhanh hơn ít nhất 25%.
+- Tư thế dùng MediaPipe Pose Landmarker Full (docs/pose-full.task) vì bản Lite rung mạnh khi chỉ thấy nửa người trên. Máy cần hơn 130 ms cho mỗi khung sẽ tự chuyển về bản Lite (docs/pose.task). Nguồn: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+- Bộ lọc tách chuyển động chung của cơ thể khỏi chuyển động riêng của từng khớp, nên khi người dùng di chuyển, mô hình đi theo mà các khớp ít rung lệch nhau.
 - Vùng Bàn tay và cổ tay bám cùng lúc hai bàn tay, mỗi tay giữ danh tính và bên trái phải riêng.
 
 Kiểm tra logic bằng node stabilizer-test.mjs. Khi đang phục vụ docs trên cổng 3100, chạy node stability-test.cjs để đo số lần chớp tắt, độ rung và độ lệch với bộ nhận diện giả lập có nhiễu. Đặt URL để đo bản dựng khác, LATENCY để giả lập máy chậm và REPORT=1 để chỉ in số liệu. Đây không phải số đo trên điện thoại thật.

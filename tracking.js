@@ -16,8 +16,8 @@ export async function optimize(T,eye){
  }
  eye.clear();eye.add(...output)
 }
-export async function parallel(kinds=['face','hand'],delegate){
- const workers=kinds.map(()=>new Worker('./tracker.js?v=2'))
+export async function parallel(kinds=['face','hand'],delegate,model){
+ const workers=kinds.map(()=>new Worker('./tracker.js?v=3'))
  function request(i,msg){
   const w=workers[i]
   return new Promise((resolve,reject)=>{
@@ -29,7 +29,7 @@ export async function parallel(kinds=['face','hand'],delegate){
  }
  const close=()=>workers.forEach(w=>w.terminate())
  try{
-  await Promise.all(kinds.map((kind,i)=>request(i,{kind,delegate})))
+  await Promise.all(kinds.map((kind,i)=>request(i,{kind,delegate,model})))
   return {close,run:async(frame,time,hands)=>{
    const count=hands?(kinds.includes("face")&&kinds.includes("hand")?2:1):1
    const images=await Promise.all(Array.from({length:count},()=>createImageBitmap(frame)))
@@ -39,21 +39,26 @@ export async function parallel(kinds=['face','hand'],delegate){
 }
 // Start on the processor, then try the graphics chip in a second worker on the same
 // frames. Switch only if it agrees with the processor and is clearly faster here.
-let gpuRejected=false
+let gpuRejected=false,light=false
 export async function adaptive(kind,video,gl){
  const name=gl.getExtension('WEBGL_debug_renderer_info')
  // Without graphics hardware the trial only takes time away from the picture.
  if(typeof OffscreenCanvas==='undefined'||name&&/swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(name.UNMASKED_RENDERER_WEBGL)))gpuRejected=true
- let main,trial=null,closed=false,waiting=0,frames=0
+ // The full pose model shakes far less when only the upper body is in view.
+ const model=()=>kind==='pose'&&!light?'pose-full':undefined
+ let main,trial=null,closed=false,waiting=0,frames=0,lighter=null
+ const recent=[]
  const slow=[],fast=[],median=a=>a.slice().sort((x,y)=>x-y)[a.length>>1]
  const end=()=>{trial?.close();trial=null;gpuRejected=true}
+ // A replaced worker finishes the frame it is on, otherwise that frame never returns.
+ const retire=w=>Promise.resolve(w.running).catch(()=>{}).then(()=>w.close())
  // Compile shaders while the loading indicator is shown, within a limited time.
- const warm=gpuRejected?null:parallel([kind],'GPU').then(async w=>{
+ const warm=gpuRejected?null:parallel([kind],'GPU',model()).then(async w=>{
   if(closed)return w.close()
   trial=w;waiting++
   try{await w.run(video,performance.now(),false)}catch{if(trial===w)end()}finally{waiting--}
  }).catch(()=>{gpuRejected=true})
- try{main=await parallel([kind])}catch(e){closed=true;trial?.close();throw e}
+ try{main=await parallel([kind],undefined,model())}catch(e){closed=true;trial?.close();throw e}
  if(warm)await Promise.race([warm,new Promise(resolve=>setTimeout(resolve,2500))])
  function gap(a,b){
   const list=a.landmarks||[],other=b.landmarks||[]
@@ -78,20 +83,37 @@ export async function adaptive(kind,video,gl){
    if(median(fast)>median(slow)*.75)return end()
    const old=main
    main=trial;trial=null;main.gpu=true
-   old.close()
+   retire(old)
   }catch{if(worker===trial)end()}
   finally{waiting--}
+ }
+ // Too slow on this device: a steadier model is no help if it only sees a few frames.
+ function relieve(ms){
+  if(!model()||main.gpu||trial||lighter||!(ms>0))return
+  recent.push(ms)
+  if(recent.length<12)return
+  if(median(recent)<130){recent.length=0;return}
+  light=true
+  lighter=parallel([kind]).then(w=>{
+   if(closed)return w.close()
+   const old=main
+   main=w;retire(old)
+  }).catch(()=>{light=false})
  }
  return {
   close(){closed=true;main.close();trial?.close()},
   get gpu(){return !!main.gpu},
   async run(frame,time){
    const worker=main,reference=worker.run(frame,time,false)
+   worker.running=reference
    if(trial&&!waiting)compare(frame,time,reference)
-   try{return await reference}
-   catch(e){
+   try{
+    const result=await reference
+    if(worker===main)relieve(result[0].ms)
+    return result
+   }catch(e){
     if(closed||!worker.gpu)throw e
-    gpuRejected=true;worker.close();main=await parallel([kind])
+    gpuRejected=true;worker.close();main=await parallel([kind],undefined,model())
     if(closed){main.close();throw e}
     return main.run(frame,time,false)
    }
