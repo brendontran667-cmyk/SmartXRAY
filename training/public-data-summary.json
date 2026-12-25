@@ -1,0 +1,92 @@
+{
+  "sources": [
+    "COCO 2017 body keypoints",
+    "CMU Human Foot Keypoint Dataset mirror"
+  ],
+  "license_ids": [
+    4,
+    7,
+    8
+  ],
+  "samples": 8793,
+  "originalPhotos": 1275,
+  "uniqueCropHashes": 7343,
+  "crossSplitPhotos": 0,
+  "crossSplitCropHashes": 0,
+  "bySplitUniquePhotos": {
+    "test": 188,
+    "train": 900,
+    "val": 187
+  },
+  "counts": {
+    "elbow": {
+      "train": {
+        "l": 530,
+        "r": 530,
+        "negative": 530
+      },
+      "val": {
+        "l": 105,
+        "r": 105,
+        "negative": 105
+      },
+      "test": {
+        "l": 105,
+        "r": 105,
+        "negative": 105
+      }
+    },
+    "knee": {
+      "train": {
+        "l": 530,
+        "r": 530,
+        "negative": 530
+      },
+      "val": {
+        "l": 105,
+        "r": 105,
+        "negative": 105
+      },
+      "test": {
+        "l": 105,
+        "r": 105,
+        "negative": 105
+      }
+    },
+    "ankle": {
+      "train": {
+        "l": 530,
+        "r": 530,
+        "negative": 530
+      },
+      "val": {
+        "l": 105,
+        "r": 105,
+        "negative": 105
+      },
+      "test": {
+        "l": 105,
+        "r": 105,
+        "negative": 105
+      }
+    },
+    "foot": {
+      "train": {
+        "l": 507,
+        "r": 488,
+        "negative": 530
+      },
+      "val": {
+        "l": 98,
+        "r": 90,
+        "negative": 105
+      },
+      "test": {
+        "l": 105,
+        "r": 105,
+        "negative": 105
+      }
+    }
+  },
+  "scope": "Public photo crops; subject identity unavailable; not clinical/true close-up video benchmark."
+}
