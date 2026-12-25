@@ -1,4 +1,4 @@
-import {Vector3,Matrix4} from 'three'
+import {Vector3,Matrix4,Quaternion} from 'three'
 import {inFrame} from './stabilizer.js'
 const storageKey='smartxray-torso-v1'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
@@ -144,9 +144,48 @@ export function torsoWarp(){
    const gain=initialized?1-Math.exp(-dt/70):1,curve=spineCurve(shape,matrix,ears)
    shoulders.lerp(shape.shoulders,gain)
    pelvis.lerp(shape.pelvis,gain)
-   bend.lerp(curve.bend,gain)
-   neck.lerp(curve.neck,gain)
+   const slow=initialized?1-Math.exp(-dt/180):1
+   bend.lerp(curve.bend,slow)
+   // The face often leaves the picture during a turn. Keep the neck where it was.
+   if(ears)neck.lerp(curve.neck,initialized?1-Math.exp(-dt/110):1)
+   else neck.multiplyScalar(Math.exp(-dt/2500))
    initialized=true
+  }
+ }
+}
+
+// Turns sudden changes of the fit, such as another reference pair or hips entering the
+// picture, into a short glide. Ordinary movement passes through without any delay.
+export function trunkGlide(){
+ const P=Vector3,part=m=>{const p=new P(),q=new Quaternion(),s=new P();m.decompose(p,q,s);return {q,s}}
+ let last=null,turn=new Quaternion(),shift=new P(),size=1
+ const none=new Quaternion()
+ return {
+  reset(){last=null},
+  // Changes matrix in place. pivot is the atlas height that the landmarks hold in place.
+  apply(matrix,pivot,dt,mode=pivot){
+   // A mirrored matrix has no rotation, so take the mirror out first.
+   const flip=new Matrix4().makeScale(-1,1,1),raw=part(matrix.clone().multiply(flip))
+   const at=new P(0,pivot,0),spot=at.clone().applyMatrix4(matrix)
+   if(last){
+    const keep=Math.exp(-dt/160)
+    turn.slerp(none,1-keep);shift.multiplyScalar(keep);size=size**keep
+    // Faster than anybody turns or moves: absorb the difference and let it fade.
+    const was=last.raw,unit=raw.s.y
+    if(was.q.angleTo(raw.q)>.06+.006*dt||Math.abs(Math.log(raw.s.y/was.s.y))>.04+.0012*dt||mode!==last.mode||at.clone().applyMatrix4(last.rawMatrix).setZ(0).distanceTo(spot.clone().setZ(0))>unit*(25+2.5*dt)){
+     turn=last.q.clone().multiply(raw.q.clone().invert())
+     size=last.s/raw.s.y
+     shift=at.clone().applyMatrix4(last.shown).sub(spot).setZ(0)
+     // Someone who really moved elsewhere should not see the model fly across.
+     if(shift.length()>unit*350){turn.identity();size=1;shift.set(0,0,0)}
+    }
+   }
+   const keepRaw=matrix.clone(),q=turn.clone().multiply(raw.q)
+   matrix.compose(new P(),q,raw.s.clone().multiplyScalar(size)).multiply(flip)
+   const now=at.clone().applyMatrix4(matrix)
+   matrix.setPosition(spot.clone().add(shift).sub(now).setZ(spot.z-now.z))
+   last={raw,rawMatrix:keepRaw,mode,q,s:raw.s.y*size,shown:matrix.clone()}
+   return matrix
   }
  }
 }
@@ -155,7 +194,7 @@ export function earCentre(lm,point){
  return lm&&[7,8].every(i=>lm[i]?.visibility>.5&&inFrame(lm[i]))?point(lm[7]).lerp(point(lm[8]),.5):null
 }
 // Infer the reference frame from one visible pair. Never invent distal joints.
-export function partialFit(lm,point,v,full,region='',strict=false,preferred='',body=0){
+export function partialFit(lm,point,v,full,region='',strict=false,preferred='',body=0,memory={}){
  if(!lm)return
  const torso=[[11,12,344,113],[23,24,196,-410]]
  const upper=[[11,13,285],[12,14,285],[13,15,250],[14,16,250],[15,19,150],[16,20,150]]
@@ -187,21 +226,32 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
   }
   const origin=center.clone().addScaledVector(up,-(y||0)*scale)
   const p=(dx,dy)=>origin.clone().addScaledVector(x,dx*scale).addScaledVector(up,dy*scale)
-  let frame=[p(-172,113),p(172,113),p(-98,-410),p(98,-410)]
+  let mode='',frame=[p(-172,113),p(172,113),p(-98,-410),p(98,-410)]
   if(j===12||j===24){
    // One raised shoulder or hip must not swing the far end of the spine, so lean
    // towards the vertical and the neck. A subject lying down keeps the measured axis.
    const top=i===11,mid=a.clone().setZ(0),guide=new Vector3(0,1,0)
    let height=body||scale
-   const ears=earCentre(lm,point)
-   if(top&&ears){
+   const ears=earCentre(lm,point),seen=body?clamp((span/(width*body)-.25)/.4,0,1):1
+   // The other pair, when it is in the picture, shows where the trunk really goes.
+   const ends=body&&(top?[23,24]:[11,12]).map(k=>lm[k]?.visibility>.5&&inFrame(lm[k],.03)?point(lm[k]).setZ(0):null)
+   const reach=ends?.[0]&&ends[1]?ends[0].lerp(ends[1],.5).sub(mid).multiplyScalar(top?-1:1):null
+   const whole=reach&&reach.length()>.45*523*body
+   if(whole){
+    height=clamp(reach.length()/523,.85*body,1.15*body);guide.copy(reach).normalize()
+    Object.assign(memory,{guide:guide.clone(),tall:height/body,age:0})
+   }else if(top&&ears){
     const neck=ears.setZ(0).sub(mid),length=neck.length()
     // The neck keeps its length when the subject turns and the shoulder width shrinks.
-    if(length>height*60){guide.add(neck.normalize()).normalize();if(!body)height=clamp(.75*length/189,scale,1.4*scale)}
+    // In profile the head sits forward of the shoulders, which says little about the trunk.
+    if(length>height*60){guide.addScaledVector(neck.normalize(),body?.25+.75*seen:1).normalize();if(!body)height=clamp(.75*length/189,scale,1.4*scale)}
    }
    // The shorter the pair looks, the less its slope says about which way is up.
-   const seen=body?clamp((span/(width*body)-.25)/.4,0,1):1
-   const angle=up.angleTo(guide),w=1+(.65*(1-clamp((angle-.45)/.35,0,1))-1)*(deep>span?seen:1)
+   // Hips at the edge of the picture come and go. Forget the last direction slowly.
+   const recall=!whole&&memory.guide?Math.exp(-memory.age/3000):0
+   if(recall>.02){guide.lerp(memory.guide,recall).normalize();height+=(memory.tall*body-height)*recall}
+   mode=whole?'whole':ears?'ears':''
+   const angle=up.angleTo(guide),w=whole?.9+.1*(1-seen):1+(.65*(1-clamp((angle-.45)/.35,0,1))-1)*(deep>span?seen:1)
    const axisUp=up.clone().lerp(guide,w).normalize(),side=new Vector3(axisUp.y,-axisUp.x,0)
    if(side.dot(x)<0)side.negate()
    const far=mid.clone().addScaledVector(axisUp,(top?-523:523)*height),half=(top?98:172)*scale
@@ -213,7 +263,7 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
    frame=top?[...own,...other]:[...other,...own]
   }
   const result=fitMatrix(frame,v,body)
-  if(result)return {...result,pair:i+'-'+j,partial:i===11&&j===12?'upper':i===23&&j===24?'lower':'local'}
+  if(result)return {...result,pair:i+'-'+j,pivot:j===12?113:-410,mode:i+mode,partial:i===11&&j===12?'upper':i===23&&j===24?'lower':'local'}
  }
 }
 

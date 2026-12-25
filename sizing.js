@@ -16,23 +16,41 @@ function turned(a,b){
 // Near profile both joints of a pair fall on almost the same spot and the detector guesses
 // which one is in front. Draw them closer together there, so that the model neither
 // spreads out of the body nor swings when the guess changes.
-export function settle(lm,point,unit){
+// Width of the shoulders in the units of the detected depth, which grows away from the camera.
+const shoulderSpan=(point,unit)=>344*unit/(point({x:0,y:0,z:-1}).z-point({x:0,y:0,z:0}).z)
+// memory keeps which side is in front: near profile the detector swaps the two for a
+// moment, which would spin the model half a turn.
+export function settle(lm,point,unit,memory,dt=0){
  if(!lm||!unit)return lm
  let out=lm
  for(const [i,j,width] of [[11,12,344],[23,24,196]]){
   if(![i,j].every(k=>lm[k]?.visibility>.42&&inFrame(lm[k])))continue
-  const p=point(lm[i]),q=point(lm[j]),side=clamp((turned(p,q)-.6)/.3,0,1)
+  let p=point(lm[i]),q=point(lm[j])
+  if(memory){
+   const m=memory[i]??={front:0,wait:0},deep=.8*(p.z-q.z),sign=Math.abs(deep)>.35*width*unit?Math.sign(deep):0
+   // Facing the camera either side may come forward, so a change counts at once.
+   if(Math.hypot(p.x-q.x,p.y-q.y)>.8*width*unit)Object.assign(m,{front:sign,wait:0})
+   else if(!m.front||sign===m.front)Object.assign(m,{front:m.front||sign,wait:0})
+   else if((m.wait+=dt)>500)Object.assign(m,{front:sign,wait:0})
+   if(m.wait){
+    if(out===lm)out=lm.slice()
+    const z=(lm[i].z+lm[j].z)/2,half=m.front*.45*width/344*Math.abs(shoulderSpan(point,unit))
+    out[i]={...lm[i],z:z-half};out[j]={...lm[j],z:z+half}
+    p=point(out[i]);q=point(out[j])
+   }
+  }
+  const side=clamp((turned(p,q)-.6)/.3,0,1)
   if(!side)continue
   const t=clamp(Math.hypot(p.x-q.x,p.y-q.y)/(.45*width*unit),0,1),pull=side*(1-t*t*(3-2*t))
   const x=(lm[i].x+lm[j].x)/2,y=(lm[i].y+lm[j].y)/2
   if(out===lm)out=lm.slice()
-  for(const k of [i,j])out[k]={...lm[k],x:lm[k].x+(x-lm[k].x)*pull,y:lm[k].y+(y-lm[k].y)*pull}
+  for(const k of [i,j])out[k]={...out[k],x:lm[k].x+(x-lm[k].x)*pull,y:lm[k].y+(y-lm[k].y)*pull}
  }
  return out
 }
 export function bodySizing(){
- let unit=0,quiet=0,girth,count,shift,target,last=null
- function reset(){unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null}
+ let facing={},unit=0,quiet=0,girth,count,shift,target,last=null
+ function reset(){facing={};unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null}
  reset()
  function measure(lm,point){
   const at=i=>lm?.[i]?.visibility>.5&&inFrame(lm[i])?point(lm[i]).setZ(0):null
@@ -53,6 +71,7 @@ export function bodySizing(){
   get unit(){return unit},
   get girth(){return girth},
   shift:key=>shift[key],
+  settle:(lm,point,dt)=>settle(lm,point,unit,facing,dt),
   update(lm,point,outline,dt){
    const now=measure(lm,point)
    if(!now){quiet+=dt;if(quiet>1500)reset();return}
