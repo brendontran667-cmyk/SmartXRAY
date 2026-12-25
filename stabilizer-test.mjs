@@ -53,6 +53,16 @@ for(const step of [50,200]){
  for(const end=t+800;t<end;t+=100){s.observe(null,t,W,H);s.sample(t)}
  assert.equal(s.sample(t)[11],null)
 }
+// Turning back and forth quickly is not a left/right mix-up of the detector.
+for(const [dt,period] of [[60,1500],[130,1500],[200,2000]]){
+ const s=stabilizer(33,{sides:true,patience:800})
+ for(let t=0;t<12000;t+=dt){
+  const w=.13*Math.cos(1.92*Math.sin(2*Math.PI*t/period))
+  s.observe(body({11:p(.5+w,.35),12:p(.5-w,.35),25:p(.5+w*.6,.75),26:p(.5-w*.6,.75)}),t,W,H)
+  const q=s.sample(t)
+  if(t>1000&&Math.abs(w)>.04)assert((q[11].x-q[12].x)*w>0&&(q[25].x-q[26].x)*w>0,'sides reversed while turning')
+ }
+}
 // When the whole body moves, noise between joints stays small.
 {
  let seed=9

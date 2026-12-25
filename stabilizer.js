@@ -44,8 +44,8 @@ function sharedMotion(pairs,ax,ay){
 }
 
 export function stabilizer(count,{sides=false,margin=.12,agility=14,patience=450}={}){
- let points=[],interval=80,lastObservation=-Infinity,lastSample=-Infinity,swapped=[0,0]
- const reset=()=>{points=Array.from({length:count},()=>null);swapped=[0,0]}
+ let points=[],interval=80,lastObservation=-Infinity,lastSample=-Infinity,swapped=[0,0],widths=[[],[]]
+ const reset=()=>{points=Array.from({length:count},()=>null);swapped=[0,0];widths=[[],[]]}
  reset()
  // Slow devices see fewer frames, so a fixed timeout would expire between two of them.
  const hold=()=>clamp(3.5*interval,patience,MAX_GAP-FADE_OUT)
@@ -59,6 +59,11 @@ export function stabilizer(count,{sides=false,margin=.12,agility=14,patience=450
  function unswap(raw,time,ax,ay){
   LIMBS.forEach((pairs,limb)=>{
    let same=0,cross=0,seen=0
+   const pair=pairs.findIndex(([a,b])=>raw[a]&&raw[b]),[l,r]=pairs[pair]||[],width=pair<0?null:(raw[l].x-raw[r].x)*ax
+   const past=widths[limb].filter(w=>time-w.time<700&&w.pair===pair),before=past.at(-1)?.width
+   // A turning body narrows before its sides cross. A detector swap comes out of nowhere.
+   const turning=past.length>0&&Math.abs(before)<.8*Math.max(...past.map(w=>Math.abs(w.width)))
+   widths[limb]=width===null?past:[...past,{time,width,pair}]
    for(const [a,b] of pairs){
     const p=raw[a],q=raw[b],s=points[a],t=points[b]
     if(!p||!q||!s||!t)continue
@@ -67,6 +72,7 @@ export function stabilizer(count,{sides=false,margin=.12,agility=14,patience=450
    }
    // A lasting swap means the first assignment was wrong, so follow the detector again.
    if(!seen||same<.05*seen||cross>.4*same){swapped[limb]=0;return}
+   if(!swapped[limb]&&turning)return
    swapped[limb]||=time
    if(time-swapped[limb]>700){for(const [a,b] of pairs)points[a]=points[b]=null;swapped[limb]=0;return}
    for(const [a,b] of limb?pairs:pairs.concat(WITH_HAND))[raw[a],raw[b]]=[raw[b],raw[a]]
