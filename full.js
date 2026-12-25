@@ -1,4 +1,5 @@
 import catalog from './catalog.js'
+import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -108,6 +109,68 @@ function articulate(mesh,root,points,base,dt){
  mesh.matrixWorldNeedsUpdate=true
  return base.visible
 }
+
+ // The atlas supplies the carpals; the 19 individually sampled long bones
+ // are driven by the 21 hand landmarks, independently of body pose.
+ function handBoneEnd(name){
+  const order=['first','second','third','fourth','fifth'].findIndex(n=>name.toLowerCase().includes(n))
+  if(order<0)return null
+  if(/metacarpal/i.test(name))return order===0?2:4*order+1
+  if(!/phalanx/i.test(name))return null
+  const joint=/proximal/i.test(name)?1:/middle/i.test(name)?2:3
+  return order===0?(joint===1?3:4):4*order+1+joint
+ }
+ function createArticulatedHand(T,bones){
+  const group=new T.Group(),V=T.Vector3,M=T.Matrix4
+  const parts=bones.map(([end,start,pos,indices,length])=>{
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   geo.setAttribute('ao',new T.Float32BufferAttribute(new Float32Array(pos.length/3).fill(1),1))
+   geo.setIndex(indices);geo.computeVertexNormals()
+   const mesh=new T.Mesh(geo);mesh.visible=false;mesh.renderOrder=2
+   group.add(mesh)
+   return {mesh,end,start,length}
+  })
+  function update(data,material,selected){
+   group.visible=!!data&&!!material
+   if(!group.visible)return false
+   const pts=data.points,wrist=pts[0],middle=pts[9]
+   const lateral=pts[17].clone().sub(pts[5]),up=middle.clone().sub(wrist)
+   const width=lateral.length(),height=up.length()
+   if(width<2||height<2){group.visible=false;return false}
+   lateral.normalize();up.normalize()
+   const normal=new V().crossVectors(lateral,up).normalize()
+   if(normal.lengthSq()<.5){group.visible=false;return false}
+   const unit=.55*height/94+.45*width/68
+   let count=0
+   for(const {mesh,end,start,length} of parts){
+    mesh.visible=selected===null||selected===end
+    if(!mesh.visible)continue
+    const A=pts[start].clone(),B=pts[end].clone()
+    // Start non-thumb metacarpals at the distal carpal row, spread across the palm.
+    if(start===0)A.lerp(B,.16).addScaledVector(B.clone().sub(middle),.23)
+    if([4,8,12,16,20].includes(end))B.lerp(A,.09)
+    const d=B.clone().sub(A),len=d.length()
+    if(!Number.isFinite(len)||len<1){mesh.visible=false;continue}
+    const y=d.normalize(),x=lateral.clone().addScaledVector(y,-lateral.dot(y))
+    if(x.lengthSq()<.005)x.crossVectors(y,normal)
+    if(x.lengthSq()<.005){mesh.visible=false;continue}
+    x.normalize()
+    const z=new V().crossVectors(x,y).normalize()
+    mesh.material=material
+    mesh.position.copy(A).lerp(B,.5)
+    mesh.quaternion.setFromRotationMatrix(new M().makeBasis(x,y,z))
+    const segmentScale=len/length
+    const thickness=Math.max(unit*.60,Math.min(unit*1.28,segmentScale))
+    mesh.scale.set(thickness*.93,segmentScale*.96,thickness*.93)
+    count++
+   }
+   group.visible=count>0
+   return group.visible
+  }
+  return {group,update,hide(){group.visible=false}}
+ }
+
 export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
@@ -231,9 +294,13 @@ export function wholeBody(head,torso,material,update,warp){
    group.position.copy(box.getCenter(new V())).multiplyScalar(-group.scale.x)
   }
  }
+ let handRig=null
  const anchor=new T.Group()
  anchor.matrixAutoUpdate=false
- function track(lm,point,root,r,cam,dt,net,offset,partial){
+ function track(lm,point,root,r,cam,dt,net,offset,partial,handData){
+  handRig?.hide()
+  const picked=matches.value?entries[+matches.value]:null
+  let rigVisible=false
   const points=root?lm.map(p=>p.visibility>.32?point(p):null):[]
   if(root){
    const z=points[11]&&points[12]?(points[11].z+points[12].z)/2:points.find(Boolean)?.z||0
@@ -243,21 +310,33 @@ export function wholeBody(head,torso,material,update,warp){
   }
   const poses=new Map()
   anchor.userData.poses=poses
-  ar.children.forEach((m,i)=>{
-   m.renderOrder=group.children[i].renderOrder
+  group.children.forEach((base,i)=>{
+   const m=ar.children[i]
+   m.renderOrder=base.renderOrder
    const {key,side}=m.userData
    let valid=!!root
    if(partial==='hand')valid=valid&&['hand','handM','wrist'].includes(key)&&!!side
    if(partial&&['head','brain','face'].includes(key))valid=!!(points[7]&&points[8])
    if(partial==='local'&&!side&&!['head','brain','face'].includes(key))valid=false
    if(partial==='upper'&&key==='hip'||partial==='lower'&&key==='neck')valid=false
-   const tracked=valid&&articulate(m,root,points,{visible:true},dt)
-   m.visible=tracked&&group.children[i].visible
+   const tracked=valid&&(partial==='hand'?(handData?.side===side&&(m.matrix.copy(root),m.matrixWorldNeedsUpdate=true,true)):articulate(m,root,points,{visible:true},dt))
+   m.visible=!!tracked&&base.visible
+   if(key==='hand'){
+    const single=picked?.mesh===base
+    if(partial==='hand'&&tracked){
+     const selected=single?handBoneEnd(picked.name):null
+     if(base.visible&&!handRig){handRig=createArticulatedHand(T,fingerBones);ar.add(handRig.group)}
+     if(base.visible&&handRig&&(!single||selected!==null))rigVisible=handRig.update(handData,base.material,selected)
+     // Retain eight carpal meshes; never draw the rigid duplicate long bones.
+     if(single){m.geometry.setDrawRange(picked.offset,picked.small);m.visible=m.visible&&selected===null}
+     else{const carpal=entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null);m.geometry.setDrawRange(0,carpal.reduce((sum,e)=>sum+e.small,0))}
+    }else if(partial!=='hand')m.geometry.setDrawRange(single?picked.offset:0,single?picked.small:Infinity)
+   }
    if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
   net.render(r,ar,cam,anchor,!!root)
-  return ar.children.some(m=>m.visible)
+  return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }
  let ready
  return {scene,group,track,sync,reset(){document.querySelector('#bodySide').value='';menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}
