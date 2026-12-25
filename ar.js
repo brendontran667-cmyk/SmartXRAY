@@ -195,6 +195,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  if(handOnly){
   const w=canvas.clientWidth,H=canvas.clientHeight,k=Math.max(w/vw,H/vh),hand=history[0]
   const point=p=>new V(w/2+(.5-p.x)*vw*k,H/2+(.5-p.y)*vh*k,-p.z*vw*k)
+  cam.right=w;cam.top=H;cam.updateProjectionMatrix()
   if(pendingRatio){r.setPixelRatio(pendingRatio);pendingRatio=0}
   preview.drawImage(raw,0,0);canvas.style.opacity=val('opacity')
   const side=String(h?.handednesses?.[0]?.[0]?.categoryName||h?.handedness?.[0]?.categoryName||'Right').toLowerCase().includes('left')?'l':'r'
