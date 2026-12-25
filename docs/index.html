@@ -4601,44 +4601,53 @@ three/build/three.module.js:
  ["Tiêu hóa","Ổ bụng · gan · ruột · cơ quan tiêu hóa","◌",["Bụng","Ngực và bụng","Toàn thân"]],
  ["Răng hàm mặt","Hàm · răng · mặt","⌁",["Đầu và mặt","Hàm và răng","Đầu và tay"]],
  ["Tai mũi họng","Tai · mũi · họng · cổ","◉",["Đầu và cổ","Đầu và tay"]],
- ["Ngoại tổng quát","Các vùng và hệ cơ quan","✚",["Ngực","Bụng","Toàn thân"]],
+ ["Ngoại tổng quát","Ngoại tổng quát · chọn vùng","✚",["Đầu và cổ","Ngực","Bụng tổng quát","Bụng trên","Bụng dưới","Thận và tiết niệu","Mạch lớn","Chi trên","Chi dưới","Cột sống và lưng","Toàn thân"]],
  ["Tất cả giải phẫu","Tra cứu toàn bộ mô hình","◎",["Toàn thân","Đầu và cổ","Ngực và bụng","Chi trên","Chi dưới","Cột sống"]]
 ];
 const $=s=>document.querySelector(s),gate=$("#clinicGate"),grid=$("#clinicGrid"),search=$("#clinicSearch");
-let current=null,step="dept",lookup=false;
+let current=depts.find(d=>d[0]==="Ngoại tổng quát"),step="area",lookup=false;$("#clinicCurrent").textContent=current[0];
 function render(){const isDept=step==="dept";$("#clinicStep").textContent=lookup?"Tra cứu liên khoa":isDept?"Bắt đầu phiên tra cứu":"Bước 2 · Chọn vùng giải phẫu";$("#clinicTitle").textContent=isDept?(lookup?"Chọn khoa cần tra cứu":"Chọn khoa của bác sĩ"):"Chọn vùng cần xem";$("#clinicHint").textContent=isDept?"Chọn khoa để ưu tiên vùng và hệ giải phẫu thường dùng. Bác sĩ vẫn có thể xem và tra cứu các khoa khác sau đó.":"Chọn vùng cơ thể để mở mô hình phù hợp. Có thể tiếp tục lọc bên, hệ giải phẫu và cấu trúc trong bảng điều khiển.";$("#clinicBack").hidden=isDept;search.hidden=!isDept;$("#clinicFoot").textContent=isDept?"Lựa chọn này chỉ thay đổi cách điều hướng và bộ lọc trên giao diện.":"Sau khi mở mô hình, dùng tìm kiếm cấu trúc để đi sâu hơn.";
 grid.innerHTML="";
 const list=isDept?depts.filter(d=>d[0].toLowerCase().includes(search.value.toLowerCase())):current[3].map((n,i)=>[n,"Mở vùng giải phẫu",["◎","◉","◇","⌘","◌","✚"][i%6]]);
 list.forEach(item=>{const b=document.createElement("button");b.innerHTML='<span class="ico">'+item[2]+'</span><strong>'+item[0]+'</strong><small>'+item[1]+'</small>';b.onclick=()=>{if(isDept){current=item;$("#clinicCurrent").textContent=item[0];lookup=false;step="area";render()}else openRegion(item[0])};grid.append(b)});}
+function showLoading(show,title="Đang tải dữ liệu giải phẫu",detail="Vui lòng đợi trong giây lát…"){
+ let screen=$("#busyScreen");
+ if(!screen){screen=document.createElement("div");screen.id="busyScreen";screen.hidden=true;screen.setAttribute("role","status");screen.setAttribute("aria-live","polite");screen.innerHTML='<div class="busy-card"><div class="busy-spinner"></div><strong id="busyTitle"></strong><small id="busyDetail"></small></div>';document.body.append(screen)}
+ screen.hidden=!show;
+ if(show){$("#busyTitle").textContent=title;$("#busyDetail").textContent=detail}
+}
+window.smartXrayLoading=showLoading;
+window.smartXrayRequestCamera=()=>{
+ if(!navigator.mediaDevices?.getUserMedia)return null;
+ const request=navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:720}},audio:false});
+ request.catch(()=>{});window.smartXrayPendingStream=request;return request
+};
 async function openRegion(name){
  const camera=$("#camera");
  if(document.querySelector("article.live"))camera.click();
  window.smartXrayRegionLabel=name;
  const tip=$("#tip");
  if(tip){tip.classList.add("busy");tip.textContent="Đang chuẩn bị vùng "+name+"…"}
- let pending=null;
- if(navigator.mediaDevices?.getUserMedia){
-  pending=navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:720}},audio:false});
-  pending.catch(()=>{});
-  window.smartXrayPendingStream=pending;
- }
+ window.smartXrayLoading?.(true,"Đang chuẩn bị vùng "+name,"Đang nạp cấu trúc và mở camera…");
+ const pending=window.smartXrayRequestCamera?.();
  gate.hidden=true;
  const n=name.toLowerCase();
  let mode="full";
  if(/não/.test(n))mode="brain";
- else if(/đầu|mặt|hàm|răng|tai|mũi/.test(n))mode="head";
- else if(/ngực|bụng/.test(n))mode="body";
+ else if(/đầu|cổ|mặt|hàm|răng|tai|mũi/.test(n))mode="head";
+ else if(/ngực|bụng|thận|tiết niệu|mạch|tim|phổi/.test(n))mode="body";
  const control=$("#region");
  if(control){control.value=mode;if(control.onchange)await control.onchange();else control.dispatchEvent(new Event("change",{bubbles:true}));}
  if(mode==="body"){
   const system=$("#system");
-  const target=/bụng|tiêu hóa/.test(n)?"Tiêu hóa":/tim|phổi|ngực|hô hấp/.test(n)?"Tim và phổi":"Tổng quan";
+  const target=/bụng trên|gan mật|tụy/.test(n)?"Bụng trên · gan mật tụy":/bụng dưới|ruột/.test(n)?"Bụng dưới · ruột và chậu":/thận|tiết niệu/.test(n)?"Thận · tiết niệu":/mạch lớn/.test(n)?"Mạch lớn":/thành bụng/.test(n)?"Thành bụng":/bụng/.test(n)?"Bụng tổng quát":/tim|phổi|ngực|hô hấp/.test(n)?"Lồng ngực · tim phổi":"Ngoại tổng quát";
   const option=[...system.options].find(o=>o.text===target);
   if(option){system.value=option.value;system.dispatchEvent(new Event("input",{bubbles:true}));}
  }
+ if(tip?.textContent.includes("Không tải được")){window.smartXrayLoading?.(false);return}
  if(mode==="full"){
   const menu=$("#wholeView");
-  const title=/gối/.test(n)?"Khớp gối":/cổ tay|bàn tay/.test(n)?"Bàn tay và cổ tay":/cổ chân|bàn chân/.test(n)?"Bàn chân và cổ chân":/chi trên|cánh tay|vai|khuỷu/.test(n)?"Tay và bàn tay":/chi dưới|hông|đùi|cẳng chân/.test(n)?"Chân và bàn chân":/đầu và cổ/.test(n)?"Đầu và cổ":/ngực|bụng|chậu/.test(n)?"Thân và chậu":/toàn thân/.test(n)?"Toàn thân":"";
+  const title=/gối/.test(n)?"Khớp gối":/cổ tay|bàn tay/.test(n)?"Bàn tay và cổ tay":/cổ chân|bàn chân/.test(n)?"Bàn chân và cổ chân":/chi trên|cánh tay|vai|khuỷu/.test(n)?"Chi trên":/chi dưới|hông|đùi|cẳng chân/.test(n)?"Chi dưới":/cột sống|lưng/.test(n)?"Cột sống và lưng":/đầu và cổ/.test(n)?"Đầu và cổ":/ngực|bụng|chậu/.test(n)?"Ngực và bụng":/toàn thân/.test(n)?"Toàn thân":"";
   const option=[...menu.options].find(o=>o.text===title);
   if(option){menu.value=option.value;menu.dispatchEvent(new Event("input",{bubbles:true}));}
   else{
