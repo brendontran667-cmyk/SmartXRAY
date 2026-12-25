@@ -170,3 +170,57 @@ button,select,input{touch-action:manipulation}button{min-height:42px}#clinicGrid
 /* AR view balance on phones and tablets */
 @media(max-width:900px){aside{background:rgba(25,26,31,.72);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}}
 @media(max-width:720px){main{display:flex;flex-direction:column;flex:1;min-height:0;height:auto;overflow:hidden}article{flex:1 1 auto;min-height:0;height:auto}aside{flex:0 0 min(40dvh,330px);height:min(40dvh,330px);max-height:min(40dvh,330px);min-height:190px;border-left:0;border-top:1px solid rgba(255,255,255,.13);padding:14px 16px max(12px,env(safe-area-inset-bottom));background:rgba(25,26,31,.74);backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%)}#state,#tip:not(:empty){max-width:calc(100% - 28px);font-size:12px}}
+
+/* Compact camera-first workspace */
+.camera-actions{display:flex;align-items:center;gap:7px;flex:none}
+#flipCamera{min-width:112px;min-height:44px;background:rgba(255,255,255,.64);color:#2b4350;border-color:rgba(104,130,145,.24)}
+#mobilePanelToggle{display:none}
+@media (min-width:721px) and (max-width:1000px){
+ main{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:100%;padding:10px;gap:10px}
+ article{height:100%;min-height:0}
+ aside{height:100%;min-height:0;max-height:none;flex:none;padding:16px 15px 26px}
+}
+@media (max-width:720px){
+ body{height:100dvh;min-height:0;overflow:hidden}
+ header{position:relative;z-index:20;display:flex;flex-wrap:wrap;align-content:center;gap:7px 9px;padding:7px 10px;min-height:58px}
+ .brand{gap:6px;min-width:0}
+ .brand img{width:96px}
+ .brand strong{display:none}
+ .camera-actions{margin-left:auto;gap:6px}
+ #camera,#flipCamera{min-height:40px;padding:7px 10px;font-size:12px}
+ #camera{min-width:94px}
+ #flipCamera{min-width:100px}
+ .regions{order:3;flex:1 0 100%;width:100%;max-width:100%;min-width:0;overflow-x:auto;justify-content:space-between;border-radius:12px}
+ .regions button{flex:1 0 auto;min-width:0;padding:7px 8px;font-size:11px;gap:4px}
+ .regions svg{display:none}
+ main{position:relative;display:block;flex:1;min-height:0;height:auto;padding:0;overflow:hidden}
+ article{position:absolute;inset:0;width:100%;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none}
+ aside{position:absolute;z-index:15;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;height:min(62dvh,520px);max-height:calc(100dvh - 126px);min-height:0;flex:none;overflow:auto;overscroll-behavior:contain;transform:translateY(calc(100% - 56px));transition:transform .22s ease;padding:8px 14px max(12px,env(safe-area-inset-bottom));border:1px solid rgba(255,255,255,.75);border-radius:20px;background:rgba(242,248,251,.88);box-shadow:0 14px 42px rgba(22,42,55,.20);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%)}
+ aside.controlsOpen{transform:translateY(0)}
+ aside .title,#mobilePanelToggle{position:sticky;top:0;z-index:2;display:flex;width:100%;justify-content:flex-start;min-height:44px;margin:0 0 4px;padding:0 8px;border:0;border-radius:12px;background:rgba(242,248,251,.95);color:#2b4350;text-align:left;font-size:14px}
+ #mobilePanelToggle:after{content:"⌃";margin-left:auto;color:#96703e;font-size:18px;transition:transform .2s}
+ aside.controlsOpen #mobilePanelToggle:after{transform:rotate(180deg)}
+ aside details{margin-top:12px;padding-top:12px}
+ aside .title svg{display:none}
+ #clinicDock{top:108px!important;right:8px!important;bottom:auto!important;left:auto!important;max-width:calc(100vw - 16px)!important;padding:5px 7px;border:1px solid rgba(255,255,255,.64);border-radius:14px;background:rgba(244,249,251,.70);backdrop-filter:blur(16px)}
+ #clinicDock span{font-size:11px}
+ #clinicDock button{min-height:36px;padding:6px 9px;font-size:11px}
+ footer{top:8px;left:10px;font-size:10px}
+ #tip{top:34px;left:10px}
+ section{bottom:max(66px,calc(env(safe-area-inset-bottom) + 58px));max-width:calc(100% - 20px)}
+ section button{min-height:36px}
+ #state{bottom:max(68px,calc(env(safe-area-inset-bottom) + 60px));max-width:calc(100% - 24px)}
+ #busyScreen{z-index:10000}
+}
+@media (max-width:390px){
+ .brand img{width:86px}
+ .camera-actions{gap:4px}
+ #camera,#flipCamera{padding:6px 8px;font-size:11px}
+ .regions button{padding:7px 5px;font-size:10px}
+}
+@media (max-height:520px) and (orientation:landscape) and (max-width:900px){
+ header{flex-wrap:nowrap;min-height:48px;padding:5px 8px}
+ .regions{order:0;flex:1;width:auto}
+ main{display:block}
+ aside{height:74dvh;max-height:calc(100dvh - 60px);transform:translateY(calc(100% - 48px))}
+}
