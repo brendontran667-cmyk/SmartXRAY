@@ -1,4 +1,4 @@
-import {Vector3,Matrix4,Quaternion} from 'three'
+import {Vector3,Vector4,Matrix4,Quaternion} from 'three'
 import {inFrame} from './stabilizer.js'
 const storageKey='smartxray-torso-v1'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
@@ -81,7 +81,7 @@ export function fitMatrix([a,b,c,d],v,body=0){
  const origin=top.addScaledVector(y,-113*height*v.height/100).addScaledVector(z,4*width*v.depth/100)
  origin.x+=v.dx*span/100;origin.y-=v.dy*length/100
  origin.z=0
- const matrix=new Matrix4().makeBasis(horizontal.multiplyScalar(-width*v.width/100),y.multiplyScalar(height*v.height/100),z.multiplyScalar(width*v.depth/100))
+ const matrix=new Matrix4().makeBasis(horizontal.multiplyScalar(-width*v.width/100),y.multiplyScalar(height*v.height/100),z.multiplyScalar(width*v.depth/100*(body?.92:1)))
  return {matrix:matrix.setPosition(origin),span,length,shape,offset:{x:v.dx*span/100,y:-v.dy*length/100}}
 }
 
@@ -98,7 +98,7 @@ function spineCurve({shoulders,pelvis,ratio=1},matrix,ears){
   // Screen offset only. Detector depth is too noisy to place the neck.
   const d=new Vector3(ears.x-rest.x,ears.y-rest.y,0),e=matrix.elements
   const along=k=>(d.x*e[k]+d.y*e[k+1])/(e[k]**2+e[k+1]**2+e[k+2]**2)
-  neck.set(clamp(along(0),-70,70),clamp(along(4),-40,85),clamp(along(8),-70,70))
+  neck.set(clamp(along(0),-70,70),clamp(along(4),-40,85),clamp(along(8),-25,25))
  }
  return {bend,neck}
 }
@@ -106,22 +106,28 @@ function spineCurve({shoulders,pelvis,ratio=1},matrix,ears){
 // Offsets per unit of lateral distance in the atlas.
 export function torsoWarp(){
  const shoulders=new Vector3(),pelvis=new Vector3(),bend=new Vector3(),neck=new Vector3()
+ const liftL=new Vector4(),liftR=new Vector4(),wide=new Vector3(SHOULDER_OUT,SHOULDER_OUT,0)
  let initialized=false
  const materials=[]
  return {
   set neckGirth(v){for(const m of materials)m.uniforms.neckGirth.value=v},
+  // Measured shoulder height and breadth, in atlas mm.
+  set shoulder({l,r}){liftL.fromArray(l.lift);liftR.fromArray(r.lift);wide.set(l.out,r.out,0)},
   attach(mesh,girdle=''){
    if(mesh.userData.torsoWarpActive)return
    const source=mesh.material,m=source.clone(),active={value:1}
    mesh.userData.torsoWarpActive=active
-   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},torsoWarpActive:active}
-   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck;uniform float torsoWarpActive,neckGirth;
+   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},liftL:{value:liftL},liftR:{value:liftR},wide:{value:wide},torsoWarpActive:active}
+   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck,wide;uniform vec4 liftL,liftR;uniform float torsoWarpActive,neckGirth;
    vec3 torsoShift(vec3 p){
     vec3 k=mix(pelvis,shoulders,smoothstep(-410.,113.,p.y))*(1.-smoothstep(125.,242.,p.y));
     // Turn the slice instead of shearing it, so that nothing flattens.
     vec3 d=p.x*k;d.x-=p.z*k.z;
-    ${girdle?`d.x-=(p.y-${girdle==='pelvis'?'(-410.)':'113.'})*k.y;${girdle==='shoulder'?`d.x+=p.x*${(SHOULDER_OUT/172).toFixed(4)};`:''}`:`
-    d.x+=p.x*(neckGirth-1.)*smoothstep(150.,200.,p.y)*(1.-smoothstep(60.,130.,abs(p.x)));
+    ${girdle==='shoulder'||girdle==='pelvis'?`d.x-=(p.y-${girdle==='pelvis'?'(-410.)':'113.'})*k.y;${girdle==='shoulder'?`d.x+=p.x*(p.x>0.?wide.x:wide.y)/172.;d.y+=(p.x>0.?liftL.w:liftR.w)*smoothstep(12.,125.,abs(p.x));`:''}`:`
+    ${girdle==='ridge'?`vec4 up=p.x>0.?liftL:liftR;float far=abs(p.x);
+    d.y+=(far<85.?mix(up.x*smoothstep(42.,68.,far),up.y,clamp((far-65.)/20.,0.,1.)):mix(mix(up.y,up.z,clamp((far-85.)/30.,0.,1.)),up.w,clamp((far-115.)/30.,0.,1.)))*smoothstep(20.,110.,p.y)*(1.-smoothstep(190.,240.,p.y));
+    d.x+=p.x*(p.x>0.?wide.x:wide.y)/172.*smoothstep(80.,130.,far);`:''}
+    d.x+=p.x*(neckGirth-1.)*${girdle==='ridge'?'.35*':''}smoothstep(150.,200.,p.y)*(1.-smoothstep(60.,130.,abs(p.x)));
     float t=clamp((p.y+410.)/523.,0.,1.),u=clamp(p.y/${C1}.,0.,1.1);
     float near=1.-smoothstep(60.,150.,abs(p.x));
     d.x+=near*(523.*(spineBend.y*(t*t*t-2.*t*t+t)+spineBend.x*(t*t*t-t*t))+spineBend.y*min(p.y+410.,0.)+spineBend.x*max(p.y-113.,0.));

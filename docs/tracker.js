@@ -1,5 +1,5 @@
 // Classic worker because the MediaPipe WASM loader uses importScripts.
-importScripts('./outline.js?v=1')
+importScripts('./outline.js?v=2')
 let detector
 onmessage=async ({data:{kind,image,time,delegate,model}})=>{
  try{

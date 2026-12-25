@@ -77,6 +77,8 @@ const crossing={cuff:'arm',pecs:'arm',glute:'thigh'}
 // Only the tendon follows the arm. The chest wall lies beside the resting humerus,
 // so weighting by distance would drag the whole muscle along when the arm is raised.
 const tendon=x=>T.MathUtils.smoothstep(Math.abs(x),140,185)
+// The muscles on the shoulder blade stay on it; only their insertions turn with the arm.
+const insertion=x=>T.MathUtils.smoothstep(Math.abs(x),135,178)
 // The source groups both sides of these parts together. Closer views need them apart.
 function partKey(set,name){
  const side=name.match(/\.([lr])$/)?.[0]||''
@@ -373,7 +375,10 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
     parent=segment?.spin||parent
     if(!segment)return null
     const girth=sizing?.girth[key]||1
-    poses.set(key+'.'+side,segment.place(T.MathUtils.clamp(girth**.4,.88,1.15)))
+    // Never thicker than the muscles around them, and a little behind, or joints show through.
+    const bones=segment.place(Math.min(girth,T.MathUtils.clamp(girth**.4,.88,1.15)))
+    bones.elements[14]-=6*unit
+    poses.set(key+'.'+side,bones)
     return segment.place(girth)
    })
    if(!frames.some(Boolean))continue
@@ -388,7 +393,13 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
    const trunk=chain[0]===trunks.chain&&trunks[side]
    if(trunk)matrices[19].copy(local).multiply(trunk)
    else if(partial==='local'||!frames[0])matrices[19].copy(local).multiply(frames.find(Boolean))
+   else if(chain[0]==='arm'&&partial!=='local'&&sizing){
+    const {out,lift}=sizing.shoulder[side]
+    matrices[19].makeTranslation(side==='r'?-out:out,.85*lift[3],0)
+   }
    const skin={rest,matrices,side}
+   // The chest muscle keeps its origin on the breastbone while the shoulder rises.
+   if(chain[0]==='arm')warps.set('pecs.'+side,{rest,side,matrices:cache['pecs.'+side]=matrices.map((m,i)=>i===19&&partial!=='local'?new M():m)})
    frames.forEach((m,i)=>{if(m)warps.set(chain[i]+'.'+side,skin)})
   }
   return {poses,warps}
@@ -471,7 +482,7 @@ export function wholeBody(head,torso,material,update,warp){
   mesh.onBeforeRender=()=>{mesh.material.uniforms.sideFade.value=1}
   group.add(mesh)
   const copy=mesh.clone()
-  if(['core','chest','girdle','sternum','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle'?'shoulder':['hip','sacrum'].includes(key)?'pelvis':'')
+  if(['core','chest','girdle','sternum','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle'?'shoulder':['trap','back'].includes(key)?'ridge':['hip','sacrum'].includes(key)?'pelvis':'')
   copy.geometry=light
   mesh.scanGeometry=light
   copy.matrixAutoUpdate=false;copy.visible=false
@@ -570,7 +581,10 @@ export function wholeBody(head,torso,material,update,warp){
    }
   }
   if(root&&partial!=='hand')sizing?.centre(points,settings.index===0)
-  if(root&&partial!=='hand')for(const i of [11,12])if(points[i])points[i].addScaledVector(new V().setFromMatrixColumn(root,0),i===11?SHOULDER_OUT:-SHOULDER_OUT)
+  if(root&&partial!=='hand')for(const [i,side] of [[11,'l'],[12,'r']])if(points[i]){
+   const {out,lift}=partial!=='local'&&sizing?.shoulder[side]||{out:SHOULDER_OUT,lift:[0,0,0,0]}
+   points[i].addScaledVector(new V().setFromMatrixColumn(root,0),i===11?out:-out).addScaledVector(new V().setFromMatrixColumn(root,1),.85*lift[3])
+  }
   const project=p=>{const v=point(p);v.x+=offset?.x||0;v.y+=offset?.y||0;return v}
   const face=root&&details&&faceFit(details.face,project,points)
   const hands=root&&details?matchHands(details.hands,project,points):{}
@@ -608,7 +622,7 @@ export function wholeBody(head,torso,material,update,warp){
    if(partial==='local'&&side&&!joints[segment]&&!trunk)valid=false
    if(partial==='upper'&&key==='hip'||partial==='lower'&&key==='neck')valid=false
    const soft=segment!==key&&!!side&&!!joints[segment]
-   const limbSkin=partial!=='hand'&&soft?rig.warps.get(zone):null
+   const limbSkin=partial!=='hand'&&soft?key==='pecs'&&rig.warps.get('pecs.'+side)||rig.warps.get(zone):null
    const transform=partial==='hand'?(handData?.side===side?root:null):joints[segment]&&side?rig.poses.get(zone)||(crossing[key]&&partial!=='local'?root:null):['head','brain','face'].includes(key)?headPose:trunk||root
    const tracked=!!(valid&&transform)
    m.material.uniforms.sideFade.value=sideFade(fade,segment,side)
@@ -635,7 +649,7 @@ export function wholeBody(head,torso,material,update,warp){
     }else if(partial!=='hand')m.geometry.setDrawRange(single?picked.offset:0,single?picked.small:Infinity)
    }
    if(partial==='hand'&&key==='handM'&&!skin)m.visible=false
-   if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,key==='pecs'?tendon:partial==='hand'&&key==='wrist');m.material.depthWrite=base.material.depthWrite}
+   if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,key==='pecs'?tendon:key==='cuff'?insertion:partial==='hand'&&key==='wrist');m.material.depthWrite=base.material.depthWrite}
    if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
   // Vessels and nerves of the trunk have no mesh of their own to take a pose from.

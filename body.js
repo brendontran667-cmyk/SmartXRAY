@@ -1,7 +1,7 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
 import {earCentre,trunkGlide,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
-import {bodySizing} from './sizing.js'
+import {bodySizing,upright} from './sizing.js'
 import {inFrame} from './stabilizer.js'
 import * as T from 'three'
 const parts=['Lồng ngực','Tim và mạch lớn','Phổi và khí quản','Gan và túi mật','Dạ dày','Tụy','Lá lách','Cơ hoành','Đai vai','Cột sống và đĩa đệm','Sụn sườn','Mạch thận','Tá tràng và hỗng tràng','Đại tràng và ruột thừa','Thận và niệu quản','Cơ gian sườn','Cơ ngực','Cơ thẳng bụng','Ống mật và ống tụy']
@@ -91,12 +91,19 @@ export function bodyViewer(material,update,head){
  ar.add(pose)
  pose.matrixAutoUpdate=false
  const fit=torsoFit(),sizing=bodySizing(),glide=trunkGlide(),trunk={age:0}
+ let good=null,goodAge=0
  function track(result,cam,point,r,dt,net){
   let lm=result?.landmarks?.[0]
   const ids=[11,12,23,24]
+  // Legs may well be higher than the shoulders, so their views accept any position.
+  if(lm&&!/đùi|gối|chân|chi dưới/i.test(window.smartXrayRegionLabel||'')){
+   goodAge+=dt
+   if(upright(lm,point)){good=lm;goodAge=0}
+   else lm=goodAge<700?good:null
+  }
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
   sizing.update(lm,point,result?.outline,dt)
-  warp.neckGirth=sizing.girth.neck
+  warp.neckGirth=sizing.girth.neck;warp.shoulder=sizing.shoulder
   lm=sizing.settle(lm,point,dt)
   trunk.age+=dt
   const solution=!result?.localRegion&&complete&&fitMatrix(ids.map(i=>point(lm[i])),fit.values(),sizing.unit)||partialFit(lm,point,fit.values(),full,window.smartXrayRegionLabel||'',!!result?.localRegion,pose.userData.pair,sizing.unit,trunk)

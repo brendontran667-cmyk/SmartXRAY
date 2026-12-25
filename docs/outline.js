@@ -42,6 +42,32 @@ function outline(mask,w,h,lm){
    if(widths.length>2)neck=Math.min(...widths)/w
   }
  }
- return {limbs,neck}
+ // Upper edge of the body column by column, starting from the line between the shoulders,
+ // and how far the body reaches outside each shoulder joint a little below it.
+ let top=null
+ const edge={}
+ if([11,12].every(i=>seen(lm[i]))){
+  const [p,q]=lm[11].x<lm[12].x?[lm[11],lm[12]]:[lm[12],lm[11]],span=(q.x-p.x)*w
+  if(span>24){
+   top=Array.from({length:48},(_,c)=>{
+    const x=(c+.5)/48*w,t=Math.max(0,Math.min(1,(x/w-p.x)/(q.x-p.x))),start=Math.round((p.y+(q.y-p.y)*t)*h)
+    let y=start
+    if(inside(x,y)){while(y>=0&&start-y<span&&inside(x,y))y--;return y<0||start-y>=span?null:(y+1)/h}
+    while(y<h&&y-start<.3*span&&!inside(x,y))y++
+    return inside(x,y)?y/h:null
+   })
+   for(const [i,side] of [[11,'l'],[12,'r']]){
+    const s=lm[i],out=s.x===p.x?-1:1,list=[]
+    for(const t of [.1,.15,.2]){
+     const y=s.y*h+t*span
+     if(!inside(s.x*w,y))continue
+     const d=reach(s.x*w,y,out,0,.45*span)
+     if(d!==null)list.push(d)
+    }
+    if(list.length===3)edge[side]=middle(list)/w
+   }
+  }
+ }
+ return {limbs,neck,top,edge}
 }
 if(typeof module!=='undefined')module.exports=outline

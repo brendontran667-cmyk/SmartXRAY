@@ -7,6 +7,9 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 export const LENGTH={arm:287,fore:248,thigh:428,leg:363}
 const WIDTH={arm:82,fore:88,thigh:155,leg:99},NECK=104
 const JOINTS={arm:[11,13],fore:[13,15],thigh:[23,25],leg:[25,27]}
+// Atlas height of the trapezius ridge and acromion at these distances from the midline.
+const KNOTS=[65,85,115,145],RIDGE=[186,169,157,155],SKIN=6
+const resting=()=>({l:{lift:[2,8,10,8],out:9},r:{lift:[2,8,10,8],out:9}})
 const usual={arm:1,fore:1,thigh:1,leg:1,neck:1}
 // How far a left-right pair is turned towards profile, 0 to 1, from detected depth.
 function turned(a,b){
@@ -48,9 +51,18 @@ export function settle(lm,point,unit,memory,dt=0){
  }
  return out
 }
+// With the head out of the picture the detector sometimes finds a small body standing on
+// its head, for example on an arm. Shoulders under the hips or a head under the
+// shoulders cannot be right for somebody sitting or standing at the camera.
+export function upright(lm,point){
+ const mid=(i,j)=>[i,j].every(k=>lm?.[k]?.visibility>.5)?point(lm[i]).lerp(point(lm[j]),.5).setZ(0):null
+ const shoulders=mid(11,12),hips=mid(23,24),ears=mid(7,8)
+ const falls=(top,base)=>{if(!top||!base)return false;const d=top.sub(base);return d.y<-.35*d.length()}
+ return !falls(shoulders?.clone(),hips)&&!falls(ears,shoulders)
+}
 export function bodySizing(){
- let facing={},unit=0,quiet=0,girth,count,shift,target,last=null
- function reset(){facing={};unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null}
+ let shoulder=resting(),facing={},unit=0,quiet=0,waited=0,girth,count,shift,target,last=null
+ function reset(){shoulder=resting();facing={};unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null}
  reset()
  function measure(lm,point){
   const at=i=>lm?.[i]?.visibility>.5&&inFrame(lm[i])?point(lm[i]).setZ(0):null
@@ -66,8 +78,42 @@ export function bodySizing(){
   if(!best.length)best=top(spare)
   return best.length?best.reduce((s,v)=>s+v,0)/best.length:0
  }
+ // Everybody carries the shoulders at a different height, and lifts them with the arms.
+ // The edge of the body shows where they are; the detected joint alone sits too low.
+ function shoulders(lm,point,outline,dt){
+  const a=point(lm[11]).setZ(0),b=point(lm[12]).setZ(0),across=a.clone().sub(b),flat=across.length()
+  if(flat<.62*344*unit)return
+  const mid=a.clone().lerp(b,.5),up=new Vector3(-across.y,across.x,0).divideScalar(flat)
+  if(up.y<0)up.negate()
+  if(up.y<.8)return
+  const origin=point({x:0,y:0,z:0}).x,width=point({x:1,y:0,z:0}).x-origin
+  for(const [side,own,elbow] of [['l',a,13],['r',b,14]]){
+   const s=shoulder[side],step=own.clone().sub(mid).divideScalar(172/1.08)
+   const goal=KNOTS.map((k,i)=>{
+    const at=mid.clone().addScaledVector(step,k),c=(at.x-origin)/width*48-.5,j=Math.floor(c),p=outline.top[j],q=outline.top[j+1]
+    if(p==null||q==null)return null
+    const y=point({x:0,y:p+(q-p)*(c-j),z:0}).y
+    return 113+(y-at.y)*up.y/unit-SKIN-(i<2?6:0)-RIDGE[i]
+   })
+   // Next to the neck or a raised arm there is no edge above the shoulder to measure.
+   for(let i=2;i>=0;i--)goal[i]??=goal[i+1]
+   goal[3]??=goal[2]
+   if(goal.every(v=>v!==null&&v>-30)){
+    // Long hair, a collar or the neck itself is not muscle.
+    goal[2]=Math.min(goal[2],goal[3]+20);goal[1]=Math.min(goal[1],goal[2]+15);goal[0]=Math.min(goal[0],goal[1])
+    goal.forEach((v,i)=>{s.lift[i]+=(clamp(v,-15,42)-s.lift[i])*(1-Math.exp(-dt/300))})
+   }
+   const e=lm[elbow],d=e?.visibility>.5?point(e).setZ(0).sub(own):null
+   // Only beside a hanging arm is the outermost edge the deltoid.
+   if(outline.edge[side]!=null&&d&&d.y<-.75*d.length()&&d.length()>60*unit){
+    const wide=outline.edge[side]*Math.abs(width)/unit-5-24-45*girth.arm
+    s.out+=(clamp(wide,-20,26)-s.out)*(1-Math.exp(-dt/700))
+   }
+  }
+ }
  return {
   reset,
+  get shoulder(){return shoulder},
   get unit(){return unit},
   get girth(){return girth},
   shift:key=>shift[key],
@@ -81,8 +127,12 @@ export function bodySizing(){
    const pair=[11,12].map(i=>lm[i]?.visibility>.5?point(lm[i]):null)
    const away=pair[0]&&pair[1]?clamp((turned(...pair)-.45)/.35,0,1):0
    unit=unit?unit*Math.exp((Math.log(now/unit))*(1-Math.exp(-dt/(now>unit?350:1100+6900*away)))):now
+   waited+=dt
    if(outline&&outline!==last){
     last=outline
+    // Outlines come once per detection, not once per picture.
+    if(outline.top&&away<.2&&pair[0]&&pair[1]&&[11,12].every(i=>inFrame(lm[i],0)))shoulders(lm,point,outline,Math.min(waited,300))
+    waited=0
     const width=Math.abs(point({x:0,y:0,z:0}).x-point({x:1,y:0,z:0}).x)
     const learn=(key,value)=>{
      if(!(value>.55&&value<1.8))return

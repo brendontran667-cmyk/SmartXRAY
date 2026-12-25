@@ -181,3 +181,9 @@ Khi người dùng đứng nghiêng, hai vai (hoặc hai hông) gần như chồ
 settle trong sizing.js kéo hai khớp lại gần nhau khi gần nghiêng hẳn, vì lúc đó bộ nhận diện chỉ đoán vị trí từng bên. farSide trong full.js làm mờ vai, tay và chân ở phía bị thân che. Tay hoặc chân đưa ra khỏi thân vẫn hiện rõ, và khi chọn riêng một bên thì bên đó không bị mờ. Kiểm tra bằng node fit-test.mjs.
 
 Khi hai hông nằm trong khung hình, cột sống đi theo đường nối giữa hai vai và giữa hai hông. Khi hông ra khỏi khung, hướng cuối cùng được nhớ thêm vài giây. sizing.js nhớ bên nào đang ở phía trước để mô hình không quay ngược khi bộ nhận diện nhầm trước sau trong chốc lát. trunkGlide trong torso.js biến các thay đổi đột ngột của phép khớp thành một chuyển động ngắn, còn chuyển động bình thường không bị trễ.
+
+## Vai theo đường viền cơ thể
+
+Khớp vai do bộ nhận diện trả về thường thấp hơn vai thật. docs/outline.js đọc mép trên của cơ thể và mép ngoài của vai từ mặt nạ người. sizing.js đổi chúng thành độ nâng tại bốn vị trí từ cổ ra mỏm cùng vai và bề rộng của từng vai, rồi torso.js nâng xương đòn, xương bả vai và cơ thang theo. Số đo chỉ được học khi người dùng quay mặt về camera và được giữ lại khi xoay ngang. Tóc dài, cổ áo hoặc áo rộng có thể làm số đo sai.
+
+Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu bám vào xương cánh tay quay theo tay. upright trong sizing.js loại bỏ kết quả có vai thấp hơn hông hoặc đầu thấp hơn vai, giữ tư thế đúng gần nhất tối đa 0,7 giây rồi ẩn mô hình. Các vùng chân không áp dụng điều kiện này. Kiểm tra bằng node outline-test.mjs.
