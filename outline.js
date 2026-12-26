@@ -48,6 +48,8 @@ export function outline(mask,w,h,lm){
  const edge={}
  if([11,12].every(i=>seen(lm[i]))){
   const [p,q]=lm[11].x<lm[12].x?[lm[11],lm[12]]:[lm[12],lm[11]],span=(q.x-p.x)*w
+  // Turned to the side the shoulders look narrow, but the trunk keeps its length.
+  const size=Math.max(span,[23,24].every(i=>seen(lm[i]))?.66*Math.hypot((lm[11].x+lm[12].x-lm[23].x-lm[24].x)/2*w,(lm[11].y+lm[12].y-lm[23].y-lm[24].y)/2*h):0)
   if(span>24){
    top=Array.from({length:48},(_,c)=>{
     const x=(c+.5)/48*w,t=Math.max(0,Math.min(1,(x/w-p.x)/(q.x-p.x))),start=Math.round((p.y+(q.y-p.y)*t)*h)
@@ -59,9 +61,9 @@ export function outline(mask,w,h,lm){
    for(const [i,side] of [[11,'l'],[12,'r']]){
     const s=lm[i],out=s.x===p.x?-1:1,list=[]
     for(const t of [.1,.15,.2]){
-     const y=s.y*h+t*span
+     const y=s.y*h+t*size
      if(!inside(s.x*w,y))continue
-     const d=reach(s.x*w,y,out,0,.45*span)
+     const d=reach(s.x*w,y,out,0,.45*size)
      if(d!==null)list.push(d)
     }
     if(list.length===3)edge[side]=middle(list)/w

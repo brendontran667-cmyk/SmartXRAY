@@ -9,7 +9,7 @@ const WIDTH={arm:82,fore:88,thigh:155,leg:99},NECK=104
 const JOINTS={arm:[11,13],fore:[13,15],thigh:[23,25],leg:[25,27]}
 // Atlas height of the trapezius ridge and acromion at these distances from the midline.
 const KNOTS=[65,85,115,145],RIDGE=[186,169,157,155],SKIN=6
-const resting=()=>({l:{lift:[2,8,10,8],out:9},r:{lift:[2,8,10,8],out:9}})
+const resting=()=>({l:{lift:[2,8,10,8],out:9,push:0},r:{lift:[2,8,10,8],out:9,push:0}})
 const usual={arm:1,fore:1,thigh:1,leg:1,neck:1}
 // How far a left-right pair is turned towards profile, 0 to 1, from detected depth.
 function turned(a,b){
@@ -107,8 +107,24 @@ export function bodySizing(){
    // Only beside a hanging arm is the outermost edge the deltoid.
    if(outline.edge[side]!=null&&d&&d.y<-.75*d.length()&&d.length()>60*unit){
     const wide=outline.edge[side]*Math.abs(width)/unit-5-24-45*girth.arm
-    s.out+=(clamp(wide,-20,26)-s.out)*(1-Math.exp(-dt/700))
+    s.out+=(clamp(wide,-28,26)-s.out)*(1-Math.exp(-dt/700))
    }
+  }
+ }
+ // Turned halfway, the breadth measured from the front points away from the camera, but the
+ // near deltoid is as round as before. The edge of the body still shows where it is.
+ function near(lm,point,outline,dt){
+  const a=point(lm[11]),b=point(lm[12]),flat=Math.hypot(a.x-b.x,a.y-b.y),cos=clamp(flat/(344*unit),0,1)
+  const width=Math.abs(point({x:1,y:0,z:0}).x-point({x:0,y:0,z:0}).x)
+  for(const [side,own,other,elbow] of [['l',a,b,13],['r',b,a,14]]){
+   const s=shoulder[side],e=lm[elbow],d=e?.visibility>.5?point(e).setZ(0).sub(own.clone().setZ(0)):null
+   let goal=0
+   if(cos>.25&&cos<.9&&own.z>other.z&&outline.edge[side]!=null&&d&&d.y<-.75*d.length()&&d.length()>60*unit){
+    const wide=outline.edge[side]*width/unit-5-24-45*girth.arm
+    // From the side the deltoid is narrower than from the front.
+    if(wide<70)goal=Math.sign(own.x-other.x)*clamp(wide+25*(1-cos)-s.out*cos,-15,40)
+   }
+   s.push+=(goal-s.push)*(1-Math.exp(-dt/150))
   }
  }
  return {
@@ -132,6 +148,7 @@ export function bodySizing(){
     last=outline
     // Outlines come once per detection, not once per picture.
     if(outline.top&&away<.2&&pair[0]&&pair[1]&&[11,12].every(i=>inFrame(lm[i],0)))shoulders(lm,point,outline,Math.min(waited,300))
+    if(outline.edge&&pair[0]&&pair[1])near(lm,point,outline,Math.min(waited,300))
     waited=0
     const width=Math.abs(point({x:0,y:0,z:0}).x-point({x:1,y:0,z:0}).x)
     const learn=(key,value)=>{

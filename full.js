@@ -303,7 +303,10 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
   const origin=rest(a),axis=rest(b).sub(origin).applyMatrix4(base),dest=to.clone().sub(from)
   // A bone keeps its length. What is missing on screen points towards or away from the camera.
   const full=.97*unit*axis.length(),flat=Math.hypot(dest.x,dest.y)
-  const depth=Math.sqrt(Math.max(0,full*full-flat*flat)),lean=T.MathUtils.clamp(dest.z/(.2*full),-1,1)
+  // People's limbs differ from the atlas by several percent. Reading that as a tilt would
+  // turn a hanging arm by 25 degrees, so only a clear shortening counts.
+  const tilted=1-T.MathUtils.smoothstep(flat/full,.8,.95)
+  const depth=tilted*Math.sqrt(Math.max(0,full*full-flat*flat)),lean=T.MathUtils.clamp(dest.z/(.2*full),-1,1)
   dest.z=depth*lean
   const length=unit*axis.length(),target=dest.length()
   if(length<1e-5||target<2||!Number.isFinite(target/length))return null
@@ -395,8 +398,9 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
    if(trunk)matrices[19].copy(local).multiply(trunk)
    else if(partial==='local'||!frames[0])matrices[19].copy(local).multiply(frames.find(Boolean))
    else if(chain[0]==='arm'&&partial!=='local'&&sizing){
-    const {out,lift}=sizing.shoulder[side]
-    matrices[19].makeTranslation(side==='r'?-out:out,.85*lift[3],0)
+    const {out,lift,push}=sizing.shoulder[side]
+    const aside=new T.Vector3(push*unit,0,0).applyMatrix4(local.clone().setPosition(0,0,0))
+    matrices[19].makeTranslation((side==='r'?-out:out)+aside.x,.85*lift[3]+aside.y,aside.z)
    }
    const skin={rest,matrices,side}
    // The chest muscle keeps its origin on the breastbone while the shoulder rises.
@@ -414,13 +418,22 @@ export function farSide(root,points,unit){
  const fade={l:{trunk:1,arm:1,thigh:1},r:{trunk:1,arm:1,thigh:1}}
  if(!root||!unit)return fade
  const x=new V().setFromMatrixColumn(root,0),turn=x.z/x.length()
- const far=turn>0?'r':'l',o=far==='r'?1:0,hidden=T.MathUtils.smoothstep(Math.abs(turn),.55,.85)
- if(!hidden)return fade
- fade[far].trunk=1-.9*hidden
+ const angle=Math.abs(turn),far=turn>0?'r':'l',o=far==='r'?1:0
+ // The far half of the chest stays in sight much longer than the arm behind it.
+ fade[far].trunk=1-.9*T.MathUtils.smoothstep(angle,.85,.98)
  for(const [key,a,b] of [['arm',11,13],['thigh',23,25]]){
   // A limb held clear of the near one is in plain view.
   const middle=k=>points[a+k]&&points[b+k]?points[a+k].clone().lerp(points[b+k],.7).setZ(0):null
-  const p=middle(o),q=middle(1-o),clear=p&&q?T.MathUtils.smoothstep(p.distanceTo(q)/unit,90,170):0
+  const p=middle(o),q=middle(1-o)
+  let hidden=T.MathUtils.smoothstep(angle,.55,.85),clear=p&&q?T.MathUtils.smoothstep(p.distanceTo(q)/unit,90,170):0
+  if(key==='arm'&&p){
+   // Outside the outline of the turned trunk, or above the shoulders.
+   const v=root.elements,axis=new V(v[4],v[5],0).normalize(),d=p.clone().sub(new V(v[12],v[13],0))
+   const height=d.dot(axis)/unit,aside=d.addScaledVector(axis,-d.dot(axis)).length()/unit
+   const trunk=Math.hypot(150*Math.sqrt(1-angle*angle),105*angle)
+   hidden=T.MathUtils.smoothstep(angle,.2,.45)
+   clear=Math.max(T.MathUtils.smoothstep(aside-trunk,-60,-25),T.MathUtils.smoothstep(height,90,150))
+  }
   fade[far][key]=1-.9*hidden*(1-clear)
  }
  return fade
@@ -604,7 +617,8 @@ export function wholeBody(head,torso,material,update,warp){
   }
   if(root&&partial!=='hand')sizing?.centre(points,settings.index===0)
   if(root&&partial!=='hand')for(const [i,side] of [[11,'l'],[12,'r']])if(points[i]){
-   const {out,lift}=partial!=='local'&&sizing?.shoulder[side]||{out:SHOULDER_OUT,lift:[0,0,0,0]}
+   const {out,lift,push=0}=partial!=='local'&&sizing?.shoulder[side]||{out:SHOULDER_OUT,lift:[0,0,0,0]}
+   points[i].x+=push*sizing?.unit||0
    points[i].addScaledVector(new V().setFromMatrixColumn(root,0),i===11?out:-out).addScaledVector(new V().setFromMatrixColumn(root,1),.85*lift[3])
   }
   const project=p=>{const v=point(p);v.x+=offset?.x||0;v.y+=offset?.y||0;return v}
@@ -647,7 +661,7 @@ export function wholeBody(head,torso,material,update,warp){
    const limbSkin=partial!=='hand'&&soft?key==='pecs'&&rig.warps.get('pecs.'+side)||rig.warps.get(zone):null
    const transform=partial==='hand'?(handData?.side===side?root:null):joints[segment]&&side?rig.poses.get(zone)||(crossing[key]&&partial!=='local'?root:null):['head','brain','face'].includes(key)?headPose:trunk||root
    const tracked=!!(valid&&transform)
-   m.material.uniforms.sideFade.value=sideFade(fade,segment,side)
+   m.material.uniforms.sideFade.value=sideFade(fade,['pecs','cuff'].includes(key)?key:segment,side)
    if(tracked){m.matrix.copy(limbSkin?root:transform);m.matrixWorldNeedsUpdate=true}
    m.visible=tracked&&base.visible
    if(key==='hand'){

@@ -100,6 +100,13 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
   const far=sideFade(farSide(pose.matrix,fit.map(p=>p&&point(p)),1),'girdle',sign>0?'l':'r'),near=sideFade(farSide(pose.matrix,[],1),'girdle',sign>0?'r':'l')
   assert.equal(near,1);assert(yaw<=30?far===1:yaw>=80?far<.2:true)
  }
+  // A hanging far arm shows beside the body in a slight turn and is hidden behind it in a deep one.
+ for(const [yaw,seen] of [[20,true],[60,false]]){
+  const c=Math.cos(yaw*Math.PI/180),n=Math.sin(yaw*Math.PI/180),root=new M().makeBasis(new V(-c,0,-n),new V(0,1,0),new V(-n,0,c)),points=[]
+  for(const [i,x,y] of [[11,172,113],[13,222,-169],[12,-172,113],[14,-222,-169]])points[i]=new V(x,y,0).applyMatrix4(root)
+  const {l,r}=farSide(root,points,1),hidden=Math.min(l.arm,r.arm)
+  assert(seen?hidden===1:hidden<.2,'far arm at '+yaw+': '+hidden)
+ }
  console.log('Turning to profile OK')
 }
 

@@ -39,5 +39,24 @@ const same=(x,y)=>[x,y]
  const {landmarks:lm}=fusion()(moved((x,y,i)=>[x,i===23||i===24?.985:y]),null,0,w,h)
  assert(lm[23].visibility<.5&&lm[11].visibility>.5)
 }
+{
+ // From the side, the arm that MoveNet sees better is the near one.
+ const join=fusion(),side=moved((x,y)=>[.5+(x-.5)*.3,y]).map((p,i)=>COCO[i]===15?{...p,score:.2}:p)
+ let lm
+ for(let t=0;t<1500;t+=100)lm=join(side,null,t,w,h).landmarks
+ assert(lm[12].z<lm[11].z,'the hidden left arm is behind')
+}
+{
+ // A lifted leg: thigh forward, shin down and back. The foot points forward, not at the floor.
+ const lifted=moved((x,y,i)=>i===23?[.8,.2]:i===25?[.6,.15]:i===27?[.42,.45]:[x,y])
+ const {landmarks:lm}=fusion()(lifted,null,0,w,h)
+ assert(lm[31].x<lm[27].x-.03&&lm[31].y<lm[27].y+.03)
+}
+{
+ // Both ankles on the same foot: the unsure one is dropped.
+ const twice=moved((x,y,i)=>i===26?[.9,.8]:i===25?[.6,.15]:i===27||i===28?[.42,.45]:[x,y]).map((p,i)=>COCO[i]===28?{...p,score:.4}:p)
+ const {landmarks:lm}=fusion()(twice,null,0,w,h)
+ assert(lm[27].visibility>.5&&lm[28].visibility===0)
+}
 assert.equal(fusion()(null,null,0,w,h).landmarks,null)
 assert.equal(fusion()(undefined,other(same),0,w,h).landmarks[11].x,.6)
