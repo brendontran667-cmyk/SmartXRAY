@@ -441,6 +441,8 @@ export function pick(x,y){
  if(!inside(x,y))return null
  const picture=paint(r,ar,net,cam,.5)
  if(!picture)return null
+ // In the X-ray look everything shows at once, so a cord must be hit more exactly there.
+ const reach=document.querySelector('#xray').classList.contains('on')?1.2:2.3
  const {w,h,order}=picture,R=4,cx=Math.floor(x/SCALE),cy=Math.floor((cam.top-y)/SCALE),pixels=new Uint8Array(4*(2*R+1)**2)
  const lines=[],faces=[]
  order.forEach((tile,row)=>{
@@ -451,7 +453,7 @@ export function pick(x,y){
    const k=4*(j*wide+i),t=things[pixels[k]+256*pixels[k+1]]
    if(!t?.name)continue
    const far=Math.hypot(x0+i-cx,y0+j-cy),z=pixels[k+2]+256*pixels[k+3],cord=t.layer>1&&t.layer<7
-   if(cord&&far<=2.3)lines.push([far,z,t])
+   if(cord&&far<=reach)lines.push([far,z,t])
    if(far<=R)faces.push([far+(tile==='solid'||t.layer===MUSCLE?0:.5),z,t])
   }
  })

@@ -39,6 +39,13 @@ assert(run('r.e',()=>4,{shake:3}).every(s=>!s));assert(names(run('r.e',()=>90,{s
  for(let t=0;t<4000;t+=83)said.push(f.step({'r.e':ramp(5,120)(t),'r.a':ramp(8,22)(t)},{},t)?.joint)
  assert.deepEqual([...new Set(said.filter(Boolean))],['e'])
 }
+// An arm hanging a little in front or behind says nothing. Raised, the movement is counted from where it began,
+// also when the plane becomes clear only on the way up.
+{
+ const f=follower(),said=[],sway=follower()
+ for(let t=0;t<4000;t+=83){const x=Math.min(90,15+t/20);said.push(f.step({[x<32?'l.f':'l.a']:x},{},t));assert.equal(sway.step({'l.f':22*Math.sin(t/400)},{},t),null)}
+ const first=said.find(Boolean);assert.equal(first.joint,'a');assert(first.degrees<=50)
+}
 // The arm: sideways and forwards by the plane it is raised in, kept when it comes down.
 {
  const planes={},R=Math.PI/180,read=(f,a)=>readings({at:{f:f*R,a:a*R},raised:Math.hypot(f,a)*R},true,planes,'x')
