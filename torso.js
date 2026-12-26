@@ -50,8 +50,12 @@ export function fitMatrix([a,b,c,d],v,body=0){
  // The trunk length says how wide the shoulders and hips should look when facing the
  // camera. Depth beyond the missing width is detector error and turns the chest too far.
  const unit=body||Math.hypot(a.x+b.x-c.x-d.x,a.y+b.y-c.y-d.y)/2/523
+ const tall=Math.hypot(a.x+b.x-c.x-d.x,a.y+b.y-c.y-d.y)/2/523
  for(const [p,q,width] of [[a,b,344],[c,d,196]]){
-  const flat=Math.hypot(p.x-q.x,p.y-q.y),limit=Math.sqrt(Math.max(0,((body?.97:1.05)*width*unit)**2-flat**2)),gap=p.z-q.z
+  // The size follows slowly when somebody steps back. The trunk already shows the new one,
+  // and a few percent of missing width is build, not a turn.
+  const size=body?Math.min(unit,tall*1.02):unit
+  const flat=Math.hypot(p.x-q.x,p.y-q.y),limit=Math.sqrt(Math.max(0,((body?.94:1.05)*width*size)**2-flat**2)),gap=p.z-q.z
   // With a known body size the missing width gives the angle. Detected depth lags behind
   // a turn, so it only tells which side is in front.
   const goal=body?limit*clamp(gap/(.3*width*unit),-1,1):clamp(gap,-limit,limit),cut=(gap-goal)/2
@@ -228,9 +232,17 @@ export function trunkGlide(){
 }
 
 // Nose tip to chin is about one and a half times the distance from the eyes to the nose.
-export function chinPoint(lm,point){
- if(!lm||![0,2,5].every(i=>lm[i]?.visibility>.5&&inFrame(lm[i])))return null
- const nose=point(lm[0]),eyes=point(lm[2]).lerp(point(lm[5]),.5)
+export function chinPoint(lm,point,unit=0){
+ const seen=i=>lm?.[i]?.visibility>.5&&inFrame(lm[i])
+ if(!seen(0))return null
+ const nose=point(lm[0])
+ if(!seen(2)||!seen(5)){
+  // Eyes above the picture: the chin is about 70 mm from the nose, towards the shoulders.
+  if(!unit||!seen(11)||!seen(12))return null
+  const down=point(lm[11]).lerp(point(lm[12]),.5).sub(nose).setZ(0)
+  return down.length()>90*unit?nose.addScaledVector(down.normalize(),70*unit):null
+ }
+ const eyes=point(lm[2]).lerp(point(lm[5]),.5)
  return nose.clone().addScaledVector(nose.clone().sub(eyes),1.5)
 }
 export function earCentre(lm,point){

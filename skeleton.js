@@ -9,6 +9,7 @@ const certainty=s=>s<.3?s/.6:Math.min(1,.5+(s-.3)*2.2)
 const blank=()=>({x:0,y:0,z:0,visibility:0})
 export function fusion(){
  const front=[0,0],feet={}
+ let hands=0,arms=0,before=0
  // time in ms; w and h give the picture its proportions.
  return function(points,other,time,w,h){
   if(!points)return other?{landmarks:other,agrees:true}:{landmarks:null,agrees:false}
@@ -34,10 +35,28 @@ export function fusion(){
   // Somebody in profile looks towards the side of the picture that the chest points at.
   const ahead=!agrees&&[0,11,12].every(seen)?out[0].x-(out[11].x+out[12].x)/2:0
   if(Math.abs(ahead)>.15*size&&far(out[11],out[12])<.6*size)front.fill(Math.sign(ahead))
+  // From the side the body hides the far arm, so MoveNet is less sure of it.
+  const inside=i=>out[i].x>.04&&out[i].x<.96&&out[i].y>.04&&out[i].y<.93
+  const lead=i=>inside(i)&&inside(i+1)?points[COCO.indexOf(i)].score-points[COCO.indexOf(i+1)].score:0
+  const gain=1-Math.exp(-Math.min(500,Math.max(0,time-before))/350);before=time
+  // Facing the camera the scores say nothing about depth.
+  const narrow=Math.min(far(out[11],out[12]),1.75*far(out[23],out[24]))<.6*size
+  hands+=((narrow?lead(15):0)-hands)*gain;arms+=((narrow?lead(13)+lead(15):0)-arms)*gain
+  const nearer=Math.abs(arms)>.25?arms:Math.abs(hands)>.15?hands:0
+  if(!agrees&&nearer&&narrow)front.fill(-Math.sign(nearer))
   for(const [k,[a,b]] of [[11,12],[23,24]].entries()){
    if(agrees){const d=out[a].z-out[b].z;front[k]=Math.abs(d)>.3*size?Math.sign(d):front[k];continue}
    const half=.25*size*(front[k]||front[1-k])
    out[a].z=half;out[b].z=-half
+  }
+  // With one foot out of the picture MoveNet puts both ankles on the other one.
+  if([25,26].every(i=>out[i].visibility>.3)&&[27,28].every(i=>out[i].visibility>.3)){
+   const shin=i=>far(out[i],out[i+2]),apart=far(out[25],out[26]),long=Math.max(shin(25),shin(26))
+   if(far(out[27],out[28])<.15*long){
+    if(apart>.5*long)out[points[15].score<points[16].score?27:28].visibility=0
+    // Both knees on the other leg as well: no shin is longer than its thigh by this much.
+    else if([23,24].every(i=>out[i].visibility>.3)&&long>1.05*Math.max(far(out[23],out[25]),far(out[24],out[26])))out[27].visibility=out[28].visibility=0
+   }
   }
   for(const s of [0,1]){
    // Mouth corners are only a hint for the head, so they need the face to agree.
@@ -48,13 +67,30 @@ export function fusion(){
    const toe=31+s,heel=29+s,leg=seen(knee)?Math.max(.6*size,far(out[knee],out[ankle])):size
    const own=other&&[ankle,toe,heel].every(i=>other[i]?.visibility>.4)&&far(out[ankle],other[ankle])<.2*leg
    if(own)feet[s]={time,toe:sub(other[toe],other[ankle],leg),heel:sub(other[heel],other[ankle],leg)}
-   // A foot out of MediaPipe's sight keeps its last direction, then points at the camera.
-   const kept=feet[s]&&time-feet[s].time<1500?feet[s]:resting(out,s)
+   // A foot out of MediaPipe's sight follows from the bend of the knee, keeps its last
+   // direction or points at the camera.
+   const lifted=bent(out,s),along=lifted&&own?lifted.toe.x*feet[s].toe.x+lifted.toe.y*feet[s].toe.y*aspect**2:0
+   const wrong=lifted&&own&&lifted.flat>.6&&along<.6*Math.hypot(lifted.toe.x,lifted.toe.y*aspect)*Math.hypot(feet[s].toe.x,feet[s].toe.y*aspect)
+   const kept=own&&!wrong?feet[s]:lifted||(feet[s]&&time-feet[s].time<1500?feet[s]:resting(out,s))
    out[toe]=add(out[ankle],kept.toe,leg,out[ankle].visibility*.95);out[heel]=add(out[ankle],kept.heel,leg,out[ankle].visibility*.95)
   }
   return {landmarks:out,agrees}
   function sub(p,q,k){return {x:(p.x-q.x)/k,y:(p.y-q.y)/k,z:(p.z-q.z)/k}}
   function add(p,d,k,visibility){return {x:p.x+d.x*k,y:p.y+d.y*k,z:p.z+d.z*k,visibility}}
+  // A knee only bends backwards, so the thigh shows which side of the shin is its front.
+  function bent(lm,s){
+   const [h,k,a]=[23,25,27].map(i=>lm[i+s])
+   if(!(h.visibility>.3&&k.visibility>.42))return null
+   const t=[k.x-h.x,(k.y-h.y)*aspect],u=[a.x-k.x,(a.y-k.y)*aspect],shin=Math.hypot(...u)
+   if(shin<.4*size)return null
+   u[0]/=shin;u[1]/=shin
+   const along=t[0]*u[0]+t[1]*u[1],n=[t[0]-along*u[0],t[1]-along*u[1]],side=Math.hypot(...n)
+   if(side<.35*size)return null
+   const flat=Math.min(1,side/(.75*size)),deep=-.4*Math.sqrt(1-flat*flat)
+   // A foot held in the air hangs down a little from the right angle.
+   const at=(front,down)=>({x:n[0]/side*front*flat+u[0]*down,y:(n[1]/side*front*flat+u[1]*down)/aspect})
+   return {flat,toe:{...at(.4,.2),z:deep},heel:{...at(-.12,.1),z:-.3*deep}}
+  }
   function resting(lm,s){
    // From behind, the person's left is on the left of the picture.
    const pair=[[23,24],[25,26],[27,28]].find(([a,b])=>seen(a)&&seen(b))

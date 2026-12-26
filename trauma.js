@@ -159,7 +159,8 @@ export function frameUI(points,hands,cam,root,trunks={}){
   const pair=[[11,12],[23,24]].map(p=>p.map(j=>points[j])).filter(p=>p.every(Boolean))
   const f=pair.length?Math.max(...pair.map(p=>use(...p))):0
   const at=y=>trunks.midline(y).applyMatrix4(root)
-  for(let y=-400;y<=320;y+=80)mask(at(y),at(y+100),1.08,f)
+  // Wide enough for the muscles of the back, or it cuts them into a strip.
+  for(let y=-400;y<=320;y+=80)mask(at(y),at(y+100),1.08,f,(y<120?205:130)*unit)
   note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng');note(at(-355),'Xương cùng')
  }else if(root){
   const [a,b,r,title,end]=anchors[i]
