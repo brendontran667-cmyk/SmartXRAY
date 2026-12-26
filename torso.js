@@ -265,6 +265,12 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
  for(const [i,j,width,y] of pairs){
   if(![i,j].every(k=>lm[k]?.visibility>.5&&inFrame(lm[k])))continue
   const a=point(lm[i]),b=point(lm[j])
+  // Shoulders or hips seen as one point are a body in profile, however little depth the
+  // detector reports. Only the side in front has to be known.
+  if(body&&(j===12||j===24)){
+   const gap=b.z-a.z,flat=Math.hypot(b.x-a.x,b.y-a.y),least=.65*width*body,front=Math.sign(gap)||Math.sign(memory.across?.z||0)
+   if(flat<.5*width*body&&Math.abs(gap)<least&&front){const mid=(a.z+b.z)/2;a.z=mid-front*least/2;b.z=mid+front*least/2}
+  }
   const axis=b.clone().sub(a),deep=.8*Math.abs(axis.z);axis.z=0
   // In profile the pair collapses on screen but still places the trunk. Falling back to
   // another pair there would turn the model to face the camera.
@@ -272,6 +278,7 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
   if(axis.length()<12&&!profile)continue
   if(axis.length()<1)axis.set(b.x<a.x?-1:1,0,0)
   const span=axis.length(),scale=y===undefined&&body||span/width
+  const depth=[a.z,b.z]
   const x=y===undefined?new Vector3(1,0,0):axis.normalize()
   const up=new Vector3(-x.y,x.x,0),center=a.lerp(b,.5)
   // The pair alone reads upside down when the subject faces away from the camera.
@@ -280,7 +287,9 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
    if(Math.abs(lean)>.25*span?lean<0:up.y<0)up.negate()
   }
   const origin=center.clone().addScaledVector(up,-(y||0)*scale)
-  const p=(dx,dy)=>origin.clone().addScaledVector(x,dx*scale).addScaledVector(up,dy*scale)
+  // One arm or leg says nothing about the trunk, so it stays turned the way it was last seen.
+  const across=y===undefined&&memory.across||x
+  const p=(dx,dy)=>origin.clone().addScaledVector(across,dx*scale).addScaledVector(up,dy*scale)
   let mode='',frame=[p(-172,113),p(172,113),p(-98,-410),p(98,-410)]
   if(j===12||j===24){
    // One raised shoulder or hip must not swing the far end of the spine, so lean
@@ -311,7 +320,7 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
    if(side.dot(x)<0)side.negate()
    const far=mid.clone().addScaledVector(axisUp,(top?-523:523)*height),half=(top?98:172)*scale
    const other=[far.clone().addScaledVector(side,-half),far.clone().addScaledVector(side,half)]
-   const own=[point(lm[i]),point(lm[j])]
+   const own=[point(lm[i]).setZ(depth[0]),point(lm[j]).setZ(depth[1])]
    // Without the other pair in view, the whole trunk turns with this one.
    const turn=body?(own[1].z-own[0].z)/2:0,share=top?98/172:172/98
    own[0].z=-turn;own[1].z=turn;other[0].z=-turn*share;other[1].z=turn*share
@@ -322,6 +331,11 @@ export function partialFit(lm,point,v,full,region='',strict=false,preferred='',b
  }
 }
 
+// Which way the shoulders and hips point on the screen, left to right, without the lean.
+export function acrossTrunk(matrix){
+ const e=matrix.elements,v=new Vector3(-e[0],0,-e[2])
+ return v.length()>1e-6?v.normalize():null
+}
 // Shoulder blade, collarbone and pelvis for the views centred on those joints. With one
 // side in view the trunk is assumed upright and hung from that joint. When the elbow or knee
 // is outside the picture, the shoulder and hip views keep the bone in its resting direction.
