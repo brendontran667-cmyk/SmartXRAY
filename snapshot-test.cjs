@@ -38,7 +38,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    assert.match(file.suggestedFilename(),/^SmartXRAY-Vai-\d{8}-\d{6}\.jpg$/)
    const saved=fs.readFileSync(await file.path()).toString('base64')
    await p.waitForFunction(()=>document.querySelector('#saved').textContent==='Đã lưu ảnh vào thiết bị')
-   await p.addStyleTag({content:'header,#where,#dock,#actions,#controls,#trackState,#saved,#flash{visibility:hidden!important}'})
+   await p.addStyleTag({content:'header,#where,#dock,#actions,#controls,#readout,#trackState,#saved,#flash{visibility:hidden!important}'})
    const screen=(await p.screenshot()).toString('base64')
    const result=await p.evaluate(async([saved,screen])=>{
     const read=async(type,data)=>{

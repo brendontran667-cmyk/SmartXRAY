@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {movements,watched} from './movements.js'
 import {muscleById} from './knowledge.js'
 import {armsOf} from './living.js'
-import {follower,sentence,fingerBend,wristBend} from './movement.js'
+import {follower,readings,sentence,fingerBend,wristBend} from './movement.js'
 import {Vector3,Matrix4} from 'three'
 // Every muscle exists and pulls to the side it is listed for in the lever arms of the working body.
 for(const [j,m] of Object.entries(movements))for(const [side,sign] of [[m.plus,1],[m.minus,-1]])for(const ref of side.muscles){
@@ -38,6 +38,19 @@ assert(run('r.e',()=>4,{shake:3}).every(s=>!s));assert(names(run('r.e',()=>90,{s
  const f=follower(),said=[]
  for(let t=0;t<4000;t+=83)said.push(f.step({'r.e':ramp(5,120)(t),'r.a':ramp(8,22)(t)},{},t)?.joint)
  assert.deepEqual([...new Set(said.filter(Boolean))],['e'])
+}
+// An arm hanging a little in front or behind says nothing. Raised, the movement is counted from where it began,
+// also when the plane becomes clear only on the way up.
+{
+ const f=follower(),said=[],sway=follower()
+ for(let t=0;t<4000;t+=83){const x=Math.min(90,15+t/20);said.push(f.step({[x<32?'l.f':'l.a']:x},{},t));assert.equal(sway.step({'l.f':22*Math.sin(t/400)},{},t),null)}
+ const first=said.find(Boolean);assert.equal(first.joint,'a');assert(first.degrees<=50)
+}
+// The arm: sideways and forwards by the plane it is raised in, kept when it comes down.
+{
+ const planes={},R=Math.PI/180,read=(f,a)=>readings({at:{f:f*R,a:a*R},raised:Math.hypot(f,a)*R},true,planes,'x')
+ assert.deepEqual(Object.keys(read(3,8)),['a']);assert(Math.abs(read(80,20).f-Math.hypot(80,20))<1e-6)
+ assert.deepEqual(Object.keys(read(2,9)),['f']);assert(read(-40,5).f<-40)
 }
 // Hands: a straight and a bent finger, a wrist bent towards the palm and the thumb, for both sides.
 {
