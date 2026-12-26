@@ -250,6 +250,7 @@ export const finish=`
   if(muscle){
    gristly=smoothstep(.35,.65,1.-belly);
    gl_FragColor.rgb=mix(gl_FragColor.rgb,dot(gl_FragColor.rgb,vec3(.45,.35,.2))*vec3(2.3,2.2,1.9),gristly);
+   gl_FragColor.rgb+=vec3(.55,.20,.04)*live.x*live.x*(1.-gristly)*room[4].y;
   }
   gl_FragColor.a*=mix(.52,.98,max(edge,density))*(.88+.12*wrap+.05*broad.a);
   gl_FragColor=sRGBTransferOETF(gl_FragColor);
@@ -288,6 +289,10 @@ export const finish=`
    gristly=smoothstep(.35,.65,tendon);
    base=mix(flesh,vec3(.72,.63,.50)*(.88+.16*strand.a+.2*fine.a),tendon);
    base*=1.-.34*cavity;
+   // A working muscle takes up more blood. room[4].y adds a glow that marks it clearly.
+   float work=live.x*(1.-tendon);
+   base=mix(base,base*vec3(1.22,.80,.74),work);
+   base+=vec3(.55,.13,.02)*work*work*room[4].y;
    slope=strand.xyz*.24+fine.xyz*.15;
    rough=mix(.40,.31,tendon)+.08*fine.a;f0=.04;contour=.5;
    bleed=mix(vec3(.30,.08,.06),vec3(.3,.2,.14),tendon);thin=.3;
@@ -296,6 +301,9 @@ export const finish=`
    base=mix(ink*vec3(.80,.74,.62),vec3(.80,.70,.50),.38)*(.88+.30*strand.a+.14*fine.a);
    slope=strand.xyz*.2+fine.xyz*.2;
    rough=.3;bleed=vec3(.3,.22,.16);thin=.3;contour=.4;
+   // Taut fibres lie straight and shine, slack ones look dull.
+   base*=mix(vec3(1.),live.y>0.?vec3(1.22,1.13,.96):vec3(.80,.76,.74),abs(live.y));
+   slope*=1.-.45*live.y;
    // With the bones shown, they shine through between the fibres.
    if(sheet)veil=mix(1.,clamp(.50+.42*strand.a+.2*fine.a+.5*rim+.4*(1.-belly),.2,.95),parts.x);
   }else{
@@ -322,18 +330,47 @@ export const finish=`
 
 // Vessel walls and nerve sheaths.
 export const cord={
- vertexShader:`varying vec3 N,V,P;
- void main(){P=position;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
- fragmentShader:`varying vec3 N,V,P;uniform vec3 color;uniform float opacityLevel,sideFade,light,nerve;uniform highp sampler3D surfaceVolume;
+ // far: distance from the heart or spinal cord in 1/16 mm, bore: radius of the tube in 1/30 mm.
+ vertexShader:`attribute float far,bore;uniform float kind;uniform vec4 beat,nerveBeat;varying vec3 N,V,P;varying float way,push;
+ // Time the pulse takes from the heart. It runs about 6 m/s in the aorta and faster in the limbs.
+ float swellAt(float s){
+  float t=beat.x-min(s,500.)/6000.-max(s-500.,0.)/9000.;
+  if(t<0.)t+=beat.y;
+  return smoothstep(0.,.11,t)*exp(-max(0.,t-.11)*4.2)+.16*exp(-pow((t-.40)/.055,2.));
+ }
+ void main(){P=position;way=far/16.;push=0.;
+  vec4 p=modelViewMatrix*vec4(position,1.);
+  // The real wall gives by 2 to 10 percent, here by a quarter so that it can be seen.
+  if(nerveBeat.w>.5&&far>0.&&kind<.5){push=swellAt(way);p.xyz+=normalize(normalMatrix*normal)*length(modelViewMatrix[1].xyz)*bore/30.*.26*push;}
+ N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`varying vec3 N,V,P;varying float way,push;uniform float kind;uniform vec4 beat,nerveBeat;uniform vec3 color;uniform float opacityLevel,sideFade,light,nerve;uniform highp sampler3D surfaceVolume;
  ${lighting}
  void main(){
   vec3 n=normalize(N),v=isOrthographic?vec3(0.,0.,1.):normalize(V);
   if(!gl_FrontFacing)n=-n;
   vec4 wall=texture(surfaceVolume,P/52.)*2.-1.;
   vec3 base=color*(1.+.22*wall.a);
+  float glow=0.;
+  if(nerveBeat.w>.5&&way>0.){
+   if(kind<1.5){
+    // Blood seen through the wall: denser and thinner stretches carried along, outwards in arteries and
+    // back to the heart in veins.
+    float s=kind<.5?way-beat.z:way+beat.w;
+    float cells=texture(surfaceVolume,vec3(s/90.,P.x/160.,P.z/160.)).a*2.-1.;
+    float drop=smoothstep(.55,1.,.5+.5*cos(s*6.2832/52.));
+    base*=.72+.3*cells+.5*push;
+    base+=mix(vec3(.55,.09,.06),vec3(.10,.26,.62),step(.5,kind))*(1.1+.9*push)*drop;
+   }else{
+    // Signals outwards to the muscles and inwards from the skin, far slower than real ones.
+    float a=fract((way-nerveBeat.x)/170.),b=fract((way+nerveBeat.y)/230.+.37);
+    glow=smoothstep(.10,0.,1.-a)*step(.5,a)+smoothstep(.93,1.,1.-abs(b-.5)*.9)*.55;
+   }
+  }
+  base+=vec3(1.,.93,.62)*glow*.9;
   vec3 m=tilt(n,.12*vec2(dot(wall.xyz,dFdx(P)),dot(wall.xyz,dFdy(P))),P,-V);
   vec3 c=shadeTissue(base,m,v,mix(.27,.4,nerve),.045,mix(vec3(.3,.1,.1),vec3(.3,.24,.14),nerve),.3,1.);
   // A round cord darkens towards its edges, which separates neighbouring branches.
   c*=.42+.58*smoothstep(0.,.62,dot(n,v));
+  c+=vec3(1.,.9,.5)*glow*.35;
   gl_FragColor=finishColor(light*c,opacityLevel*sideFade);
  }`}

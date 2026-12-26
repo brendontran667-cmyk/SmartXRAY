@@ -1,5 +1,6 @@
 import {bodySex} from './sex.js'
 import {bodyAI} from './body3d/source.js'
+import {motionPanel,wireMotion} from './motion-panel.js'
 import {clearLabels} from './labels.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
@@ -32,7 +33,7 @@ export function launch(){
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
  <div class="tune" id="bodySex" role="group" aria-label="Dáng xương nam hoặc nữ"><label>Dáng xương</label><div class="pick"><button data-sex="auto">Tự động</button><button data-sex="male">Nam</button><button data-sex="female">Nữ</button></div><p></p></div>
- <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div></div>
+ <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div>`+motionPanel+`</div>
  <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
@@ -70,6 +71,7 @@ export function launch(){
   $(i?'#solid':'#xray').click()
  })
  for(const el of panel.querySelectorAll('[data-link]'))el.oninput=()=>{$('#'+el.dataset.link).value=el.value;sync()}
+ wireMotion()
  const deep=$('#bodyAI input')
  deep.checked=bodyAI.chosen
  deep.oninput=()=>bodyAI.choose(deep.checked)

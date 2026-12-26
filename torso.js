@@ -1,4 +1,5 @@
-import {Vector3,Vector4,Matrix4,Quaternion} from 'three'
+import {Vector3,Vector4,Matrix3,Matrix4,Quaternion} from 'three'
+import {PIVOT} from './kinematics.js'
 import {inFrame} from './stabilizer.js'
 const storageKey='smartxray-torso-v1'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
@@ -111,14 +112,22 @@ function spineCurve({shoulders,pelvis,ratio=1},matrix,ears){
 export function torsoWarp(){
  const shoulders=new Vector3(),pelvis=new Vector3(),bend=new Vector3(),neck=new Vector3()
  const cut=new Vector3(1e3,0,0),liftL=new Vector4(),liftR=new Vector4(),wide=new Vector3(SHOULDER_OUT,SHOULDER_OUT,0)
+ const bladeL=new Matrix3(),bladeR=new Matrix3()
+ // Upper arms and thighs, left and right. A zero in the last place means: not in the picture.
+ const limbs=Array.from({length:4},()=>new Matrix4())
+ for(const m of limbs)m.elements[15]=0
  let initialized=false,chin=null
  const materials=[]
  const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t
  // The same as torsoShift in the shader below, for labels. Change both together.
- function shift(p,girdle,girth){
+ function shift(p,girdle,girth,grip=0){
   const {x,y,z}=p,far=Math.abs(x),lift=x>0?liftL:liftR,out=x>0?wide.x:wide.y
   const k=pelvis.clone().lerp(shoulders,smooth(-410,113,y)).multiplyScalar(1-smooth(125,242,y))
   const d=k.clone().multiplyScalar(x);d.x-=z*k.z
+  // The shoulder blade turns with a raised arm. The collarbone and the muscles follow towards it.
+  const hold=girdle==='blade'?1:girdle==='shoulder'?smooth(50,145,far):girdle==='ridge'?grip:0
+  if(hold){const from=p.clone().sub(new Vector3(x>0?PIVOT.shoulder[0]:-PIVOT.shoulder[0],PIVOT.shoulder[1],PIVOT.shoulder[2]));d.addScaledVector(from.clone().applyMatrix3(x>0?bladeL:bladeR).sub(from),hold)}
+  if(girdle==='blade')girdle='shoulder'
   if(girdle==='shoulder'||girdle==='pelvis'){
    d.x-=(y-(girdle==='pelvis'?-410:113))*k.y
    if(girdle==='shoulder'){d.x+=x*out/172;d.y+=lift.w*smooth(12,125,far)}
@@ -134,6 +143,11 @@ export function torsoWarp(){
   d.x+=near*(523*(bend.y*(t**3-2*t*t+t)+bend.x*(t**3-t*t))+bend.y*Math.min(y+410,0)+bend.x*Math.max(y-113,0))
   d.addScaledVector(neck,near*u*u*(2-u))
   d.y-=near*x*neck.x*(4*u-3*u*u)/C1
+  if(girdle==='vessel'&&grip){
+   // Vessels and nerves on their way into an arm or a leg.
+   const m=limbs[(y>-100?0:2)+(x>0?0:1)]
+   if(m.elements[15])d.lerp(p.clone().applyMatrix4(m).sub(p),grip)
+  }
   return p.add(d)
  }
  return {
@@ -143,17 +157,23 @@ export function torsoWarp(){
   set chin(p){chin=p},
   // Measured shoulder height and breadth, in atlas mm.
   set shoulder({l,r}){liftL.fromArray(l.lift);liftR.fromArray(r.lift);wide.set(l.out,r.out,0)},
-  attach(mesh,girdle=''){
+  // Turn of the left and the right shoulder blade, see bladeTurn in kinematics.js.
+  limbs(list){list.forEach((m,i)=>m?limbs[i].copy(m):limbs[i].elements[15]=0)},
+  blades(l,r){bladeL.copy(l);bladeR.copy(r)},
+  attach(mesh,part=''){
    if(mesh.userData.torsoWarpActive)return
-   mesh.userData.bend=p=>shift(p,girdle,mesh.material.uniforms.neckGirth.value)
+   const girdle=part==='blade'?'shoulder':part
+   mesh.userData.bend=(p,vertex)=>shift(p,part,mesh.material.uniforms.neckGirth.value,mesh.geometry.attributes.grip?.getX(vertex))
    const source=mesh.material,m=source.clone(),active={value:1}
    mesh.userData.torsoWarpActive=active
-   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},liftL:{value:liftL},liftR:{value:liftR},wide:{value:wide},cut:{value:cut},torsoWarpActive:active}
-   m.vertexShader=`uniform vec3 shoulders,pelvis,spineBend,spineNeck,wide,cut;varying float above;uniform vec4 liftL,liftR;uniform float torsoWarpActive,neckGirth;
+   m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},liftL:{value:liftL},liftR:{value:liftR},wide:{value:wide},bladeL:{value:bladeL},bladeR:{value:bladeR},limbs:{value:limbs},cut:{value:cut},torsoWarpActive:active}
+   m.vertexShader=`attribute float grip;uniform vec3 shoulders,pelvis,spineBend,spineNeck,wide,cut;varying float above;uniform vec4 liftL,liftR;uniform mat3 bladeL,bladeR;uniform mat4 limbs[4];uniform float torsoWarpActive,neckGirth;
    vec3 torsoShift(vec3 p){
     vec3 k=mix(pelvis,shoulders,smoothstep(-410.,113.,p.y))*(1.-smoothstep(125.,242.,p.y));
     // Turn the slice instead of shearing it, so that nothing flattens.
     vec3 d=p.x*k;d.x-=p.z*k.z;
+    ${{blade:'float hold=1.;',shoulder:'float hold=smoothstep(50.,145.,abs(p.x));',ridge:'float hold=grip;'}[part]||''}
+    ${['blade','shoulder','ridge'].includes(part)?`vec3 from=p-vec3(p.x>0.?${PIVOT.shoulder[0]}.:-${PIVOT.shoulder[0]}.,${PIVOT.shoulder[1]}.,${PIVOT.shoulder[2]}.);d+=hold*((p.x>0.?bladeL:bladeR)*from-from);`:''}
     ${girdle==='shoulder'||girdle==='pelvis'?`d.x-=(p.y-${girdle==='pelvis'?'(-410.)':'113.'})*k.y;${girdle==='shoulder'?`d.x+=p.x*(p.x>0.?wide.x:wide.y)/172.;d.y+=(p.x>0.?liftL.w:liftR.w)*smoothstep(12.,125.,abs(p.x));`:''}`:`
     ${girdle==='ridge'?`vec4 up=p.x>0.?liftL:liftR;float far=abs(p.x);
     d.y+=(far<85.?mix(up.x*smoothstep(42.,68.,far),up.y,clamp((far-65.)/20.,0.,1.)):mix(mix(up.y,up.z,clamp((far-85.)/30.,0.,1.)),up.w,clamp((far-115.)/30.,0.,1.)))*smoothstep(20.,110.,p.y)*(1.-smoothstep(190.,240.,p.y));
@@ -163,7 +183,8 @@ export function torsoWarp(){
     float near=1.-smoothstep(60.,150.,abs(p.x));
     d.x+=near*(523.*(spineBend.y*(t*t*t-2.*t*t+t)+spineBend.x*(t*t*t-t*t))+spineBend.y*min(p.y+410.,0.)+spineBend.x*max(p.y-113.,0.));
     d+=near*spineNeck*u*u*(2.-u);
-    d.y-=near*p.x*spineNeck.x*(4.*u-3.*u*u)/${C1}.;`}
+    d.y-=near*p.x*spineNeck.x*(4.*u-3.*u*u)/${C1}.;${part==='vessel'?`
+    if(grip>0.){mat4 m=limbs[(p.y>-100.?0:2)+(p.x>0.?0:1)];if(m[3][3]>.5)d=mix(d,(m*vec4(p,1.)).xyz-p,grip);}`:''}`}
     return d;
    }
    `+source.vertexShader.replace('vec4(position,1.)','vec4(position+torsoWarpActive*torsoShift(position),1.)').replace('void main(){','void main(){above=torsoWarpActive*cut.y*smoothstep(-16.,4.,position.y+torsoShift(position).y-cut.x);')
