@@ -13,11 +13,28 @@ export const HAND=4,WRIST=11
 const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
 const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa','Gân','Dây chằng']
 export const MUSCLE=1,TENDON=7,LIGAMENT=8
-// Order on the panel. Vessels and nerves keep the numbers used by their own menu.
-const order=[0,LIGAMENT,MUSCLE,TENDON,2,3,4,5,6]
+// Tabs of the panel with the layers in each. Vessels and nerves keep the numbers used by their own menu.
+const tabs=[
+ ['bones','Xương',[0,LIGAMENT],'M7.5 10.5 13.5 16.5M10.5 7.5 16.5 13.5M7.5 10.5a2.5 2.5 0 1 1-2.5-3 2.5 2.5 0 1 1 5.5 0M16.5 13.5a2.5 2.5 0 1 1 2.5 3 2.5 2.5 0 1 1-5.5 0'],
+ ['muscles','Cơ',[MUSCLE,TENDON],'M4 20C4 11 9 4 20 4 20 15 13 20 4 20M4 20C9 16 13 11 20 4M4 20C6 13 11 7 20 4'],
+ ['vessels','Mạch máu',[2,3,6],'M12 21v-7M12 14C12 10 6 11 6 4M12 14c0-4 6-3 6-10M8 9.5C5 9.5 4 8.5 3 7M16 9.5c3 0 4-1 5-2.5'],
+ ['nerves','Thần kinh',[4,5],'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6M12 9V3M12 15v6M9.5 10.5 4 7M14.5 10.5 20 7M9.5 13.5 4 17M14.5 13.5 20 17'],
+ ['view','Hiển thị',[],'M2 12c5-8 15-8 20 0-5 8-15 8-20 0M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6'],
+ ['body','Cơ thể',[],'M12 2.5a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 1 0 0-4.6M4 9l8 1 8-1M12 10v5M8 22l4-7 4 7']
+]
 export const settings={index:-1,labels:false,opacity:[1,1,.95,.95,.95,.95,.85,1,1],enabled:layers.map((_,i)=>!i)}
 const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${d}"/></svg>`
 const arrow=icon('M5 12h14m-6-6 6 6-6 6')
+const layerRow=i=>`<div class="layer" data-layer="${i}"><label><input type="checkbox" ${i?'':'checked'}>${layers[i]}</label><button aria-label="Xem riêng ${layers[i]}">Xem riêng</button><input aria-label="Độ trong suốt ${layers[i]}" type="range" value="${100*settings.opacity[i]}"></div>`
+// Tabs without layers.
+const pages={
+ view:`<div id="looks"><button>X-ray</button><button class="selected">Chân thật</button></div>
+ <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
+ <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
+ <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>`,
+ body:`<div class="tune" id="bodySex" role="group" aria-label="Dáng xương nam hoặc nữ"><label>Dáng xương</label><div class="pick"><button data-sex="auto">Tự động</button><button data-sex="male">Nam</button><button data-sex="female">Nữ</button></div><p></p></div>
+ <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div>`
+}
 export function launch(){
  document.body.insertAdjacentHTML('beforeend',`
  <div id="welcome"><div class="intro"><small>Chào mừng đến với</small><h1>Khoa Ngoại Chấn Thương</h1></div>
@@ -26,17 +43,28 @@ export function launch(){
  <button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
  <button id="adjustments" aria-label="Điều khiển" aria-expanded="true">${icon('M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z')}</button></div>
- <div id="controls"><div id="looks"><button>X-ray</button><button class="selected">Chân thật</button></div>
- ${order.map(i=>[layers[i],i]).map(([name,i])=>`<div class="layer"><label><input type="checkbox" ${i?'':'checked'}>${name}</label><button aria-label="Xem riêng ${name}">Xem riêng</button><input aria-label="Độ trong suốt ${name}" type="range" value="${100*settings.opacity[i]}"></div>`).join('')}
- <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
- <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
- <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
- <div class="tune" id="bodySex" role="group" aria-label="Dáng xương nam hoặc nữ"><label>Dáng xương</label><div class="pick"><button data-sex="auto">Tự động</button><button data-sex="male">Nam</button><button data-sex="female">Nữ</button></div><p></p></div>
- <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div></div>
+ <div id="controls"><div id="tabs" role="tablist" aria-label="Nhóm điều khiển">${tabs.map(([id,name,,d])=>`<button role="tab" id="tab-${id}" aria-controls="page-${id}">${icon(d)}${name}</button>`).join('')}</div>
+ ${tabs.map(([id,,list])=>`<div class="page" role="tabpanel" id="page-${id}" data-page="${id}" aria-labelledby="tab-${id}">${list.map(layerRow).join('')}${pages[id]||''}</div>`).join('')}</div>
  <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
- const shown=[...panel.querySelectorAll('.layer')],rows=layers.map((_,i)=>shown[order.indexOf(i)])
+ const rows=layers.map((_,i)=>panel.querySelector(`[data-layer="${i}"]`)),tabButtons=[...$('#tabs').children]
+ function openTab(n){
+  tabButtons.forEach((b,i)=>{
+   b.setAttribute('aria-selected',i===n);b.tabIndex=i===n?0:-1
+   $('#page-'+tabs[i][0]).hidden=i!==n
+  })
+  panel.scrollTop=0
+ }
+ tabButtons.forEach((b,i)=>{
+  b.onclick=()=>openTab(i)
+  b.onkeydown=e=>{
+   const n={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key]
+   if(n===undefined)return
+   e.preventDefault();openTab((n+tabs.length)%tabs.length);tabButtons[(n+tabs.length)%tabs.length].focus()
+  }
+ })
+ openTab(0)
  const looks=[...$('#looks').children]
  window.smartXrayFacingMode='user'
  function sync(){
@@ -44,6 +72,13 @@ export function launch(){
    row.firstElementChild.firstElementChild.checked=settings.enabled[i]
    row.querySelector('button').setAttribute('aria-pressed',solo===i)
    row.lastElementChild.disabled=!settings.enabled[i]
+  })
+  // A dot marks the tabs with a layer switched on, as only one tab is open.
+  tabs.forEach(([,name,list],i)=>{
+   const on=list.some(j=>settings.enabled[j])
+   tabButtons[i].classList.toggle('active',on)
+   if(on)tabButtons[i].setAttribute('aria-label',name+', có lớp đang bật')
+   else tabButtons[i].removeAttribute('aria-label')
   })
   if(!document.body.classList.contains('whole'))return
   document.querySelectorAll('#networks input').forEach((el,i)=>el.checked=settings.enabled[i+2])
@@ -168,7 +203,7 @@ export function launch(){
   }
  }
  for(const b of $('#cards').children)b.onclick=()=>{
-  settings.enabled=layers.map((_,i)=>!i);solo=-1;joined=false
+  settings.enabled=layers.map((_,i)=>!i);solo=-1;joined=false;openTab(0)
   panel.hidden=matchMedia('(max-width:760px)').matches
   $('#adjustments').setAttribute('aria-expanded',!panel.hidden)
   history.pushState({exam:true},'');open(+b.dataset.i)
