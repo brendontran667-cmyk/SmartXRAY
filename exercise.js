@@ -89,7 +89,7 @@ function library(){
   basket.replaceChildren(el('span',{},el('b',{textContent:`${n} bài`}),who()?' trong đơn của '+who().code:' trong đơn nháp'),button('Xem đơn',()=>sheet(),'main'))
  }
  const card=ex=>{
-  const open=button('',()=>detail(ex),'open'),box=el('article',{},open)
+  const open=button('',()=>detail(ex),'open'),box=el('div',{className:'card'},open)
   open.append(figure(ex),el('b',{textContent:ex.name}),el('small',{},goals[ex.goal],ex.cam&&el('i',{textContent:'Camera đếm'})))
   let add=adders(ex,again);box.append(add)
   // Only this card changes, so that the page does not jump.
@@ -171,7 +171,7 @@ function sheet(){
    return attr(el('div',{className:'step'},el('span',{textContent:name}),named(button('−',set(-by)),name+' bớt'),value,named(button('+',set(by)),name+' thêm')),{role:'group','aria-label':name})
   }
   const move=d=>()=>{const l=plan().slice();l.splice(i+d,0,...l.splice(i,1));savePlan(l);sheet()}
-  return el('article',{className:'item'},figure(ex,o.side),
+  return el('div',{className:'card item'},figure(ex,o.side),
    el('div',{},el('h3',{},`${i+1}. ${ex.name}`,o.side&&el('em',{textContent:sideText(o.side)})),said,
     el('div',{className:'onpaper'},list(ex.steps,'ol'),el('p',{},el('b',{textContent:'Tránh: '}),ex.wrong.join(' ')),o.note&&el('p',{},el('b',{textContent:'Dặn thêm: '}),o.note)),
     el('details',{},el('summary',{textContent:'Chỉnh liều và lời dặn'}),

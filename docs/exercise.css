@@ -32,8 +32,8 @@
 #exercise .more{display:flex;flex-wrap:wrap;gap:0 24px}#exercise .more button{font-size:14px;min-height:40px;padding:6px 13px}
 #exercise .count{margin:18px 0 10px;color:#8be6f4;font-weight:600}
 #exercise .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
-#exercise article{border:1px solid #c6efff30;border-radius:18px;background:#0a2136}
-#exercise .grid article{display:flex;flex-direction:column;overflow:hidden}
+#exercise .card{border:1px solid #c6efff30;border-radius:18px;background:#0a2136}
+#exercise .grid .card{display:flex;flex-direction:column;overflow:hidden}
 #exercise .open{display:flex;flex:1;flex-direction:column;align-items:stretch;padding:10px 14px 8px;text-align:left}
 #exercise .open:hover{background:#8be6f414}#exercise .open b{margin-top:8px;font-size:16px;line-height:1.35}
 #exercise .open small{margin-top:3px}#exercise .open i,.tags span+span+span{font-style:normal;color:#7be8bf}#exercise .open i:before{content:" · "}
