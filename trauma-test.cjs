@@ -41,7 +41,7 @@ const assert=require('node:assert/strict')
    await p.waitForFunction(()=>document.querySelector('article.live')&&document.querySelector('#notes span'),null,{timeout:60000})
    console.log(i,await p.evaluate(()=>document.querySelector('#wholeView').selectedOptions[0].text))
    if(i===4){
-    await p.evaluate(()=>document.querySelectorAll('.layer button')[6].click())
+    await p.evaluate(()=>document.querySelector('[aria-label^="Xem riêng Mao mạch"]').click())
     await p.waitForFunction(()=>document.querySelector('#netInfo').textContent.includes('cấu trúc'))
     assert.equal(await p.locator('.layer input:checked').count(),1)
    }

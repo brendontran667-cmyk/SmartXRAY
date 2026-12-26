@@ -4,8 +4,11 @@ const regions=[
  ['Vai',19,'arm core'],['Cánh tay',16,'arm'],['Khuỷu tay',18,'arm fore'],['Cẳng tay',17,'fore'],['Bàn tay và cổ tay',13,'hand'],
  ['Hông',22,'thigh core'],['Đùi',20,'thigh'],['Gối',12,'thigh leg'],['Cẳng chân',21,'leg'],['Cổ chân và bàn chân',14,'leg foot'],['Cột sống',9,'core']
 ]
-const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa']
-export const settings={index:-1,labels:false,opacity:[1,1,.95,.95,.95,.95,.85],enabled:[true,false,false,false,false,false,false]}
+const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa','Gân','Dây chằng']
+export const MUSCLE=1,TENDON=7,LIGAMENT=8
+// Order on the panel. Vessels and nerves keep the numbers used by their own menu.
+const order=[0,LIGAMENT,MUSCLE,TENDON,2,3,4,5,6]
+export const settings={index:-1,labels:false,opacity:[1,1,.95,.95,.95,.95,.85,1,1],enabled:layers.map((_,i)=>!i)}
 const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${d}"/></svg>`
 const arrow=icon('M5 12h14m-6-6 6 6-6 6')
 export function launch(){
@@ -16,15 +19,15 @@ export function launch(){
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
  <button id="adjustments" aria-label="Điều khiển" aria-expanded="true">${icon('M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z')}</button></div>
  <div id="controls"><div id="looks"><button>X-ray</button><button class="selected">Chân thật</button></div>
- ${layers.map((name,i)=>`<div class="layer"><label><input type="checkbox" ${i?'':'checked'}>${name}</label><button aria-label="Xem riêng ${name}">Xem riêng</button><input aria-label="Độ trong suốt ${name}" type="range" value="${100*settings.opacity[i]}"></div>`).join('')}
+ ${order.map(i=>[layers[i],i]).map(([name,i])=>`<div class="layer"><label><input type="checkbox" ${i?'':'checked'}>${name}</label><button aria-label="Xem riêng ${name}">Xem riêng</button><input aria-label="Độ trong suốt ${name}" type="range" value="${100*settings.opacity[i]}"></div>`).join('')}
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
- <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><small></small></div></div>
+ <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p></div></div>
  <div id="trackState" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
- let epoch=0,pending,loading,solo=-1,saved
+ let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
- const rows=[...panel.querySelectorAll('.layer')]
+ const shown=[...panel.querySelectorAll('.layer')],rows=layers.map((_,i)=>shown[order.indexOf(i)])
  const looks=[...$('#looks').children]
  window.smartXrayFacingMode='user'
  function sync(){
@@ -37,8 +40,13 @@ export function launch(){
   document.querySelectorAll('#networks input').forEach((el,i)=>el.checked=settings.enabled[i+2])
   document.oninput?.({target:panel})
  }
+ // Muscles come with their tendons, which can then be switched off on their own.
+ function withTendons(on){
+  if(on&&!settings.enabled[TENDON])settings.enabled[TENDON]=joined=true
+  else if(!on&&joined)settings.enabled[TENDON]=joined=false
+ }
  rows.forEach((row,i)=>{
-  row.querySelector('input').oninput=e=>{solo=-1;settings.enabled[i]=e.target.checked;sync()}
+  row.querySelector('input').oninput=e=>{solo=-1;settings.enabled[i]=e.target.checked;if(i===MUSCLE)withTendons(e.target.checked);sync()}
   row.lastElementChild.oninput=e=>{settings.opacity[i]=+e.target.value/100;sync()}
   row.querySelector('button').onclick=()=>{
    if(solo===i){settings.enabled=saved;solo=-1}
@@ -57,7 +65,7 @@ export function launch(){
  deep.checked=bodyAI.chosen
  deep.oninput=()=>bodyAI.choose(deep.checked)
  bodyAI.watch(({state,note})=>{
-  $('#bodyAI small').textContent=note||(state==='ready'?'Đang dùng cho xương và cơ, trừ bàn tay.':'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.')
+  $('#bodyAI p').textContent=note||(state==='ready'?'Đang dùng cho xương và cơ, trừ bàn tay.':'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.')
  })
  $('#annotate').oninput=e=>settings.labels=e.target.checked
  $('#adjustments').onclick=e=>{panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',!panel.hidden)}
@@ -118,7 +126,7 @@ export function launch(){
   }
  }
  for(const b of $('#cards').children)b.onclick=()=>{
-  settings.enabled=layers.map((_,i)=>!i);solo=-1
+  settings.enabled=layers.map((_,i)=>!i);solo=-1;joined=false
   panel.hidden=matchMedia('(max-width:760px)').matches
   $('#adjustments').setAttribute('aria-expanded',!panel.hidden)
   history.pushState({exam:true},'');open(+b.dataset.i)

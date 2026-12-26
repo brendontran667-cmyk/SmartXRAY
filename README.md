@@ -221,9 +221,20 @@ MediaPipe Pose tìm khuôn mặt trước rồi mới suy ra phần còn lại, 
 
 Trọng số MoveNet (Google, Apache 2.0) lấy từ gói npm @vladmandic/human-models 3.0.4. TensorFlow.js 4 (Google, Apache 2.0). Giấy phép: docs/Apache.txt.
 
+### Bám theo AI 3D (tuỳ chọn)
+
+Công tắc "Bám theo AI 3D" ở cuối bảng điều khiển đổi nguồn khớp xương sang InstantHMR (`body3d/`). Mặc định tắt, nhớ theo máy. Cần WebGPU với số 16 bit và tải khoảng 85 MB từ Hugging Face ở lần đầu; ảnh camera không rời máy. Máy không đủ điều kiện, báo lỗi hoặc cần hơn 80 ms mỗi hình tự trở về cách bám thường.
+
+- `body3d/source.js` tải và gọi AI, `body3d/landmarks.js` đổi 70 điểm sang 33 mốc của ứng dụng và đối chiếu với MoveNet: khuỷu, cổ tay lệch được đưa về chỗ MoveNet thấy hoặc ẩn đi; phần lớn khớp lệch thì bỏ hình đó.
+- MediaPipe chỉ chạy mỗi tám hình để lấy đường viền người.
+- `docs/thu-ai-3d/joints.onnx` tính 70 điểm từ tư thế, xuất từ khung MHR và bảng điểm của InstantHMR (SAM License, kèm trong `LICENSE-SAM.txt`). Trọng số InstantHMR chỉ dùng phi thương mại.
+- Kiểm tra: `node body-ai-test.mjs`. `window.smartXrayBodyDevice='cpu'` chạy bản nhỏ trên CPU để thử không cần card đồ họa.
+
 ### Cơ, gân và sụn khớp
 
 - extract_full.py lấy cơ, xương và dây chằng của bên trái từ Z-Anatomy. Hai bên của atlas là ảnh gương chính xác nên bên phải được lật lúc tải (mirror trong full.js). Nhờ vậy số cơ tăng gần gấp đôi mà dung lượng tải không tăng.
 - Dữ liệu nguồn đánh dấu từng mặt là gân, sụn hay thịt cơ. pack_full.py ghi dấu này cho từng đỉnh, vì vậy gân nằm đúng chỗ thay vì được ước lượng. Riêng cân chung của cơ dựng sống ở vùng thắt lưng cùng không có dấu trong nguồn nên được thêm gần đúng theo mô tả giải phẫu.
 - grain trong surface.js duỗi thẳng từng cơ theo đường giữa và bề rộng của nó, để thớ cơ uốn và tỏa quạt theo hình cơ. Bảng course ghi hướng thớ cho các cơ dẹt mà trục dài không trùng hướng thớ. Vân thớ là hình vẽ thủ tục, không phải dữ liệu đo.
+- Bảng điều khiển có lớp Dây chằng và lớp Gân riêng. Gân là một phần của lưới cơ, được tách theo dấu trong dữ liệu nguồn ngay khi vẽ (uniform parts). Khi chỉ bật Gân, ứng dụng chỉ vẽ các tam giác có gân. Bật Cơ sẽ bật kèm Gân, sau đó có thể tắt riêng.
+- Dây chằng bánh chè nằm trong lớp Gân vì nguồn coi nó là gân cơ tứ đầu. Bao khớp, mạc giữ gân (trừ mạc giữ gân gấp cổ tay) và cân gan tay, gan chân không được đưa vào vì che khuất cấu trúc bên trong. Màu vàng của dây chằng là để dễ phân biệt.
 - Mỗi vùng trong bảng views có thể có giới hạn hiển thị. Xương và gân lân cận mờ dần ở giới hạn đó thay vì cụt giữa chừng.
