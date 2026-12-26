@@ -17,13 +17,14 @@ const WITH_HAND=[[17,18],[19,20],[21,22]]
 // is shown a little late, so there normally is a detection on both sides and nothing has to
 // be guessed ahead. Guessing ahead and correcting it was what made the model jerk.
 // fast is the width of the fit in ms during motion, slow at rest. whole treats all
-// landmarks as one object, which is seen or missed together.
-export function stabilizer(count,{sides=false,margin=.12,patience=450,fade=FADE_OUT,fast=60,slow=230,whole=false}={}){
+// landmarks as one object, which is seen or missed together. misses is how many detections
+// in a row may fail before a landmark starts to fade.
+export function stabilizer(count,{sides=false,margin=.12,patience=450,misses=3.5,fade=FADE_OUT,fast=60,slow=230,whole=false}={}){
  let points=[],interval=80,lastObservation=-Infinity,lastSample=-Infinity,swapped=[0,0],widths=[[],[]],ax=1,ay=1
  const reset=()=>{points=Array.from({length:count},()=>null);swapped=[0,0];widths=[[],[]]}
  reset()
  // Slow devices see fewer frames, so a fixed timeout would expire between two of them.
- const hold=()=>clamp(3.5*interval,patience,MAX_GAP-fade)
+ const hold=()=>clamp(misses*interval,patience,MAX_GAP-fade)
  const lost=()=>hold()+fade
  // Weighted line through the detections near a moment: value and speed at that moment.
  function fit(track,time,width,rest){
@@ -176,7 +177,7 @@ export function handTracker(limit=2){
   return d<.2+(time-slot.seen)*.0006?d:Infinity
  }
  const create=()=>{
-  const filter=stabilizer(21,{margin:.3,patience:260,fade:200,fast:30,slow:90,whole:true})
+  const filter=stabilizer(21,{margin:.3,patience:260,misses:5,fade:200,fast:30,slow:90,whole:true})
   // Continue the last movement briefly, so crossing hands keep their identity.
   const slot={filter,palm:null,vx:0,vy:0,seen:-Infinity,fed:-Infinity,votes:0,side:null,shape:null,arm:null,odd:false}
   slot.at=time=>{
