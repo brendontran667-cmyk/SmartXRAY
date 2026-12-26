@@ -9,7 +9,7 @@ const REACH=60,HISTORY=1000,BLEND=25,FADE_IN=140,FADE_OUT=350,MAX_GAP=1200,DOUBL
 export const inFrame=(p,margin=.12)=>!!p&&[p.x,p.y,p.z].every(Number.isFinite)&&p.x>=-margin&&p.x<=1+margin&&p.y>=-margin&&p.y<=1+margin
 
 // Mirror-symmetric pairs that a body detector may swap for a few frames.
-const LIMBS=[[[11,12],[13,14],[15,16]],[[23,24],[25,26],[27,28],[29,30],[31,32]]]
+const LIMBS=[[[11,12],[13,14],[15,16]],[[23,24],[25,26],[27,28],[29,30],[31,32],[33,34]]]
 const WITH_HAND=[[17,18],[19,20],[21,22]]
 
 // Follows a set of landmarks. Each one keeps its recent detections with their times, and a
@@ -106,6 +106,7 @@ export function stabilizer(count,{sides=false,margin=.12,patience=450,fade=FADE_
   get interval(){return interval},
   observe(raw,time,w,h){
    if(time<=lastObservation)return
+   const given=raw
    if(Number.isFinite(lastObservation))interval+=(clamp(time-lastObservation,16,600)-interval)*.2
    lastObservation=time
    const size=Math.max(w,h);ax=w/size;ay=h/size
@@ -116,6 +117,9 @@ export function stabilizer(count,{sides=false,margin=.12,patience=450,fade=FADE_
     return confidence>=(points[i]?KEEP:ENTER)?{x:p.x,y:p.y,z:p.z,confidence}:null
    })
    if(sides){unswap(raw,time);doubled(raw,time)}
+   // A point that left the picture is not merely unseen for a moment. Holding it at the edge while the rest
+   // of the limb moves on would bend the bones, so it fades.
+   given?.forEach((p,i)=>{if(!raw[i]&&points[i]&&[p?.x,p?.y].some(v=>v<0||v>1))points[i].lost||=time})
    points=raw.map((p,i)=>{
     let s=points[i]
     if(s&&time-s.time>lost())s=null

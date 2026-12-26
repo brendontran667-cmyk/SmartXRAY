@@ -192,4 +192,16 @@ for(const [step,speed] of [[66,1.6],[66,3],[100,2.5]]){
  }
  assert(far<.12,'the kicked leg jumps onto the other one by '+far);assert(fade<.05)
 }
+// Somebody steps up to the camera: the ankle leaves below, the knee goes on. A held ankle would tilt the shin.
+{
+ const s=stabilizer(35,{sides:true,patience:800});let gone=0
+ for(let t=0;t<1500;t+=33){
+  const y=.8+Math.max(0,t-600)*.0006
+  s.observe(body({25:p(.45,y-.3),27:p(.45,y,y>1?Math.max(0,.9-5*(y-1)):.9)}),t,W,H)
+  const q=s.sample(t)
+  if(q[27]?.fade>.3)assert(Math.abs(q[27].y-q[25].y-.3)<.06,'the ankle stays behind')
+  else if(t>900)gone++
+ }
+ assert(gone>3)
+}
 console.log('Stabilizer OK')
