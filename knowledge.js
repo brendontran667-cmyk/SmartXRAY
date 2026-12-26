@@ -178,7 +178,7 @@ add('chau','Cơ chậu','Iliacus muscle',
  ['Hố chậu, cánh xương cùng','Mấu chuyển bé xương đùi, chung gân với cơ thắt lưng lớn','Gấp hông, cơ gấp hông mạnh nhất cùng cơ thắt lưng lớn','Thần kinh đùi (L2, L3)','Động mạch chậu thắt lưng'],
  ['Hip bone','Sacrum'],'Femur','Femoral nerve',['Iliolumbar artery','Iliacus branch of iliolumbar artery'])
 add('that-lung-lon','Cơ thắt lưng lớn','Psoas major',
- ['Thân, đĩa đệm và mỏm ngang T12 đến L5','Mấu chuyển bé xương đùi','Gấp hông, gập thân khi chân cố định','Nhánh trước các thần kinh thắt lưng (L1 đến L3)','Các động mạch thắt lưng, động mạch chậu thắt lưng'],
+ ['Thân đốt sống T12 đến L5, các đĩa đệm ở giữa và mỏm ngang L1 đến L5','Mấu chuyển bé xương đùi','Gấp hông, gập thân khi chân cố định','Nhánh trước các thần kinh thắt lưng (L1 đến L3)','Các động mạch thắt lưng, động mạch chậu thắt lưng'],
  ['Vertebra T12',...spine('L',1,5)],'Femur',[],['Lumbar arteries','Iliolumbar artery'])
 add('mong-lon','Cơ mông lớn','Gluteus maximus muscle',
  ['Mặt ngoài xương chậu sau đường mông sau, xương cùng, xương cụt, dây chằng cùng ụ ngồi','Dải chậu chày và lồi củ cơ mông xương đùi','Duỗi hông mạnh (đứng dậy, lên cầu thang), xoay ngoài đùi','Thần kinh mông dưới (L5 đến S2)','Động mạch mông dưới và mông trên'],
