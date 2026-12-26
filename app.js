@@ -1,4 +1,5 @@
 import {volume,finish,lighting,studio} from './surface.js'
+import {focusUniforms,focusVertex,focusFragment} from './focus.js'
 import {networks} from './network.js'
 import {bodyViewer} from './body.js'
 import {setupAR} from './ar.js'
@@ -19,12 +20,14 @@ async function start(){
  const layers=[...document.querySelectorAll('#headLayers input,#labels')]
  const surfaceVolume=volume(T)
  const mats=['#a4dcff','#f68da8','#ff785d'].map(col=>new T.ShaderMaterial({
- transparent:true,uniforms:{layerAlpha:{value:1},sideFade:{value:1},parts:{value:new T.Vector2(1,1)},span:{value:new T.Vector3(-1e4,1e4,-100)},room:{value:studio(T)},surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true}},
- vertexShader:`attribute float ao;attribute vec4 fibre;varying float shade;varying vec3 N,V,P;varying vec4 F;varying vec2 live;
- void main(){live=vec2(0.);P=position;F=fibre.w==1.?vec4(position,127.):vec4(fibre.xyz/32.,fibre.w);shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
+ transparent:true,uniforms:{layerAlpha:{value:1},sideFade:{value:1},parts:{value:new T.Vector2(1,1)},span:{value:new T.Vector3(-1e4,1e4,-100)},room:{value:studio(T)},surfaceVolume:{value:surfaceVolume},tissueType:{value:col==="#a4dcff"?0:col==="#ff785d"?2:1},ink:{value:new T.Color(col)},strength:{value:1},brightness:{value:1},x:{value:true},...focusUniforms()},
+ vertexShader:`${focusVertex}attribute float ao;attribute vec4 fibre;varying float shade;varying vec3 N,V,P;varying vec4 F;varying vec2 live;
+ void main(){role=roleOf();live=vec2(0.);P=position;F=fibre.w==1.?vec4(position,127.):vec4(fibre.xyz/32.,fibre.w);shade=ao;vec4 p=modelViewMatrix*vec4(position,1.);N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
  fragmentShader:`uniform float layerAlpha,sideFade;uniform vec2 parts;uniform vec3 span;uniform highp sampler3D surfaceVolume;varying float shade;varying vec3 N,V,P;varying vec4 F;varying vec2 live;uniform float tissueType;uniform vec3 ink;uniform float strength,brightness;uniform bool x;
  ${lighting}
+ ${focusFragment}
  void main(){
+ if(elsewhere())discard;
  vec3 n=normalize(N),v=isOrthographic?vec3(0.,0.,1.):normalize(V);
  if(!gl_FrontFacing)n=-n;
  float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);

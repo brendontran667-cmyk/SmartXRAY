@@ -12,7 +12,8 @@ import {shaped,wear} from './shape.js'
 import {bodySex} from './sex.js'
 import {PIVOT,HINGE,KNUCKLES,side3,spin3,hingeRoll,forearmTurn,radiusTurn,forearmLine,patellaTurn,jointBend,limbMemory,linear,bladeTurn,aboutShoulder} from './kinematics.js'
 import {readLiving,dress,life,motion} from './living.js'
-import {tell} from './motion-panel.js'
+import {tell,explain} from './motion-panel.js'
+import {needs} from './focus.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -873,7 +874,7 @@ export function wholeBody(head,torso,material,update,warp){
   }
   shaped(group,ar)
  }
- const strength=i=>settings.enabled[i]?settings.opacity[i]:0
+ const strength=i=>settings.enabled[i]?settings.opacity[i]:needs.has(i)?1:0
  function sync(x,alpha,light){
   sinews=!strength(MUSCLE)&&strength(TENDON)>0&&!matches.value
   const box=new T.Box3()
@@ -1001,6 +1002,9 @@ export function wholeBody(head,torso,material,update,warp){
   warp.limbs(['arm.l','arm.r','thigh.l','thigh.r'].map(id=>MOVES()&&partial!=='local'&&rig.found[id]?.matrices[0]))
   warp.blades(...['l','r'].map(s=>rig.found['arm.'+s]?.blade||FLAT))
   tell(living.state,!!root)
+  const bent=rest&&{side:handData.side,points:handData.points,root}
+  if(wrist&&handData.memory.known>.9)Object.assign(bent,{forearm,rest:{wrist:wrist.rest.wrist,elbow:wrist.rest.joints.at(-1).A,knuckle:rest.joints[fingerBones.findIndex(b=>b[0]===9)].B}})
+  explain({limbs:living.state.limbs,hand:bent,seen:!!root||!!pass?.drawn.length,last:!pass||pass.last})
   if(wrist){for(const key of ['fore.','hand.'])rig.warps.set(key+wrist.side,wrist);poses.set('fore.'+wrist.side,forearm)}
   anchor.userData.poses=poses;anchor.userData.limbWarps=rig.warps
   anchor.userData.torsoWarp=root&&partial!=='local'&&partial!=='hand'?warp:null

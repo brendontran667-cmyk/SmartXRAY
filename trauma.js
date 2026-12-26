@@ -1,5 +1,9 @@
 import {bodySex} from './sex.js'
 import {bodyAI} from './body3d/source.js'
+import {needs,onNeeds} from './focus.js'
+import {layers,settings,MUSCLE,TENDON,LIGAMENT} from './layers.js'
+export {settings,MUSCLE,TENDON,LIGAMENT}
+import {wireCards} from './cards.js'
 import {motionPanel,wireMotion} from './motion-panel.js'
 import {toolbar,wireToolbar,closeTool,toolOpen,hideCard,readout,lean} from './toolbar.js'
 import {clearLabels} from './labels.js'
@@ -13,8 +17,6 @@ const regions=[
 export const HAND=4,WRIST=11
 // Order of the cards, from the shoulder down. A region keeps its number, which its picture and hints go by.
 const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
-const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa','Gân','Dây chằng']
-export const MUSCLE=1,TENDON=7,LIGAMENT=8
 // Tabs of the layer tool with the layers in each. Vessels and nerves keep the numbers used by their own menu.
 const tabs=[
  ['bones','Xương',[0,LIGAMENT],'M7.5 10.5 13.5 16.5M10.5 7.5 16.5 13.5M7.5 10.5a2.5 2.5 0 1 1-2.5-3 2.5 2.5 0 1 1 5.5 0M16.5 13.5a2.5 2.5 0 1 1 2.5 3 2.5 2.5 0 1 1-5.5 0'],
@@ -22,7 +24,6 @@ const tabs=[
  ['vessels','Mạch máu',[2,3,6],'M12 21v-7M12 14C12 10 6 11 6 4M12 14c0-4 6-3 6-10M8 9.5C5 9.5 4 8.5 3 7M16 9.5c3 0 4-1 5-2.5'],
  ['nerves','Thần kinh',[4,5],'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6M12 9V3M12 15v6M9.5 10.5 4 7M14.5 10.5 20 7M9.5 13.5 4 17M14.5 13.5 20 17']
 ]
-export const settings={index:-1,labels:false,opacity:[1,1,.95,.95,.95,.95,.85,1,1],enabled:layers.map((_,i)=>!i)}
 const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${d}"/></svg>`
 const arrow=icon('M5 12h14m-6-6 6 6-6 6')
 const layerRow=i=>`<div class="layer" data-layer="${i}"><label><input type="checkbox" ${i?'':'checked'}>${layers[i]}</label><button aria-label="Xem riêng ${layers[i]}">Xem riêng</button><input aria-label="Độ trong suốt ${layers[i]}" type="range" value="${100*settings.opacity[i]}"></div>`
@@ -95,7 +96,7 @@ export function launch(){
    else tabButtons[i].removeAttribute('aria-label')
   })
   if(!document.body.classList.contains('whole'))return
-  document.querySelectorAll('#networks input').forEach((el,i)=>el.checked=settings.enabled[i+2])
+  document.querySelectorAll('#networks input').forEach((el,i)=>el.checked=settings.enabled[i+2]||needs.has(i+2))
   document.oninput?.({target:panel})
  }
  // Muscles come with their tendons, which can then be switched off on their own.
@@ -121,6 +122,8 @@ export function launch(){
  })
  for(const el of panel.querySelectorAll('[data-link]'))el.oninput=()=>{$('#'+el.dataset.link).value=el.value;sync()}
  wireMotion()
+ onNeeds(sync)
+ wireCards($('#model'))
  const deep=$('#bodyAI input')
  deep.checked=bodyAI.chosen
  deep.oninput=()=>bodyAI.choose(deep.checked)

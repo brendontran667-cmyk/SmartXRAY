@@ -4,7 +4,8 @@
 import {Vector3,Vector4,Matrix4,Int8BufferAttribute,Uint16BufferAttribute,Uint8BufferAttribute} from 'three'
 import {HINGE,KNUCKLES,PIVOT,smooth} from './kinematics.js'
 const V=Vector3,RAD=Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),v=a=>new V(...a)
-export const motion={on:true,glow:true,flow:true}
+// explain: name the movement on the screen; tint: colour the muscles that make and oppose it.
+export const motion={on:true,glow:true,flow:true,explain:true,tint:true}
 try{Object.assign(motion,JSON.parse(localStorage.getItem('motion'))||{})}catch{}
 export function keepMotion(){try{localStorage.setItem('motion',JSON.stringify(motion))}catch{}}
 

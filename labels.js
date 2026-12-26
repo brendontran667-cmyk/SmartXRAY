@@ -7,6 +7,7 @@ import {named} from './names.js'
 import marks from './landmarks.js'
 import {skinned} from './full.js'
 import {cover} from './snapshot.js'
+import {register,roleOf,dimmed} from './focus.js'
 import {placed,apart} from './shape.js'
 import * as T from 'three'
 const V=T.Vector3
@@ -24,7 +25,7 @@ export function structures(mesh,sources,counts,layer,key=''){
  mesh.userData.structures=sources.map((source,i)=>{
   const [name,rank]=named(source)||[],t={id:things.length,source,name,rank,layer,key,mesh,first,count:counts[i],samples:null}
   first+=counts[i]
-  things.push(t)
+  things.push(t);register(t)
   return t
  })
 }
@@ -75,8 +76,8 @@ export function resample(){
 }
 
 // ---- The hidden picture: number of the structure and its depth, for every spot.
-const mode={value:0},covers=new WeakMap()
-function number(mesh){
+const mode={value:0},least={value:0},covers=new WeakMap()
+export function number(mesh){
  const g=mesh.geometry
  if(!g.attributes.structure){
   const ids=mesh.userData.structureIds??=(()=>{
@@ -92,10 +93,12 @@ function idMaterial(source){
  if(!m){
   const tissue=!!source.uniforms.tissueType,cut=source.fragmentShader.includes('above>.98')
   m=new T.ShaderMaterial({
-   vertexShader:'attribute float structure;varying float number;\n'+source.vertexShader.replace('void main(){','void main(){number=structure;'),
-   fragmentShader:`varying float number;uniform float only;${cut?'varying float above;':''}
+   vertexShader:'varying float number;\n'+source.vertexShader.replace('void main(){','void main(){number=structure;'),
+   fragmentShader:`varying float number,role;uniform float only,focusOn,ghost,least;${cut?'varying float above;':''}
    ${tissue?'varying vec3 P;varying vec4 F;uniform vec3 span;uniform vec2 parts;uniform float tissueType;':''}
    void main(){
+    // What the focus hides has no name and cannot be tapped.
+    if(focusOn>.5&&focusOn<1.5&&role<.5&&ghost<least)discard;
     ${cut?'if(above>.5)discard;':''}
     ${tissue?`
     float shade=floor(F.w/256.+.002),belly=(F.w-256.*shade)/127.;
@@ -108,7 +111,7 @@ function idMaterial(source){
     gl_FragColor=vec4(mod(id,256.),floor(id/256.),mod(z,256.),floor(z/256.))/255.;
    }`
   })
-  m.uniforms={...source.uniforms,only:mode}
+  m.uniforms={...source.uniforms,only:mode,least}
   covers.set(source,m)
  }
  m.side=source.side
@@ -116,8 +119,9 @@ function idMaterial(source){
 }
 let target=null,pending=false,last=0,pause=350,epoch=0
 const SCALE=3
-function look(r,ar,net,cam,unit){
- const started=performance.now(),xray=document.querySelector('#xray').classList.contains('on')
+// limit: 2 leaves out all that is faded by the focus, 0.5 only what it hides.
+function paint(r,ar,net,cam,limit){
+ const xray=document.querySelector('#xray').classList.contains('on')
  const w=Math.max(16,Math.round(cam.right/SCALE)),h=Math.max(16,Math.round(cam.top/SCALE))
  // Opaque parts hide each other. See-through ones get a picture per layer.
  const tiles=new Map([['solid',[]]]),meshes=[],put=(key,m,only)=>{if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push([m,only])}
@@ -134,7 +138,8 @@ function look(r,ar,net,cam,unit){
  })
  if(!net.solo)visit(ar)
  visit(net.scene)
- if(!meshes.length){digest(null,[],[],{});return}
+ if(!meshes.length)return null
+ least.value=limit
  const order=[...tiles.keys()]
  if(!target)target=new T.WebGLRenderTarget(w,h,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})
  if(target.width!==w||target.height!==h*order.length)target.setSize(w,h*order.length)
@@ -160,14 +165,21 @@ function look(r,ar,net,cam,unit){
   meshes.forEach((m,i)=>{m.material=held[i];m.visible=true})
   r.setRenderTarget(null);r.setClearColor(clear,alpha);r.autoClear=auto
  }
+ return {w,h,order,meshes}
+}
+function look(r,ar,net,cam,unit){
+ const started=performance.now(),picture=paint(r,ar,net,cam,2)
+ if(!picture){digest(null,[],[],{});return}
+ const {w,h,order,meshes}=picture
  // Where the points are in this very frame. The picture itself arrives a little later.
  const points=[],p=new V(),b1=new V()
  const add=(t,item)=>{p.project(cam);points.push({t,...item,x:(p.x+1)/2*w,y:(p.y+1)/2*h,z:(p.z+1)/2*65535})}
  for(const m of meshes)for(const t of m.userData.structures){
-  if(!t.name)continue
+  if(!t.name||dimmed()&&!roleOf(t.id))continue
   if(!t.samples)sample(t)
   for(const s of t.samples){place(m,p,s.vertex);add(t,s)}
-  for(const mark of t.marks){
+  // A card is about whole structures, not about every spot on them.
+  if(settings.labels)for(const mark of t.marks){
    if(mark.off&&!mark.hole&&place(m,b1.copy(mark.off)).z-place(m,p.copy(mark.at)).z<-.75*unit)continue
    place(m,p.copy(mark.at));add(t,{mark})
   }
@@ -334,7 +346,9 @@ function choose(cam,area,joints){
 }
 // Called after every drawn frame. joints: names with a place on the screen, from frameUI.
 export function annotate(r,ar,net,cam,root,joints){
- if(!settings.labels||settings.index<0){if(shown.size||sight.size)clearLabels();return}
+ stage={r,ar,net,cam,root}
+ if(!settings.labels&&!dimmed()||settings.index<0){if(shown.size||sight.size)clearLabels();return}
+ if(!settings.labels)joints=[]
  const now=performance.now(),dt=Math.min(200,now-before);before=now
  if(!root)return
  const unit=Math.hypot(root.elements[4],root.elements[5],root.elements[6])
@@ -417,6 +431,32 @@ function uncross(list,blocks,pitch,side){
   if(crossing(s,t,i)>6&&crossing(t,s,i)<0){list[i-1]=t;list[i]=s;i++;changed=true}
  }
  return changed
+}
+// The structure under a finger or the mouse, or null. Thin vessels and nerves may be missed by a little.
+let stage=null
+export function pick(x,y){
+ if(!stage?.root)return null
+ const {r,ar,net,cam}=stage
+ if(document.body.classList.contains('rear'))x=cam.right-x
+ if(!inside(x,y))return null
+ const picture=paint(r,ar,net,cam,.5)
+ if(!picture)return null
+ const {w,h,order}=picture,R=4,cx=Math.floor(x/SCALE),cy=Math.floor((cam.top-y)/SCALE),pixels=new Uint8Array(4*(2*R+1)**2)
+ const lines=[],faces=[]
+ order.forEach((tile,row)=>{
+  const x0=Math.max(0,cx-R),y0=Math.max(0,cy-R),wide=Math.min(w,cx+R+1)-x0,high=Math.min(h,cy+R+1)-y0
+  if(wide<1||high<1)return
+  r.readRenderTargetPixels(target,x0,row*h+y0,wide,high,pixels)
+  for(let j=0;j<high;j++)for(let i=0;i<wide;i++){
+   const k=4*(j*wide+i),t=things[pixels[k]+256*pixels[k+1]]
+   if(!t?.name)continue
+   const far=Math.hypot(x0+i-cx,y0+j-cy),z=pixels[k+2]+256*pixels[k+3],cord=t.layer>1&&t.layer<7
+   if(cord&&far<=2.3)lines.push([far,z,t])
+   if(far<=R)faces.push([far+(tile==='solid'||t.layer===MUSCLE?0:.5),z,t])
+  }
+ })
+ const best=(lines.length?lines:faces).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0]
+ return best?.[2]||null
 }
 // For tests: names in the last hidden picture, names shown, and how many points of each part
 // lay in front of everything drawn, which means that place() and the shaders disagree.
