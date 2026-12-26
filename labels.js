@@ -4,6 +4,7 @@
 import {settings,HAND,WRIST,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
 import {named} from './names.js'
 import marks from './landmarks.js'
+import {skinned} from './full.js'
 import {cover} from './snapshot.js'
 import {placed,apart} from './shape.js'
 import * as T from 'three'
@@ -27,19 +28,12 @@ export function structures(mesh,sources,counts,layer,key=''){
  })
 }
 // Where a point of a mesh is drawn: the same steps as in its vertex shader.
-const a=new V(),b=new V()
+const b=new V()
 function place(mesh,p,vertex=-1){
  const u=mesh.material.uniforms,g=mesh.geometry.attributes
  if(vertex>=0)p.fromBufferAttribute(g.position,vertex)
- if(u.torsoWarpActive?.value)mesh.userData.bend?.(p)
- if(vertex>=0&&u.handSkinActive?.value>.5&&g.handJoint){
-  a.set(0,0,0)
-  for(let i=0;i<4;i++){
-   const w=g.handWeight.getComponent(vertex,i)
-   if(w)a.addScaledVector(b.copy(p).applyMatrix4(u.handMatrices.value[g.handJoint.getComponent(vertex,i)]),w)
-  }
-  p.copy(a)
- }
+ if(u.torsoWarpActive?.value)mesh.userData.bend?.(p,vertex)
+ if(vertex>=0&&u.handSkinActive?.value>.5&&g.handJoint)skinned(mesh,vertex,p)
  return p.applyMatrix4(mesh.matrixWorld)
 }
 // Points spread evenly over the surface of a structure.

@@ -5,6 +5,7 @@ import {applyHandDeformation,sideFade} from './full.js'
 import {cord,light as illuminate} from './surface.js'
 import {shaped} from './shape.js'
 import {contact} from './post.js'
+import {readLiving,dressCord,holdCords,flow,motion} from './living.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const systems=['Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch']
@@ -12,11 +13,14 @@ const colors=['#ff4545','#429aff','#ffcf58','#ffed94','#fe7194']
 // Vessel walls and nerves as they look in tissue. X-ray keeps the brighter coding above.
 const natural=['#c01f1c','#3a4a78','#dcb75e','#e6d08a','#c43a4a']
 async function load(area,surfaceVolume){
- const response=await fetch('./'+area+'-net.bin')
- if(!response.ok)throw Error(area)
- const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ const unpack=async file=>{
+  const response=await fetch(file)
+  if(!response.ok)throw Error(file)
+  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ }
+ const [raw,living]=await Promise.all([unpack('./'+area+'-net.bin'),area==='full'?readLiving(unpack).catch(e=>{console.warn(e)}):null])
  const scene=new T.Scene(),sets=new Map()
- let p=0
+ let p=0,seen=0
  function read(n){p+=n;return raw.slice(p-n,p)}
  while(p<raw.byteLength){
   let [i,l,n,count]=new Uint32Array(read(16))
@@ -30,6 +34,8 @@ async function load(area,surfaceVolume){
   geometry.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(n*6)),v=>v/(area==='full'?25:100)),3))
   geometry.setIndex(new T.BufferAttribute(new Uint16Array(read(count*2)),1))
   geometry.computeVertexNormals()
+  if(living)dressCord(geometry,living,seen)
+  seen+=n
   // Illustrative microvascular loops on sampled arterial surfaces, in atlas mm.
   if(i===0&&area==='full'&&zone!=='head'){
    const k='4'+zone
@@ -66,9 +72,10 @@ async function load(area,surfaceVolume){
   if(!list.length)continue
   const material=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,forceSinglePass:true,
-   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},sideFade:{value:1},light:{value:1},nerve:{value:i===2||i===3?1:0},room:{value:null},surfaceVolume:{value:surfaceVolume}},...cord
+   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},sideFade:{value:1},light:{value:1},nerve:{value:i===2||i===3?1:0},room:{value:null},surfaceVolume:{value:surfaceVolume},kind:{value:i===4?3:Math.min(i,2)},beat:flow.beat,nerveBeat:flow.nerve},...cord
   })
   const mesh=new T.Mesh(mergeGeometries(list),material)
+  if(living&&i<4&&/^(arm|thigh)\./.test(zone))mesh.userData.hold=holdCords(mesh.geometry.attributes.grip)
   mesh.userData.full=mesh.geometry.index;mesh.userData.names=names;mesh.userData.system=i;mesh.userData.zone=zone;mesh.matrixAutoUpdate=false;mesh.name=systems[i];scene.add(mesh)
   // The capillaries are a drawing, not structures of the atlas.
   if(i<4)structures(mesh,names.map(n=>n.name),names.map(n=>n.points),i+2)
@@ -184,7 +191,7 @@ export function networks(body,update,surfaceVolume){
  const solidLook=()=>!$('#xray').classList.contains('on')
  function paint(r,base,cam,anchor,visible,keep){
   const deep=rich&&contacts&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
-  if(room){room[4].x=rich?1:0;illuminate(base,room);if(cords)illuminate(current,room)}
+  if(room){room[4].x=rich?1:0;room[4].y=motion.on&&motion.glow?1:0;illuminate(base,room);if(cords)illuminate(current,room)}
   if(cords)place(anchor)
   if(!deep){
    if(!solo.checked||!cords)r.render(base,cam)
