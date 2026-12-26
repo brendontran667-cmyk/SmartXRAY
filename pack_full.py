@@ -13,14 +13,16 @@ def tidy(key,name,v,t,mark):
  a,b,c=(v-v.mean(0))[t.reshape(-1,3)].transpose(1,0,2)
  if np.sum(np.cross(a,b)*c)<0:t=t.reshape(-1,3)[:,::-1].copy().ravel()
  step=spacing(v,t)
- if len(v)>(1200 if key=='ribs.l' else 2500) and step<3.7:
+ if len(v)>(1200 if key=='ribs.l' or step<2.2 and key.split('.')[0] not in skeletal else 2500) and step<3.7:
   # Finer than the camera view can show.
   keep=max((step/(5 if len(v)>10000 else 3.9))**2,.12)
   w,f=simplify(v.astype('f'),t.reshape(-1,3).astype('i'),target_reduction=1-keep)
   mark=mark[cKDTree(v).query(w)[1]];v,t=w,f.astype('i').ravel()
- elif step>(5.6 if muscular(key) else 0) and len(v)<2200:
+ elif step>(5.6 if muscular(key) else 0 if key.split('.')[0] in skeletal else 2) and len(v)<2200:
   # The marks go through the same subdivision as the surface.
-  w,t=smooth(np.column_stack([v,mark]),t)
+  w=np.column_stack([v,mark])
+  # Some ligaments are a handful of points in the source and need a second pass.
+  for _ in range(2 if len(v)<60 else 1):w,t=smooth(w,t)
   v,mark=w[:,:3],w[:,3]
  if name in ('Longissimus thoracis muscle.l','Iliocostalis lumborum muscle.l'):
   # Common tendon over the sacrum and lower lumbar spine. The source leaves it unmarked.

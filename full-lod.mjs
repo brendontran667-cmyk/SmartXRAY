@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import z from 'node:zlib'
 await opt.ready
 // Share of the triangles kept. Finely modelled trunk bones can lose more than slim limb parts.
-const share=key=>/^(ribs|neck|girdle|chest)/.test(key)?.07:.18
+const share=key=>/^(ribs|neck|girdle|chest)(\.|$)/.test(key)?.07:/^(shoulder|elbow|wrist|pelvic|knee|cartilage|ankle)|^(girdle|fore|hand|hip|leg|spine)L/.test(key)?.25:.18
 let total=0,kept=0
 const out=[]
 for(const file of ['full','body']){
@@ -19,7 +19,7 @@ for(const file of ['full','body']){
   const idx=new Uint16Array(read(2*f))
   // Occlusion, and tendon marks for the limbs.
   read(file==='full'?2*n:n)
-  let [small]=opt.simplify(idx,xyz,3,Math.max(90,3*Math.floor(f*share(key)/3)),share(key)<.1?.03:.018)
+  let [small]=opt.simplify(idx,xyz,3,Math.min(f,Math.max(90,3*Math.floor(f*share(key)/3))),share(key)<.1?.03:.018)
   if(!small.length)small=idx
   out.push(Buffer.from(new Uint32Array([n,small.length]).buffer),Buffer.from(Uint16Array.from(small).buffer))
   total+=f/3;kept+=small.length/3
