@@ -7,6 +7,7 @@ import {wireCards} from './cards.js'
 import {motionPanel,wireMotion} from './motion-panel.js'
 import {casesPanel,wireCases,casesOf} from './cases-panel.js'
 import {toolbar,wireToolbar,closeTool,toolOpen,hideCard,readout,lean} from './toolbar.js'
+import {clinicHome,clinicTools,wireClinic,regionOpened,cameraClosed} from './clinic.js'
 import {clearLabels} from './labels.js'
 import {lens} from './lens.js'
 import {wireLens,closeLens,freshLens} from './lens-view.js'
@@ -20,7 +21,7 @@ const regions=[
 export const regionName=i=>regions[i][0]
 export const HAND=4,WRIST=11
 // Order of the cards, from the shoulder down. A region keeps its number, which its picture and hints go by.
-const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
+export const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
 // Tabs of the layer tool with the layers in each. Vessels and nerves keep the numbers used by their own menu.
 const tabs=[
  ['bones','Xương',[0,LIGAMENT],'M7.5 10.5 13.5 16.5M10.5 7.5 16.5 13.5M7.5 10.5a2.5 2.5 0 1 1-2.5-3 2.5 2.5 0 1 1 5.5 0M16.5 13.5a2.5 2.5 0 1 1 2.5 3 2.5 2.5 0 1 1-5.5 0'],
@@ -55,16 +56,23 @@ const tools=[
 export let setLayers=()=>{}
 // Opens the camera on a region, by number, and leaves layers, tool and card as they are. Set by launch.
 export let openRegion=()=>{}
+// Tells which side of the body is meant, 'l', 'r' or '' for both. Set by launch.
+export let setSide=()=>{}
+// Close to these joints only one limb is followed. Without a side that is the one seen best.
+const oneLimb=i=>[2,7,9,12].includes(i)
+// Closes the camera and goes back to the first screen. Set by launch.
+export let goHome=()=>{}
 export function launch(){
  document.body.insertAdjacentHTML('beforeend',`
  <div id="welcome"><div class="intro"><small>Chào mừng đến với</small><h1>Khoa Ngoại Chấn Thương</h1></div>
+ ${clinicHome()}
  <div id="cards">${cards.map(i=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${regions[i][0]}${arrow}</span></button>`).join('')}</div></div>
  <div id="where"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button><strong></strong></div>
  <div id="actions"><button id="lensToggle" aria-pressed="false" aria-label="Kính lúp X-ray" title="Kính lúp X-ray">${icon('M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15.2 15.2 21 21M6.5 9.5q3.5-3 7 0M6.5 12q3.5-3 7 0')}</button>
  <button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
  <button id="adjustments">${icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button></div>
- ${toolbar(tools)}
+ ${toolbar([...tools,...clinicTools()])}
  <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
@@ -128,6 +136,7 @@ export function launch(){
  for(const el of panel.querySelectorAll('[data-link]'))el.oninput=()=>{$('#'+el.dataset.link).value=el.value;sync()}
  wireMotion()
  wireCases()
+ wireClinic()
  onNeeds(sync)
  wireCards($('#model'))
  const deep=$('#bodyAI input')
@@ -184,16 +193,16 @@ export function launch(){
   clearLabels();$('#issue').hidden=true
   readout('')
   report('')
-  settings.index=-1
+  settings.index=-1;settings.hands=[]
  }
  // Back to the regions. Turning the camera or changing region keeps the open tool and card.
- function leave(){close();closeLens();closeTool();hideCard()}
+ function leave(){const was=settings.index>=0;close();closeLens();closeTool();hideCard();if(was)cameraClosed()}
  window.traumaError=message=>{if(settings.index>=0){document.body.classList.remove('waiting');lean(false);$('#issue').textContent=message;$('#issue').hidden=false}}
  async function open(i){
   close();freshLens()
   const id=epoch,[name,view,zones]=regions[i]
   settings.index=i
-  casesOf(i)
+  casesOf(i);regionOpened(i)
   $('#where strong').textContent=name
   document.body.classList.add('exam','waiting')
   document.body.classList.toggle('rear',window.smartXrayFacingMode==='environment')
@@ -214,7 +223,7 @@ export function launch(){
    await loading
    if(id!==epoch)return
    if(!document.body.classList.contains('whole')){loading=null;throw Error('model')}
-   $('#bodySide').value=''
+   $('#bodySide').value=oneLimb(i)?settings.side:''
    $('#wholeView').value=view;$('#wholeView').oninput()
    $('#netRegion').replaceChildren(new Option(name,zones,true,true))
    $('#opacity').value=100
@@ -233,12 +242,19 @@ export function launch(){
    window.traumaError(e.name==='NotAllowedError'?'Vui lòng cấp quyền camera.':'Không thể mở phiên AR. Hãy quay lại và thử lại.')
   }
  }
+ setSide=side=>{
+  settings.side=side
+  const next=oneLimb(settings.index)?side:''
+  if($('#bodySide').value===next)return
+  $('#bodySide').value=next;sync()
+ }
  openRegion=i=>{if(!history.state?.exam)history.pushState({exam:true},'');return open(i)}
  for(const b of $('#cards').children)b.onclick=()=>{
   settings.enabled=layers.map((_,i)=>!i);solo=-1;joined=false;openTab(0)
   lean(false);openRegion(+b.dataset.i)
  }
- $('#home').onclick=()=>{leave();if(history.state?.exam)history.back()}
+ goHome=()=>{leave();if(history.state?.exam)history.back()}
+ $('#home').onclick=goHome
  $('#reverse').onclick=()=>{window.smartXrayFacingMode=document.body.classList.contains('rear')?'user':'environment';open(settings.index)}
  window.addEventListener('popstate',leave)
  window.addEventListener('pagehide',close)

@@ -75,6 +75,7 @@ export function explain({limbs,hand,seen,last}){
   if(hand.forearm)Object.assign(mine,wristBend(hand.root,hand.forearm,hand.rest,hand.side==='r'))
  }
  if(!last)return
+ settings.hands=Object.keys(hands)
  const now=performance.now(),letters=watched[settings.index]||'',values={},loads={}
  if(region!==settings.index){region=settings.index;follow.reset();planes={};wrote=0}
  for(const side of ['l','r']){
@@ -88,9 +89,10 @@ export function explain({limbs,hand,seen,last}){
  const said=follow.step(values,loads,now)
  if(now-wrote<250)return
  wrote=now
- const s=motion.explain&&seen?said:null
+ const clinic=document.body.classList.contains('clinic'),s=motion.explain&&seen&&!clinic?said:null
  if(!touched)try{touched=!!localStorage.getItem('tapped')}catch{}
- readout(s?sentence(s).line:seen&&!touched?HINT:'')
+ // In the clinic the line belongs to whatever the doctor has open.
+ if(!clinic)readout(s?sentence(s).line:seen&&!touched?HINT:'')
  showTint(s,motion.tint)
  if(document.querySelector('#explain').offsetParent)describe(s)
 }
