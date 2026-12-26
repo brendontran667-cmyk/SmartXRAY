@@ -32,8 +32,15 @@ const deg=a=>a*180/Math.PI
  const m=pose(at(35))
  assert(rest.wrist.clone().applyMatrix4(m).distanceTo(rest.wrist)<1e-6);assert(Math.abs(m.determinant()-1)<1e-6)
  // One detection more or less does not make it jump.
- const state={};forearmPose(root,rest,at(30),middle,state,16)
+ const state={};forearmPose(root,rest,at(30),middle,state,16);assert.equal(state.known,1)
  assert(Math.abs(way(forearmPose(root,rest,null,middle,state,16))-30)<3)
+ // Without a direction the forearm fades out within a second and a half, but not at once.
+ assert(state.known>.9)
+ for(let t=0;t<1500;t+=16)forearmPose(root,rest,null,middle,state,16)
+ assert(state.known<.05)
+ for(let t=0;t<800;t+=16)forearmPose(root,rest,at(30),middle,state,16)
+ assert(state.known>.95)
+ const fresh={};forearmPose(root,rest,at(170),middle,fresh,16);assert.equal(fresh.known,0,'an elbow that cannot be is no direction')
 }
 {
  const hand=Array.from({length:21},(_,i)=>({x:.5+(i%4)*.02,y:.6-(i>>2)*.03,z:0})),h=handTracker()
