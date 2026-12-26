@@ -478,6 +478,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true,patience:800})
  let shadow=0,busy=false,shownAt=0,latency=0,wobble=0,recent=[],newest=0,spacing=33,behind=2,settled=0
  const MAX_DELAY=170
+ budget.settle()
+ let wasDeep,waiting=0
  let seen=null,shownPoints=null,cameraFrames=0,cameraMark=0
  const sun=roomLight()
  net.rich=live&&budget.rich
@@ -603,27 +605,34 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   // How many pictures the camera delivered meanwhile. A camera in dim light is slow by itself.
   const camera=cameraFrames&&cameraMark?(cameraFrames-cameraMark)*1000/elapsed:0
   cameraMark=cameraFrames
-  budget.update(fps,latency,camera)
-  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.deep?'AI 3D · ':'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':'')+(running?.deep||handOnly||!live?'':' · '+bodyAI.idle),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
+  // Loading the body AI and the first seconds of a session stutter, whatever the picture costs. Later the AI
+  // shares the graphics chip, but only skipped pictures are a reason to draw less, not slower tracking.
+  if(bodyAI.loading||running?.deep!==wasDeep)budget.settle()
+  wasDeep=running?.deep
+  budget.update(fps,running?.deep?0:latency,camera)
+  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.pace||'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':'')+(running?.deep||handOnly||!live?'':' · '+bodyAI.idle),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
   if(budget.density!==density)pendingRatio=budget.density
   net.rich=budget.rich
   frames=0;mark=performance.now()
+ }
+ function look(now){
+  busy=true;waiting=0;grab()
+  const started=performance.now()
+  detect(now).then(()=>{
+   const took=performance.now()-started
+   if(!latency)latency=took
+   meter?.detection(now,took,seen)
+   wobble+=(Math.abs(took-latency)-wobble)*.1;latency+=(took-latency)*.1
+  }).catch(fail).finally(()=>{busy=false;if(waiting&&id===session)look(waiting)})
  }
  function liveFrame(now,meta){
   if(id!==session)return
   try{
    if(video.readyState>=2&&video.currentTime!==last){
     last=video.currentTime
-    if(!busy){
-     busy=true;grab()
-     const started=performance.now()
-     detect(now).then(()=>{
-      const took=performance.now()-started
-      if(!latency)latency=took
-      meter?.detection(now,took,seen)
-      wobble+=(Math.abs(took-latency)-wobble)*.1;latency+=(took-latency)*.1
-     }).catch(fail).finally(()=>{busy=false})
-    }
+    // The body AI goes on with this picture as soon as it is free, instead of idling until the next one.
+    if(busy)waiting=running?.deep?now:0
+    else look(now)
     cameraFrames=meta?.presentedFrames||0
     const shot=delayed(now),begun=performance.now()
     present(shot);frameShown((body.full?Math.min:Math.max)(canvas.clientWidth/shot.w,canvas.clientHeight/shot.h));adapt()

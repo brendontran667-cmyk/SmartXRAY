@@ -228,10 +228,11 @@ Trọng số MoveNet (Google, Apache 2.0) lấy từ gói npm @vladmandic/human-
 
 ### Bám theo AI 3D (tuỳ chọn)
 
-Công tắc "Bám theo AI 3D" ở cuối bảng điều khiển đổi nguồn khớp xương sang InstantHMR (`body3d/`). Mặc định tắt, nhớ theo máy. Cần WebGPU với số 16 bit và tải khoảng 85 MB từ Hugging Face ở lần đầu; ảnh camera không rời máy. Máy không đủ điều kiện, báo lỗi hoặc cần hơn 80 ms mỗi hình tự trở về cách bám thường.
+Công tắc "Bám theo AI 3D" ở cuối bảng điều khiển đổi nguồn khớp xương sang InstantHMR (`body3d/`). Mặc định tắt, nhớ theo máy. Cần WebGPU với số 16 bit và tải khoảng 85 MB từ Hugging Face ở lần đầu; ảnh camera không rời máy. Máy không đủ điều kiện, báo lỗi hoặc cần hơn 120 ms mỗi hình tự trở về cách bám thường.
 
 - `body3d/source.js` tải và gọi AI, `body3d/landmarks.js` đổi 70 điểm sang 33 mốc của ứng dụng và đối chiếu với MoveNet: khuỷu, cổ tay lệch được đưa về chỗ MoveNet thấy hoặc ẩn đi; phần lớn khớp lệch thì bỏ hình đó.
-- MediaPipe chỉ chạy mỗi tám hình để lấy đường viền người.
+- Hình không phải chờ hai bộ nhận diện kia: MoveNet đối chiếu mỗi 160 ms (liên tục khi có khớp phải sửa), MediaPipe lấy đường viền người mỗi 500 ms. AI bắt đầu hình mới ngay khi rảnh.
+- Lúc tải AI và ba giây đầu mỗi vùng không tính vào việc chọn mức đồ họa.
 - `docs/thu-ai-3d/joints.onnx` tính 70 điểm từ tư thế, xuất từ khung MHR và bảng điểm của InstantHMR (SAM License, kèm trong `LICENSE-SAM.txt`). Trọng số InstantHMR chỉ dùng phi thương mại.
 - Kiểm tra: `node body-ai-test.mjs`. `window.smartXrayBodyDevice='cpu'` chạy bản nhỏ trên CPU để thử không cần card đồ họa.
 

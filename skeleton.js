@@ -128,22 +128,42 @@ function second(){
 }
 export async function skeleton(video,gl){
  const main=await adaptive('pose',video,gl),helper=second(),merge=fusion(),body=helper&&bodySource()
- // With the body AI in charge MediaPipe only draws the outline of the person, now and then.
- const MASK=8
- let turn=0,deep=false
+ // With the body AI in charge the others no longer hold up a picture. Every CHECK ms MoveNet confirms
+ // the body, and every MASK ms MediaPipe adds the outline of the person.
+ const CHECK=160,MASK=500
+ let deep=false,checking=null,checked=-Infinity,masked=-Infinity,edge=null,helperMs=0
+ async function confirm(frame,time,w,h,estimate){
+  checked=time
+  const drawn=time-masked>MASK
+  if(drawn)masked=time
+  // Both take their copy of the picture here, before it changes.
+  const own=helper.run(frame),masks=drawn?main.run(frame,time).catch(()=>null):null
+  try{
+   const [data,answer]=await Promise.all([estimate,own]),points=answer?.points
+   helperMs=answer?.ms||helperMs
+   body.check(data,points,time,w,h)
+   const lm=body.joints(data),other=(await masks)?.[0],mask=other?.mask
+   if(mask&&lm&&points&&merge(points,other.landmarks?.[0],time,w,h).agrees)edge=outline(mask.data,mask.width,mask.height,lm)
+  }catch(e){console.warn(e)}
+  finally{checking=null}
+ }
  return {
   close(){main.close();helper?.close();body?.close()},
   get deep(){return deep},
+  get pace(){return deep?`AI 3D ${body.ms} ms · đối chiếu ${Math.round(helperMs)} ms · `:''},
   get gpu(){return main.gpu},
   get light(){return main.light},
   async run(frame,time){
    const w=frame.width||frame.videoWidth,h=frame.height||frame.videoHeight,steady=!!helper?.ready
    deep=steady&&body.active(time)
    if(deep){
-    const [data,own,masks]=await Promise.all([body.estimate(frame),helper.run(frame),turn++%MASK?null:main.run(frame,time)])
-    const lm=body.check(data,own?.points,time,w,h),other=masks?.[0],mask=other?.mask
-    const fits=mask&&lm&&merge(own.points,other.landmarks?.[0],time,w,h).agrees
-    return [{landmarks:lm?[lm]:[],skeleton:true,model:own?.model,ms:data?.ms,outline:fits?outline(mask.data,mask.width,mask.height,lm):null}]
+    const estimate=body.estimate(frame)
+    if(!checking&&(body.doubtful||time-checked>CHECK))checking=confirm(frame,time,w,h,estimate)
+    const data=await estimate,lm=body.joints(data),drawn=edge
+    edge=null
+    // Without a body there is nothing to wait for but MoveNet.
+    if(!data)await checking
+    return [{landmarks:lm?[lm]:[],skeleton:true,ms:body.ms,outline:drawn}]
    }
    const [[result],own]=await Promise.all([main.run(frame,time),helper?.run(frame)])
    const points=own?.points
