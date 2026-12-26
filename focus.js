@@ -13,6 +13,8 @@ export const colors={related:'#ffd27a',origin:'#ff7d66',insertion:'#5aa8ff',agon
 const share={related:0,origin:.42,insertion:.42,agonist:.5,antagonist:.5,injured:.72,weak:.85}
 // data: the role of each structure. cells: the same for the shaders, plus 16 times its depth for the lens.
 const SIZE=64,data=new Uint8Array(SIZE*SIZE),cells=new Uint8Array(SIZE*SIZE)
+const nothing=new DataTexture(new Uint8Array(SIZE*SIZE),SIZE,SIZE,RedFormat,UnsignedByteType)
+nothing.minFilter=nothing.magFilter=NearestFilter;nothing.unpackAlignment=1;nothing.needsUpdate=true
 const map=new DataTexture(cells,SIZE,SIZE,RedFormat,UnsignedByteType)
 map.minFilter=map.magFilter=NearestFilter;map.unpackAlignment=1;map.needsUpdate=true
 // A break line on injured bones: a place in atlas mm of the left side with its reach, and the direction across the line.
@@ -84,6 +86,7 @@ export function register(t){
  const name=plain(t.source)
  if(!names.has(name))names.set(name,t.layer)
  give(t);map.needsUpdate=true
+ if(active?.by.has(name)&&!counting){counting=true;queueMicrotask(recount)}
 }
 function layersOf(name){
  if(/nerve|plexus|ganglia|sympathetic/i.test(name))return [4,5]
@@ -93,16 +96,22 @@ function layersOf(name){
  return layer===undefined?[]:layer===MUSCLE?[MUSCLE,TENDON]:[layer]
 }
 const sign=f=>f?f.dim+JSON.stringify(f.list):''
+// Layers are known once their structures are loaded, which can be after a scenario was opened.
+let counting=false
+function recount(){
+ counting=false
+ const before=[...needs].join()
+ needs.clear()
+ if(active?.dim)for(const e of active.list)if(e.role)for(const i of layersOf(e.name))needs.add(i)
+ if([...needs].join()!==before)refresh()
+}
 function apply(){
  const next=main||tint
  if(sign(next)===sign(active)){active=next;return}
  active=next
  for(const t of known)give(t)
  map.needsUpdate=true
- const before=[...needs].join()
- needs.clear()
- if(active?.dim)for(const e of active.list)if(e.role)for(const i of layersOf(e.name))needs.add(i)
- if([...needs].join()!==before)refresh()
+ recount()
 }
 const pack=(list,dim)=>{
  if(!list?.length)return null
@@ -117,10 +126,13 @@ export function setTint(list){tint=pack(list,false);apply()}
 const each=(root,fn)=>root&&root.traverseVisible(m=>{if(m.isMesh&&m.userData.structures&&m.material.uniforms?.stage)fn(m,m.material.uniforms)})
 let was=false
 // Before every picture. number gives the meshes their structure numbers.
-export function prepare(roots,number){
+// hand: side of the hand that is drawn on its own, if any. The bones of both hands go by one name, so on the hand
+// that is not meant nothing stands out.
+export function prepare(roots,number,hand){
  const on=active?active.dim?1:2:0
  if(!on&&!was&&!lens.on)return
  was=!!on||lens.on
+ const other=hand&&settings.side&&hand!==settings.side
  for(const root of roots)each(root,(m,u)=>{
   if(on||lens.on)number(m)
   const layer=m.userData.structures[0].layer
@@ -129,7 +141,7 @@ export function prepare(roots,number){
   const tendon=m.userData.key==='handT'
   if(layer===MUSCLE)u.outside.value.set(+(settings.enabled[MUSCLE]&&!tendon),+settings.enabled[TENDON])
   else u.outside.value.setScalar(+settings.enabled[layer])
-  u.focusMap.value=map;u.focusOn.value=on;u.stage.value=0
+  u.focusMap.value=other&&on?nothing:map;u.focusOn.value=on;u.stage.value=0
   // The bones stay readable as a map, also in front of a bright room.
   u.faint.value=layer===0?.45:.17
   u.crack.value=crackAt;u.crackAxis.value=crackAxis

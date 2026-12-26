@@ -299,6 +299,20 @@ Công cụ Tình huống có 79 ca giả định cho sinh viên và giảng viê
 - Giới hạn: nội dung là kiến thức giáo khoa phổ biến, đã được AI rà soát, chưa được bác sĩ duyệt. Mô hình không biến dạng theo bệnh: xương gãy không di lệch, bàn tay không tự rủ, vùng mất cảm giác chỉ ghi bằng chữ. Atlas không có rễ thắt lưng cùng, nên các ca L4, L5, S1 đánh dấu ở đĩa đệm.
 - Kiểm tra: `node cases-test.mjs` đối chiếu với atlas và với thần kinh chi phối trong knowledge.js. `node cases-ui-test.cjs` thử danh sách, thẻ, câu hỏi. `node cases-model-test.cjs` mở từng ca trên mô hình với người giả lập; thêm số vùng, như 4,5, để chỉ chạy các vùng đó, và PICTURES=thư_mục để lưu ảnh.
 
+## Phòng khám: giải thích bệnh cho bệnh nhân
+
+Màn hình 13 vùng luôn hiện đầu tiên. Hai tab ở góc trên mở trang riêng: Học tập (mọi tình huống lâm sàng và Ca bí ẩn, `study.js`) và Phòng khám. Trong Phòng khám, bác sĩ gõ tên bệnh (có dấu, không dấu, tên tắt như ACL) hoặc chọn vùng cơ thể, rồi bấm Trái hay Phải ngay trên dòng của bệnh. Camera mở ở chỗ tổn thương, bệnh hiện trên đúng bên đó của bệnh nhân, thẻ chữ lớn giải thích theo bốn bước: Bệnh gì, Vì sao, Điều trị, Khám ngay khi. Nút Bình thường tắt màu đỏ để so sánh. Nút Chọn bệnh đổi sang bệnh khác, bắt đầu từ các bệnh cùng vùng.
+
+- `clinic.js`: khung của phòng khám. Đầu tệp ghi cách thêm một phần mới. Khi `body.clinic` bật, trauma.css ẩn công cụ học tập, chạm vào hình không mở thẻ cơ và dòng giải thích cử động tắt.
+- `finder.js`: ô tìm, nút vùng và danh sách, dùng chung cho Học tập và Phòng khám. `explain.js`: thẻ cho bệnh nhân. `patient.js`: lời giải thích của 79 bệnh, bệnh hay gặp, tên tắt. Cấu trúc tổn thương lấy từ `cases.js`.
+- `setSide('l' | 'r' | '')` trong trauma.js cho biết đang nói về bên nào. Ở khuỷu, gối, cổ chân và bàn chân ứng dụng chỉ bám một bên, nên bên được chọn quyết định bám bên nào.
+- Nếu bên được chọn không có trong hình, ứng dụng nhắc đưa bên đó vào camera và không đánh dấu bên còn lại.
+- Máy chỉ nhớ các bệnh vừa mở, không lưu thông tin bệnh nhân.
+
+Giới hạn: lời giải thích do AI soạn, **chưa được bác sĩ duyệt**, bác sĩ cần đọc trước khi dùng. Chỉ phần điều trị của các bệnh sau được so với trang dành cho bệnh nhân hoặc bài y khoa mở được ngày 2026-12-26: rách chóp xoay, ngón tay búa, đứt gân gót, đứt gân nhị đầu ở khuỷu, gãy xương thuyền (AAOS OrthoInfo), khuỷu tay quần vợt (HSS), huyết khối tĩnh mạch sâu (NHS), đau thần kinh tọa (NHS UHCW), hội chứng ống cổ tay khi mang thai (NHS UHS), gãy nền đốt bàn năm (Merck Manual), bong gân gấp sâu ngón tay (AAFP). Các bệnh còn lại viết theo kiến thức giáo khoa phổ biến. Mô hình là giải phẫu chung, không phải hình bên trong người bệnh, không dùng để chẩn đoán.
+
+Kiểm tra: `node patient-test.mjs` (đủ bài, câu ngắn, không thuật ngữ), `node patient-ui-test.cjs` (tìm bệnh, bốn bước, bốn cỡ màn hình), `node patient-model-test.cjs` (vòng đỏ nằm đúng bên của người giả lập, cả hai camera; thêm số vùng để chạy từng phần).
+
 ## Rà soát nội dung y khoa
 
 Ngày 2026-12-26, AI (Claude) đọc soát toàn bộ 122 thẻ cơ, 11 cặp cử động, 79 tình huống, tên cấu trúc và mốc xương. Đây không phải là sự phê duyệt của bác sĩ.

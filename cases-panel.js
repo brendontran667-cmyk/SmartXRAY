@@ -3,11 +3,11 @@ import {cases,groups} from './cases.js'
 import {named} from './names.js'
 import {setFocus,setCrack,onFocusEnd} from './focus.js'
 import {showCard,closeTool,moveCard} from './toolbar.js'
-import {settings,setLayers,openRegion,regionName} from './trauma.js'
+import {settings,setLayers,setSide,openRegion,regionName} from './trauma.js'
 import {fold} from './lookup.js'
 import {setWound} from './wound.js'
 import {closeLens} from './lens-view.js'
-import {drawPatient,patientFocus,patientClosed} from './explain.js'
+import {drawPatient,patientFocus,patientSight,patientClosed} from './explain.js'
 import {patient as told} from './patient.js'
 const $=s=>document.querySelector(s)
 const byId=new Map(cases.map(c=>[c.id,c]))
@@ -73,13 +73,20 @@ export function wireCases(){
 }
 // The same scenario for a patient: one side, the place of the injury first, everyday words. See explain.js.
 export function startPatient(id,side){start(byId.get(id),false,side)}
+export const startCase=id=>start(byId.get(id))
+// An unknown case of one region, or of any (-1).
+export function startMystery(region){
+ const pool=cases.filter(c=>region<0||belongs(c,region))
+ start(pool[Math.floor(Math.random()*pool.length)],true,undefined,region)
+}
 export const runningPatient=()=>running?.patient?running:null
-function start(c,secret=false,patientSide){
+function start(c,secret=false,patientSide,region=-1){
  const layers=running?.layers||settings.enabled.map((on,i)=>on?i:-1).filter(i=>i>=0)
  running={c,secret,side:patientSide||'',patient:patientSide!==undefined,step:0,healthy:false,layers,order:shuffle(c.ask.slice(1,5))}
  if(secret){
   // The other answers come from the same region too, those of the same kind first.
-  const others=shuffle(cases.filter(o=>o!==c&&belongs(o)))
+  const place=settings.index>=0?settings.index:region>=0?region:c.region
+  const others=shuffle(cases.filter(o=>o!==c&&belongs(o,place)))
   running.guess=shuffle([c,...others.filter(o=>o.group===c.group),...others.filter(o=>o.group!==c.group)].slice(0,4))
  }
  // The lens would hide what the scenario shows.
@@ -98,10 +105,11 @@ function shuffle(list){
 }
 function light(){
  const {c,side,patient,healthy}=running,secret=running.secret||healthy
+ setSide(running.secret?'':side)
  setFocus(patient?patientFocus(running):secret?null:focusOf(c,side))
  setCrack(secret?null:c.own||c.spot.slice(1),c.cut,c.reach)
  // The card moves over when it would lie on every place of the injury.
- setWound(secret?null:{spot:c.spot,own:c.own,side,placed:list=>moveCard(list.every(p=>innerWidth>660?p.x<350:p.y>innerHeight*.64-90))})
+ setWound(secret?null:{spot:c.spot,own:c.own,side,sight:patient&&settings.index===(c.at??c.region)?patientSight:null,placed:list=>moveCard(list.every(p=>innerWidth>660?p.x<350:p.y>innerHeight*.64-90))})
 }
 function show(){
  const mine=running,body=mine.patient?drawPatient(mine,redraw):draw()
@@ -110,7 +118,7 @@ function show(){
   // Still open: another card took the place.
   if(!$('#card').hidden){if(mine.redraw)return;mine.covered=true;setCrack(null);setWound(null);return}
   running=null
-  setFocus(null);setCrack(null);setWound(null)
+  setSide('');setFocus(null);setCrack(null);setWound(null)
   if(settings.index>=0)setLayers(mine.layers)
   if(mine.patient)patientClosed()
  })

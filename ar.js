@@ -218,8 +218,11 @@ import bones from './bones.js'
    points=taps;taps=null;lockedSide=side.value;previous=null;lastFrame=0;action.textContent='Đặt lại mốc';status='Theo dõi theo mốc · ước tính 2D'
   }
   canvas.addEventListener('pointerdown',tap,true)
+  // The side can be chosen while the camera runs, as a scenario does.
+  const follow=()=>{if(sideControl&&!manual&&!taps&&side.value!==sideControl.value){side.value=sideControl.value;clear()}}
   return {
    async infer(input,now){
+    follow()
     if(!specialist)return {handled:false}
     transform=null
     if(specialist.requiresSide&&!side.value)return {handled:true,result:null}

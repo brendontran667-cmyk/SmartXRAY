@@ -12,7 +12,7 @@ const places=require('esbuild').buildSync({entryPoints:[__dirname+'/toolbar.js']
    await p.click('#cards [data-i="0"]')
    assert(!await p.isVisible('#controls'),'Nothing is open at the start')
    const tool=id=>p.click(`[data-tool=${id}]`)
-   const ids=await p.locator('#dock button').evaluateAll(l=>l.map(b=>b.dataset.tool))
+   const ids=await p.locator('#dock button:not(.forClinic)').evaluateAll(l=>l.map(b=>b.dataset.tool))
    // Nothing on the screen may cover anything else or leave the screen.
    const apart=async what=>{
     const wrong=await p.evaluate(()=>{
