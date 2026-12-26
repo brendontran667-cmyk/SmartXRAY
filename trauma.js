@@ -5,6 +5,7 @@ import {layers,settings,MUSCLE,TENDON,LIGAMENT} from './layers.js'
 export {settings,MUSCLE,TENDON,LIGAMENT}
 import {wireCards} from './cards.js'
 import {motionPanel,wireMotion} from './motion-panel.js'
+import {casesPanel,wireCases} from './cases-panel.js'
 import {toolbar,wireToolbar,closeTool,toolOpen,hideCard,readout,lean} from './toolbar.js'
 import {clearLabels} from './labels.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
@@ -14,6 +15,7 @@ const regions=[
  ['Hông',22,'thigh core'],['Đùi',20,'thigh'],['Gối',12,'thigh leg'],['Cẳng chân',21,'leg'],['Cổ chân',14,'leg foot'],['Cột sống',9,'core'],
  ['Cổ tay',24,'fore hand'],['Bàn chân',23,'foot']
 ]
+export const regionName=i=>regions[i][0]
 export const HAND=4,WRIST=11
 // Order of the cards, from the shoulder down. A region keeps its number, which its picture and hints go by.
 const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
@@ -36,7 +38,7 @@ const pages={
  body:`<div class="tune" id="bodySex" role="group" aria-label="Dáng xương nam hoặc nữ"><label>Dáng xương</label><div class="pick"><button data-sex="auto">Tự động</button><button data-sex="male">Nam</button><button data-sex="female">Nữ</button></div><p></p></div>
  <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div>`,
  motion:motionPanel,
- cases:''
+ cases:casesPanel
 }
 const layerPages=`<div id="tabs" role="tablist" aria-label="Nhóm lớp">${tabs.map(([id,name,,d])=>`<button role="tab" id="tab-${id}" aria-controls="page-${id}">${icon(d)}${name}</button>`).join('')}</div>
  ${tabs.map(([id,,list])=>`<div class="page" role="tabpanel" id="page-${id}" aria-labelledby="tab-${id}">${list.map(layerRow).join('')}</div>`).join('')}`
@@ -122,6 +124,7 @@ export function launch(){
  })
  for(const el of panel.querySelectorAll('[data-link]'))el.oninput=()=>{$('#'+el.dataset.link).value=el.value;sync()}
  wireMotion()
+ wireCases()
  onNeeds(sync)
  wireCards($('#model'))
  const deep=$('#bodyAI input')

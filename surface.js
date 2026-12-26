@@ -1,4 +1,4 @@
-import {focusUniforms,focusVertex,focusFragment,isWeak} from './focus.js'
+import {focusUniforms,focusVertex,focusFragment,isWeak,isInjured} from './focus.js'
 // Tileable noise volume in atlas coordinates: rgb = slope, a = height. No UV seams or
 // per-frame uploads, and one fetch gives both the bump direction and the colour variation.
 export function volume(T){
@@ -329,6 +329,15 @@ export const finish=`
  kept*=muscle?mix(parts.x,parts.y,gristly):layerAlpha;
  if(kept<.02)discard;
  gl_FragColor.a*=sideFade*kept;
+ // A fracture: an uneven dark gap with a pale edge.
+ if(bone&&crack.w>0.&&${isInjured}){
+  vec3 away=vec3(abs(P.x),P.yz)-crack.xyz;
+  if(length(away)<crack.w){
+   float gap=abs(dot(away,crackAxis)+3.*(texture(surfaceVolume,P/58.).a*2.-1.)),soft=max(fwidth(gap),.15);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.80,.72),.6*(1.-smoothstep(1.9,1.9+soft,gap)));
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.10,.0,.0),1.-smoothstep(1.,1.+soft,gap));
+  }
+ }
  gl_FragColor=stress(gl_FragColor);`
 
 // Vessel walls and nerve sheaths.
