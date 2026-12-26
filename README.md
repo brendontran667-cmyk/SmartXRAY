@@ -148,7 +148,7 @@ Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc đ
 
 - AI bắt đầu bằng bộ xử lý thường. Nếu máy có card đồ họa, ứng dụng thử thêm trên card trong worker thứ hai với cùng khung hình, và chỉ chuyển sang khi kết quả khớp và nhanh hơn ít nhất 25%.
 - Tư thế dùng MediaPipe Pose Landmarker Full (docs/pose-full.task) vì bản Lite rung mạnh khi chỉ thấy nửa người trên. Máy cần hơn 130 ms cho mỗi khung sẽ tự chuyển về bản Lite (docs/pose.task). Nguồn: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
-- Vùng Bàn tay và cổ tay bám cùng lúc hai bàn tay, mỗi tay giữ danh tính và bên trái phải riêng.
+- Vùng Bàn tay và vùng Cổ tay bám cùng lúc hai bàn tay, mỗi tay giữ danh tính và bên trái phải riêng.
 
 Để đo trên thiết bị thật, mở trang với ?measure ở cuối địa chỉ rồi chọn một vùng. Bảng nhỏ cho biết số hình mỗi giây, thời gian AI và độ trễ. Nút Tải báo cáo đo lưu thời gian và tọa độ khớp của phút gần nhất, không lưu hình ảnh và không gửi đi đâu.
 
@@ -162,7 +162,18 @@ Vùng Vai hiển thị xương đòn, xương bả vai và xương cánh tay. V�
 
 Lớp Cơ có thêm cơ ngực, cơ thang ở vùng Vai và cơ mông ở vùng Hông. Động mạch, tĩnh mạch và thần kinh của phần thân được vẽ ở các vùng Vai, Hông và Cột sống. Các vùng Cánh tay, Cẳng tay, Đùi và Cẳng chân không vẽ dây chằng, vì các xương mà dây chằng bám vào không có trong vùng đó. Xem dây chằng ở vùng khớp tương ứng.
 
-Vùng Bàn tay và cổ tay chưa có đầu dưới xương quay và xương trụ, vì bộ nhận diện bàn tay không cho biết hướng cẳng tay.
+Bàn tay và cổ tay, bàn chân và cổ chân là bốn vùng riêng:
+
+- Bàn tay: xương cổ tay, xương đốt bàn, các ngón, cơ, gân và dây chằng của bàn tay.
+- Cổ tay: đầu dưới xương quay và xương trụ, tám xương cổ tay, xương đốt bàn, dây chằng cổ tay, gân và cơ đi qua khớp. Không có các ngón.
+- Cổ chân: đầu dưới xương chày và xương mác, xương sên, xương gót và phần bàn chân gần khớp.
+- Bàn chân: toàn bộ bàn chân, không có cẳng chân, thêm phần gân từ cẳng chân đi xuống.
+
+Nguồn gộp chung dây chằng cổ chân và bàn chân. full.js tách sáu dây chằng nối cẳng chân với bàn chân thành lớp ankle, phần còn lại thành footL.
+
+Bộ nhận diện bàn tay không cho biết hướng cẳng tay. Vùng Cổ tay lấy hướng này theo thứ tự: khuỷu tay do MoveNet thấy, rồi đường viền da quanh cổ tay (forearm.js), cuối cùng là hướng của xương đốt bàn III khi tay áo che hoặc cẳng tay ngoài khung hình. forearmPose trong full.js xoay cẳng tay quanh khớp cổ tay, còn cơ, gân, mạch và dây chằng uốn theo. Kiểm tra bằng node wrist-test.mjs.
+
+Mỗi vùng giữ một số cố định trong trauma.js (data-i trên thẻ, tên ảnh region*.webp). Thứ tự thẻ nằm riêng trong cards.
 
 ## Cột sống bám theo cơ thể
 
@@ -208,7 +219,7 @@ Tạo lại landmarks.js: giải nén Z-Anatomy.zip như phần Tạo lại dữ
     python3 extract_marks.py
     node pack_marks.mjs
 
-Kiểm tra bằng CHROME=/đường/dẫn/chromium node labels-test.cjs khi đang phục vụ docs trên cổng 3100. Thêm số vùng, như 4,5, để chỉ chạy các vùng đó, và PICTURES=thư_mục để lưu ảnh. Tên cấu trúc chưa được bác sĩ giải phẫu duyệt.
+Kiểm tra bằng CHROME=/đường/dẫn/chromium node labels-test.cjs khi đang phục vụ docs trên cổng 3100. Thêm số vùng (data-i), như 4,5, để chỉ chạy các vùng đó, và PICTURES=thư_mục để lưu ảnh. Tên cấu trúc chưa được bác sĩ giải phẫu duyệt.
 
 ## Chụp ảnh
 

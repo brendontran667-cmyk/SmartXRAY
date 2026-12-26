@@ -3,9 +3,13 @@ import {clearLabels} from './labels.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
 const regions=[
- ['Vai',19,'arm core'],['Cánh tay',16,'arm'],['Khuỷu tay',18,'arm fore'],['Cẳng tay',17,'fore'],['Bàn tay và cổ tay',13,'hand'],
- ['Hông',22,'thigh core'],['Đùi',20,'thigh'],['Gối',12,'thigh leg'],['Cẳng chân',21,'leg'],['Cổ chân và bàn chân',14,'leg foot'],['Cột sống',9,'core']
+ ['Vai',19,'arm core'],['Cánh tay',16,'arm'],['Khuỷu tay',18,'arm fore'],['Cẳng tay',17,'fore'],['Bàn tay',13,'hand'],
+ ['Hông',22,'thigh core'],['Đùi',20,'thigh'],['Gối',12,'thigh leg'],['Cẳng chân',21,'leg'],['Cổ chân',14,'leg foot'],['Cột sống',9,'core'],
+ ['Cổ tay',24,'fore hand'],['Bàn chân',23,'foot']
 ]
+export const HAND=4,WRIST=11
+// Order of the cards, from the shoulder down. A region keeps its number, which its picture and hints go by.
+const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
 const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa','Gân','Dây chằng']
 export const MUSCLE=1,TENDON=7,LIGAMENT=8
 // Order on the panel. Vessels and nerves keep the numbers used by their own menu.
@@ -16,7 +20,7 @@ const arrow=icon('M5 12h14m-6-6 6 6-6 6')
 export function launch(){
  document.body.insertAdjacentHTML('beforeend',`
  <div id="welcome"><div class="intro"><small>Chào mừng đến với</small><h1>Khoa Ngoại Chấn Thương</h1></div>
- <div id="cards">${regions.map(([name],i)=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${name}${arrow}</span></button>`).join('')}</div></div>
+ <div id="cards">${cards.map(i=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${regions[i][0]}${arrow}</span></button>`).join('')}</div></div>
  <div id="actions"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button>
  <button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
@@ -112,7 +116,7 @@ export function launch(){
   document.body.classList.add('exam','waiting')
   document.body.classList.toggle('rear',window.smartXrayFacingMode==='environment')
   window.smartXrayRegionLabel=name
-  window.smartXrayHandMode=i===4
+  window.smartXrayHandMode=i===HAND||i===WRIST
   try{
    const stream=await(pending=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:1280},height:{ideal:720}},audio:false}))
    if(id!==epoch)return
@@ -160,7 +164,7 @@ export function launch(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settings.index>=0)$('#home').click()})
  sync()
 }
-const hints=['hai vai hoặc vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hai hông hoặc hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','gối, cổ chân và bàn chân','hai vai hoặc hai hông']
+const hints=['hai vai hoặc vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hai hông hoặc hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','cẳng chân, cổ chân và bàn chân','hai vai hoặc hai hông','bàn tay và một phần cẳng tay','cổ chân và toàn bộ bàn chân']
 let phase='',since=0
 function report(next,count=0){
  const el=$('#trackState'),now=performance.now()
@@ -171,8 +175,9 @@ function report(next,count=0){
 }
 // Window the registered atlas around joint centres using measured segment length.
 const anchors=[
- [11,13,.52,'Khớp vai'],[11,13,0],[13,15,.48,'Khớp khuỷu'],[13,15,0],[0,9,0,'Khớp cổ tay'],
- [23,25,.46,'Khớp háng'],[23,25,0],[25,27,.38,'Khớp gối'],[25,27,0],[27,31,1.32,'Khớp cổ chân']
+ [11,13,.52,'Khớp vai'],[11,13,0],[13,15,.48,'Khớp khuỷu'],[13,15,0],[0,9,0],
+ [23,25,.46,'Khớp háng'],[23,25,0],[25,27,.38,'Khớp gối'],[25,27,0],[27,31,.74,'Khớp cổ chân'],null,
+ [0,9,1.18,'Khớp cổ tay'],[27,31,0]
 ]
 // Returns the joints and sections of the spine that labels.js names, with their place on screen.
 export function frameUI(points,hands,cam,root,trunks={}){
@@ -204,7 +209,7 @@ export function frameUI(points,hands,cam,root,trunks={}){
    if(!p||!q)continue
    const f=use(p,q)
    // Wide enough for the whole shoulder blade, collarbone or half pelvis.
-   if(r)mask(p,q,r,f,i===0?250*unit:i===5?225*unit:r*unit*({2:248,7:363,9:165}[i]||0))
+   if(r)mask(p,q,r,f,i===0?250*unit:i===5?225*unit:r*unit*({2:248,7:363,9:122,11:111}[i]||0))
    else if(hands?.length>1&&hands.some(h=>h[0].fade<1)){
     // One hand fades without dimming the other.
     const c=hand[9],reach=1.4*Math.max(...hand.map(v=>Math.hypot(v.x-c.x,v.y-c.y)))
