@@ -48,9 +48,9 @@
 .measuring :is(#dock,#card,#controls,#readout,#notes,#trackState,#shoot,#lensToggle,#adjustments){display:none!important}
 #rangeDraw,#rangeCheck svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 #rangeDraw{position:fixed;z-index:3}body:not(.measuring) #rangeDraw{display:none}
-:is(#rangeDraw,#rangeCheck) path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+:is(#rangeDraw,#rangeCheck,#exerciseDraw) path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .under{stroke:#04121fcc;stroke-width:7}.arms{stroke:#8be6f4;stroke-width:3.5}.on{stroke:#fff;stroke-width:2;stroke-dasharray:5 6}.arc{stroke:#ffcf58;stroke-width:4}
-#rangeDraw text{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#04121f;stroke-width:5px}
+:is(#rangeDraw,#exerciseDraw) text{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#04121f;stroke-width:5px}
 .measuring #strip{left:14px;top:66px;bottom:auto;transform:none;width:300px;padding:0;overflow:hidden}
 #rangeBar.seen .todo{display:none}#rangeBar .main{flex:1 0 100%}#rangeBar .row button:not(.main){flex:1;padding:8px 4px;font-size:14px}
 @media(min-width:661px){#rangeBar .head{flex-direction:column;gap:2px}#rangeBar strong{font-size:76px}#rangeBar .head p{min-height:63px}}
