@@ -1,6 +1,6 @@
 // Switches for the working body, and what is measured next to what is only modelled.
 import {motion,keepMotion} from './living.js'
-import {follower,reading,sentence,showTint,fingerBend,wristBend,watched} from './movement.js'
+import {follower,readings,sentence,showTint,fingerBend,wristBend,watched} from './movement.js'
 import {colors} from './focus.js'
 import {readout} from './toolbar.js'
 import {settings} from './trauma.js'
@@ -48,7 +48,7 @@ export function tell({rate,limbs},seen){
 
 // ---- The movement being made: one line on the screen, the whole explanation in this panel.
 const follow=follower()
-let region=-1,wrote=0,hands={},touched=false
+let region=-1,wrote=0,hands={},planes={},touched=false
 try{touched=!!localStorage.getItem('tapped')}catch{}
 const HINT='Chạm vào cơ, xương, mạch máu hoặc thần kinh để xem thẻ kiến thức'
 const make=(tag,text,role)=>{
@@ -76,11 +76,13 @@ export function explain({limbs,hand,seen,last}){
  }
  if(!last)return
  const now=performance.now(),letters=watched[settings.index]||'',values={},loads={}
- if(region!==settings.index){region=settings.index;follow.reset();wrote=0}
- for(const side of ['l','r'])for(const j of letters){
-  const limb=limbs[('hokd'.includes(j)?'thigh.':'arm.')+side],own=hands[side]
-  if(own){if(own[j]!==undefined)values[side+'.'+j]=own[j]}
-  else if(limb&&!'cwv'.includes(j)){values[side+'.'+j]=reading(limb.at,j,limb.raised);loads[side+'.'+j]=limb.load[j]}
+ if(region!==settings.index){region=settings.index;follow.reset();planes={};wrote=0}
+ for(const side of ['l','r']){
+  const own=hands[side]||{...limbs['arm.'+side]&&readings(limbs['arm.'+side],true,planes,'arm.'+side),...limbs['thigh.'+side]&&readings(limbs['thigh.'+side],false,planes,'thigh.'+side)}
+  for(const j of letters)if(own[j]!==undefined){
+   values[side+'.'+j]=own[j]
+   loads[side+'.'+j]=limbs[('hokd'.includes(j)?'thigh.':'arm.')+side]?.load[j]
+  }
  }
  hands={}
  const said=follow.step(values,loads,now)
