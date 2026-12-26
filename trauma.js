@@ -5,7 +5,7 @@ import {layers,settings,MUSCLE,TENDON,LIGAMENT} from './layers.js'
 export {settings,MUSCLE,TENDON,LIGAMENT}
 import {wireCards} from './cards.js'
 import {motionPanel,wireMotion} from './motion-panel.js'
-import {casesPanel,wireCases} from './cases-panel.js'
+import {casesPanel,wireCases,casesOf} from './cases-panel.js'
 import {toolbar,wireToolbar,closeTool,toolOpen,hideCard,readout,lean} from './toolbar.js'
 import {clearLabels} from './labels.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
@@ -189,6 +189,7 @@ export function launch(){
   close()
   const id=epoch,[name,view,zones]=regions[i]
   settings.index=i
+  casesOf(i)
   $('#where strong').textContent=name
   document.body.classList.add('exam','waiting')
   document.body.classList.toggle('rear',window.smartXrayFacingMode==='environment')
