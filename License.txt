@@ -19,6 +19,7 @@ Female pelvis: HuBMAP CCF 3D Reference Object Library, VH_F_Pelvis v1.3 (Browne,
 https://hubmapconsortium.github.io/ccf/pages/ccf-3d-reference-library.html
 made from the Visible Human Female, National Library of Medicine; narrowed, and the atlas bent to its shape
 Male or female from the face: trained on FairFace (Kärkkäinen and Joo, 2021) – CC BY 4.0, from MobileNetV2 of Keras (Apache License 2.0)
+Direction of the forearm at the wrist: trained on wrists and elbows labelled in COCO 2017 (Lin et al., 2014; annotations CC BY 4.0), hands found by MediaPipe
 MoveNet and TensorFlow.js – Google – Apache License 2.0 (Apache.txt)
 MoveNet weights as converted in @vladmandic/human-models (MIT)
 Three.js (MIT)
