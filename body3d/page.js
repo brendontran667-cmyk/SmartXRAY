@@ -23,7 +23,7 @@ hidden.renderOrder=0;surface.renderOrder=1;lines.renderOrder=2
 // Bounds would have to be recomputed on every frame.
 for(const o of [hidden,surface,lines]){o.frustumCulled=false;scene.add(o)}
 
-let ai,joints,running=false,busy=false,looking=false,setup=null,person=null,seen=false,lastLook=0,tracked=null,times=[],failure=''
+let ai,builder,built=false,fresh=false,joints,running=false,busy=false,looking=false,setup=null,person=null,seen=false,lastLook=0,tracked=null,times=[],failure=''
 
 const say=text=>{$('status').textContent=text}
 const median=a=>a.length?a.slice().sort((p,q)=>p-q)[a.length>>1]:0
@@ -53,7 +53,7 @@ function draw(data){
 function report(){
  const span=times.length>1?(times.at(-1).at-times[0].at)/1000:0
  return {
-  model:setup?.model,backend:setup?.backend,card:setup?.card,note:setup?.why||undefined,
+  version:2,model:setup?.model,backend:setup?.backend,card:setup?.card,note:setup?.why||undefined,
   picture:picture.width+'x'+picture.height,frames:times.length,fps:span?+((times.length-1)/span).toFixed(1):0,
   ai_ms:Math.round(median(times.map(t=>t.ai))),mesh_ms:Math.round(median(times.map(t=>t.mesh))),
   delay_ms:Math.round(median(times.map(t=>t.delay))),browser:navigator.userAgent}
@@ -72,43 +72,44 @@ async function look(){
  joints.postMessage({image},[image])
 }
 
+// Called for every new camera picture and again whenever the AI is free, so it never waits for the next picture.
 async function step(){
- if(!running)return
  const now=performance.now()
- if(video.readyState>=2&&!video.paused&&!busy){
-  busy=true
-  if(!looking&&now-lastLook>(seen?700:150))look().catch(()=>{looking=false})
-  const image=await createImageBitmap(video)
-  if(!running){busy=false;return image.close()}
-  // A box that has drifted off the detected person is replaced.
-  const correct=person&&(!tracked||overlap(person,tracked)<.35)?person:null
-  if(!seen){draw({image});busy=false}
-  else{ai.postMessage({image,time:now/1000,person:correct,sent:now},[image]);step.sent=now}
-  person=null
- }
- if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(step);else requestAnimationFrame(step)
+ if(!running||busy||!fresh||video.readyState<2||video.paused)return
+ busy=true;fresh=false
+ if(!looking&&now-lastLook>(seen?700:150))look().catch(()=>{looking=false})
+ const image=await createImageBitmap(video).catch(()=>null)
+ if(!image||!running){busy=false;return image?.close()}
+ if(!seen){draw({image});busy=false;return}
+ // A box that has drifted off the detected person is replaced.
+ const correct=person&&(!tracked||overlap(person,tracked)<.35)?person:null
+ person=null
+ ai.postMessage({image,time:now/1000,person:correct,sent:now},[image])
+}
+
+let watching=0
+function watch(id=++watching){
+ const next=()=>{if(!running||id!==watching)return;fresh=true;step();wait()}
+ const wait=()=>video.requestVideoFrameCallback?video.requestVideoFrameCallback(next):requestAnimationFrame(next)
+ wait()
 }
 
 function answer({data}){
+ if(data.free){busy=false;tracked=data.box;return step()}
+ if(data.built){built=true;return begin()}
  if(data.progress){
   const {name,done,total}=data.progress
   return say(`Đang tải AI (${name}): ${(done/1e6).toFixed(0)}${total?' / '+(total/1e6).toFixed(0):''} MB. Lần sau không phải tải lại.`)
  }
  if(data.preparing)return say('Đang chuẩn bị AI trên '+(data.preparing==='webgpu'?'card đồ họa…':'CPU…'))
- if(data.ready){
-  setup=data.ready
-  $('device').textContent=(setup.backend==='webgpu'?'Card đồ họa':'CPU')+', bản '+(setup.model==='medium'?'chính xác':'nhẹ')
-  say(setup.backend==='cpu'&&setup.why?'Đang dùng CPU vì '+setup.why+'.':'Lùi lại để camera thấy phần cơ thể bạn muốn thử.')
-  return begin()
- }
+ if(data.ready){setup=data.ready;return begin()}
  if(data.error){busy=false;failure=data.error;return say('Lỗi: '+data.error)}
- busy=false
+ if(!data.vertices)busy=false
  if(!running)return data.image?.close()
  draw(data)
  if(!data.vertices)return
- tracked=data.box
  const at=performance.now()
- times.push({at,ai:data.ms.ai,mesh:data.ms.mesh,delay:at-step.sent});if(times.length>150)times.shift()
+ times.push({at,ai:data.ms.ai,mesh:data.ms.mesh,delay:at-data.sent});if(times.length>150)times.shift()
  show()
 }
 
@@ -123,8 +124,11 @@ function found({data}){
 }
 
 function begin(){
+ if(!setup||!built)return
+ $('device').textContent=(setup.backend==='webgpu'?'Card đồ họa':'CPU')+', bản '+(setup.model==='medium'?'chính xác':'nhẹ')
+ say(setup.backend==='cpu'&&setup.why?'Đang dùng CPU vì '+setup.why+'.':'Lùi lại để camera thấy phần cơ thể bạn muốn thử.')
  times=[];tracked=null;seen=false;running=true;busy=false
- document.body.classList.add('running');step()
+ document.body.classList.add('running');watch()
 }
 
 async function start(source){
@@ -141,10 +145,13 @@ async function start(source){
   if(!joints.started){joints.started=true;joints.postMessage({kind:'start'})}
   looking=false
   const choice={model:$('model').value,device:$('unit').value},key=JSON.stringify(choice)
-  if(ai&&ai.key===key&&setup)return begin()
-  ai?.terminate();setup=null
-  ai=Object.assign(new Worker('worker.js'),{key,onmessage:answer,onerror:e=>say('Lỗi: '+(e.message||'không mở được AI'))})
-  say('Đang chuẩn bị AI…');ai.postMessage({start:choice})
+  if(ai&&ai.key===key&&setup&&built)return begin()
+  ai?.terminate();builder?.terminate();setup=null;built=false
+  ai=Object.assign(new Worker('worker.js?v=2'),{key,onmessage:answer,onerror:e=>say('Lỗi: '+(e.message||'không mở được AI'))})
+  builder=Object.assign(new Worker('mesh.js?v=2'),{onmessage:answer,onerror:ai.onerror})
+  const {port1,port2}=new MessageChannel()
+  builder.postMessage({poses:port1},[port1])
+  say('Đang chuẩn bị AI…');ai.postMessage({start:choice,meshes:port2},[port2])
  }catch(e){say(e.name==='NotAllowedError'?'Bạn cần cho phép trang dùng camera.':'Lỗi: '+(e.message||e))}
  finally{$('camera').disabled=$('file').disabled=false}
 }
