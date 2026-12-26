@@ -295,7 +295,9 @@ export function handTracker(limit=2){
     const pts=moved.get(s)
     if(pts)show(s,pts,time,w,h);else s.filter.observe(null,time,w,h)
    }
-   for(const s of slots)s.joint.observe([s.arm?.time===time&&s.arm.elbow||(s.seen===time?s.guess:null)],time,w,h)
+   // The direction read at the wrist comes first. The body detector is a little finer with the elbow
+   // in view, but without it sometimes takes another joint for it.
+   for(const s of slots)s.joint.observe([s.seen===time&&s.guess||(s.arm?.time===time?s.arm.elbow:null)],time,w,h)
    best.picks.forEach((slot,i)=>{
     if(slot)return
     const p=found[i].pts[9],size=dist(p,found[i].pts[0])

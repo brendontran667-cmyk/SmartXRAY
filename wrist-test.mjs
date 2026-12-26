@@ -1,7 +1,8 @@
 // The forearm in the wrist view: its direction from the skin, from the elbow, and when neither is in sight.
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {forearmAngle} from './forearm.js'
+import fs from 'node:fs'
+import {forearmAngle,forearmNet} from './forearm.js'
 import {forearmPose} from './full.js'
 import {handTracker} from './stabilizer.js'
 const deg=a=>a*180/Math.PI
@@ -46,10 +47,26 @@ const deg=a=>a*180/Math.PI
  const hand=Array.from({length:21},(_,i)=>({x:.5+(i%4)*.02,y:.6-(i>>2)*.03,z:0})),h=handTracker()
  const body=score=>{const l=Array.from({length:17},()=>({x:0,y:0,score:0}));l[9]={x:.5,y:.6,score:.8};l[7]={x:.6,y:.9,score};return l}
  const feed=(from,to,score,guess)=>{for(let t=from;t<to;t+=33)h.observe({landmarks:[hand],handednesses:[[{categoryName:'Left',score:.9}]]},t,640,480,body(score),[guess]);return h.sample(to)[0].elbow}
- const seen=feed(0,600,.8,{x:.2,y:1.2,z:0,visibility:.8})
- assert(Math.abs(seen.x-.6)<.01&&Math.abs(seen.y-.9)<.01,'an elbow in sight comes first')
- const guess=feed(600,2400,.1,{x:.45,y:1.3,z:0,visibility:.8})
- assert(Math.abs(guess.x-.45)<.02&&Math.abs(guess.y-1.3)<.02,'then the skin')
+ const read=feed(0,600,.8,{x:.2,y:1.2,z:0,visibility:.8})
+ assert(Math.abs(read.x-.2)<.01&&Math.abs(read.y-1.2)<.01,'the direction read at the wrist comes first')
+ const seen=feed(600,2400,.8,null)
+ assert(Math.abs(seen.x-.6)<.02&&Math.abs(seen.y-.9)<.02,'then an elbow in sight')
  assert.equal(feed(2400,4000,.1,null),null)
+}
+// The network follows the forearm of a simple drawing.
+{
+ const file=fs.readFileSync('docs/forearm.bin'),net=forearmNet(file.buffer.slice(file.byteOffset,file.byteOffset+file.length))
+ // A hand pointing up, and a plain forearm of the same colour that turns to either side.
+ const hand=new Float32Array(63);[[0,0],[-.25,-.2],[-.45,-.45],[-.55,-.7],[-.6,-.95],[-.25,-.95],[-.3,-1.35],[-.32,-1.6],[-.33,-1.8],[0,-.94],[0,-1.4],[0,-1.7],[0,-1.9],[.2,-.88],[.22,-1.3],[.24,-1.55],[.25,-1.75],[.4,-.78],[.45,-1.05],[.48,-1.2],[.5,-1.4]].forEach(([x,y],i)=>hand.set([x,y,0],3*i))
+ const turn=angle=>{
+  const x=new Float32Array(3*64*64),t=angle*Math.PI/180
+  for(let r=0;r<64;r++)for(let c=0;c<64;c++){
+   const mx=(c-31.5)*4.375,my=(r-31.5)*4.375,along=-mx*Math.sin(t)+my*Math.cos(t),aside=mx*Math.cos(t)+my*Math.sin(t)
+   const skin=along>0?Math.abs(aside)<30:my<=5&&my>-100&&Math.abs(mx)<42||my<=-100&&my>-180&&Math.abs(mx)<38
+   ;(skin?[-.05,.15,.55]:[-.6,-.6,-.6]).forEach((v,i)=>{x[i*4096+r*64+c]=v})
+  }
+  return net(x,hand)
+ }
+ for(const angle of [-40,-20,0,20,40]){const {turn:t,sure}=turn(angle);assert(Math.abs(deg(t)-angle)<12&&sure>.5,`network reads ${angle} as ${deg(t)}, sure ${sure}`)}
 }
 console.log('ok')
