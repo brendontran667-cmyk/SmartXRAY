@@ -1,3 +1,4 @@
+import {frameShown} from './snapshot.js'
 import {stabilizer,handTracker,inFrame} from './stabilizer.js'
 import {response} from './motion.js'
 import {scanner} from './scan.js'
@@ -624,7 +625,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
     }
     cameraFrames=meta?.presentedFrames||0
     const shot=delayed(now),begun=performance.now()
-    present(shot);adapt()
+    present(shot);frameShown((body.full?Math.min:Math.max)(canvas.clientWidth/shot.w,canvas.clientHeight/shot.h));adapt()
     meter?.picture(now,shot.time,cameraFrames,behind,performance.now()-begun,shownPoints)
    }
    schedule()

@@ -9,7 +9,21 @@ export function measuring(){
  box.style.cssText='position:fixed;left:12px;bottom:12px;z-index:60;padding:10px 12px;border-radius:12px;background:rgba(10,18,28,.86);color:#dff3ff;font:12px/1.5 ui-monospace,Menlo,monospace'
  text.style.cssText='margin:0 0 8px;font:inherit;white-space:pre'
  save.textContent='Tải báo cáo đo';save.style.cssText='font:600 12px system-ui;color:#04222c;background:#7fe3f2;border:0;border-radius:8px;padding:8px 12px;cursor:pointer'
- box.append(text,save);document.body.append(box)
+ // Folding only hides the numbers. Measuring goes on, so a report saved later is complete.
+ const fold=document.createElement('button'),head=document.createElement('div')
+ fold.style.cssText='display:flex;align-items:center;gap:6px;margin-left:auto;padding:8px 10px;font:600 12px system-ui;color:#a9ebff;background:transparent;border:1px solid #bdefff45;border-radius:8px;cursor:pointer'
+ head.style.cssText='display:flex;gap:8px;align-items:center'
+ head.append(save,fold);box.append(text,head);document.body.append(box)
+ let folded=false
+ try{folded=localStorage.getItem('measure-folded')==='1'}catch{}
+ function show(){
+  text.hidden=save.hidden=folded
+  box.style.padding=folded?'0':'10px 12px'
+  fold.textContent=folded?'Mở bảng đo ▴':'Thu gọn ▾'
+  fold.setAttribute('aria-expanded',!folded)
+ }
+ fold.onclick=()=>{folded=!folded;show();try{localStorage.setItem('measure-folded',folded?'1':'0')}catch{}}
+ show()
  const recent=list=>{const end=list.at(-1)?.at||0;return list.filter(v=>end-v.at<5000)}
  function summary(){
   const p=recent(pictures),d=recent(detections),span=p.length>1?p.at(-1).at-p[0].at:0
