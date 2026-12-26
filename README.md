@@ -300,3 +300,18 @@ Công tắc "Bám theo AI 3D" trong tab Cơ thể của bảng điều khiển �
 - Dây chằng bánh chè nằm trong lớp Gân vì nguồn coi nó là gân cơ tứ đầu. Bao khớp, mạc giữ gân (trừ mạc giữ gân gấp cổ tay) và cân gan tay, gan chân không được đưa vào vì che khuất cấu trúc bên trong. Màu vàng của dây chằng là để dễ phân biệt.
 - Các dây chằng rộng và mỏng nằm sát xương (dây chằng dọc trước, dọc sau, cùng chậu, dây chằng vàng, gian gai, các màng) được vẽ như một lớp sợi trong mờ có viền rõ khi lớp Xương đang bật, để vẫn đọc được đốt sống và xương cùng. Hình dạng không đổi so với nguồn. Khi tắt lớp Xương, chúng được vẽ đặc. Danh sách nằm ở isSheet trong surface.js.
 - Mỗi vùng trong bảng views có thể có giới hạn hiển thị. Xương và gân lân cận mờ dần ở giới hạn đó thay vì cụt giữa chừng.
+
+## Cơ thể hoạt động theo cử động
+
+Góc khớp được đo từ camera. Mọi thứ còn lại trong mục này là mô hình tính từ góc khớp và số liệu đã công bố, vì camera không đo được lực cơ, dòng máu hay tín hiệu thần kinh. Bảng điều khiển (tab Cơ thể) ghi riêng hai phần, có công tắc tắt toàn bộ, tắt tô sáng cơ, tắt dòng máu và tín hiệu.
+
+- **Khớp** (`kinematics.js`): tâm khớp và trục bản lề đo trên xương của atlas (khớp vòng tròn vào hai lồi cầu đùi, sai số dưới 0,6 mm). Khuỷu và gối chỉ gập trong một mặt phẳng, nên khi gập chúng cho biết xương cánh tay, xương đùi đang xoay bao nhiêu. Xương quay xoay quanh xương trụ khi sấp ngửa. Xương bánh chè trượt trên rãnh đùi. Bả vai xoay lên khoảng 1° cho mỗi 2° của tay (Ludewig 2009).
+- **Cơ và gân** (`living.js`): độ ngắn lại = cánh tay đòn × góc khớp, cánh tay đòn làm tròn từ Murray 2000 (khuỷu) và Arnold 2010 (chân), còn lại là giá trị gần đúng. Bụng cơ giữ nguyên thể tích nên ngắn lại thì phồng ra, đầu gân trượt theo. Mức gắng sức suy từ trọng lực và tốc độ cử động cho người 70 kg; màu sáng được phóng đại (căn bậc hai) để thấy được. Không biết người dùng có cầm vật nặng hay gồng cơ.
+- **Dây chằng**: mỗi đầu bám vào đúng xương của nó. Sáng hơn khi hai đầu xa nhau hơn tư thế nghỉ, xỉn khi chùng. Đây là khoảng cách thẳng giữa hai đầu, không tính phần vòng qua xương.
+- **Mạch máu**: khoảng cách tới tim đi dọc theo mạng mạch, tính sẵn cho từng đỉnh. Sóng mạch chạy khoảng 6 m/s ở động mạch chủ và 9 m/s ở chi; máu trong động mạch chảy ra, trong tĩnh mạch chảy về. Các tốc độ này là giá trị tròn do chúng tôi chọn theo cỡ sinh lý bình thường. Độ nở thành mạch và độ tương phản của dòng máu được phóng đại. Nhịp tim (68 đến 160) là ước tính từ mức cử động, không phải số đo.
+- **Dây thần kinh**: tín hiệu đi ra cơ và đi về tủy sống, vẽ chậm hơn thật khoảng 100 lần.
+- `node living-data.mjs` tạo lại `docs/living.bin` (1 MB) sau khi full.bin hoặc full-net.bin thay đổi. `node living-test.mjs` kiểm tra khớp, chiều co của từng cơ, tải trọng khi ngồi xổm và đứng thẳng, nhịp mạch và hai bên trái phải.
+- Bước biến dạng nằm ở hai nơi phải sửa cùng nhau: SKIN và skinned trong full.js, torsoShift và shift trong torso.js.
+- Chưa mô phỏng: cơ thân mình và cơ mặt co, hô hấp, tim đập. Vùng Bàn tay, Cổ tay chỉ có dòng máu và tín hiệu thần kinh.
+
+Nguồn: Murray, Buchanan, Delp 2000 (J Biomech 33:943); Arnold và cs. 2010 (Ann Biomed Eng, PMC2903973); Ludewig và cs. 2009 (JBJS, PMC2657311); DeFrate và cs. 2007 (AJSM, PMC1945121); tỷ lệ khối lượng các đoạn chi theo Winter.
