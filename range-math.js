@@ -41,7 +41,7 @@ export function read(m,side,lm,w,h){
  const chain=m.chain.map(i=>at(i+(side==='r'?1:0)))
  const names={11:'vai',13:'khuỷu',15:'cổ tay',23:'hông',25:'gối',27:'cổ chân'}
  const lost=m.chain.filter((_,i)=>!chain[i])
- if(lost.length)return {points:null,view:null,hint:'Chưa thấy '+lost.map(i=>names[i]).join(' và ')+' '+sideName[side]+'. Lùi lại hoặc chỉnh camera.'}
+ if(lost.length)return {points:null,view:null,hint:'Chưa thấy '+lost.map(i=>names[i]).join(', ').replace(/, ([^,]*)$/,' và $1')+' '+sideName[side]+'. Lùi lại hoặc chỉnh camera.'}
  const [ls,rs,lh,rh,nose]=[11,12,23,24,0].map(at)
  let view=null,hint='',lean=0,facing=0
  if(ls&&rs&&lh&&rh){

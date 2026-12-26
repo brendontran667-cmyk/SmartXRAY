@@ -26,7 +26,8 @@ const both={id:'t2',code:'BN-020',since:'',side:'both',compare:false,joints:['va
    assert.equal(JSON.parse(await p.evaluate(()=>localStorage['range-patients'])).length,1)
    // Charts from kept visits.
    await p.evaluate(l=>localStorage.setItem('range-patients',JSON.stringify(l)),[person,both]);await p.reload()
-   assert(await p.isVisible('#range .person'),'The clinic is remembered')
+   // The page starts with the regions; the clinic opens on the part used last.
+   assert(!await p.isVisible('#range'));await p.click('[data-mode=clinic]');assert(await p.isVisible('#range .person >> nth=0'))
    assert.equal(await p.locator('#range .person').count(),2);await wide('List');await picture('list')
    await p.click('#range .person >> nth=0')
    assert.equal(await text('#range .who h2'),person.code,'Text of a patient is never read as code')
@@ -39,8 +40,8 @@ const both={id:'t2',code:'BN-020',since:'',side:'both',compare:false,joints:['va
    await p.click('#range td button >> nth=0');assert.equal(await p.locator('#range tbody tr').count(),4);await p.click('#range td button >> nth=0');assert.equal(await p.locator('#range tbody tr').count(),3)
    // A copy comes back complete.
    await p.click('#range .bar button >> nth=0');await p.click('#range details:last-of-type summary')
-   const [file]=await Promise.all([p.waitForEvent('download'),p.click('text=Lưu bản sao >> nth=-1')]),path=await file.path()
-   await p.evaluate(()=>localStorage.removeItem('range-patients'));await p.reload();await p.click('#range details:last-of-type summary')
+   const [file]=await Promise.all([p.waitForEvent('download'),p.click('#range >> text=Lưu bản sao >> nth=-1')]),path=await file.path()
+   await p.evaluate(()=>localStorage.removeItem('range-patients'));await p.reload();await p.click('[data-mode=clinic]');await p.click('#range details:last-of-type summary')
    await p.setInputFiles('#range input[type=file]',path);await p.waitForSelector('#range .person >> nth=1')
    await p.click('#range .person >> nth=1');await p.click('#range .bar button >> nth=0')
    // Measuring by hand, step by step, and leaving in the middle.

@@ -6,7 +6,7 @@ import {patients,keep,onOther} from './range-store.js'
 import {chart,colors} from './range-chart.js'
 import {watch} from './frames.js'
 import {openHome,setClinic} from './clinic.js'
-import {settings,setLayers,openRegion} from './trauma.js'
+import {settings,setLayers,setSide,openRegion} from './trauma.js'
 import {showStrip,hideStrip} from './toolbar.js'
 import {fold} from './lookup.js'
 import {say,beep,hush,soundButton} from './sound.js'
@@ -169,7 +169,7 @@ function measure(p,list){
  next()
 }
 function stop(){
- run=null;watch.frame=null
+ run=null;watch.frame=null;setSide('')
  document.body.classList.remove('measuring','low')
  $('#rangeCheck').hidden=true;$('#rangeCheck').replaceChildren();$('#rangeDraw').replaceChildren()
  hideStrip();hush()
@@ -187,6 +187,8 @@ function next(){
  const {m,s}=now
  run.hold=holder(m);run.last=null;run.said='';run.spoken=0
  setLayers([0])
+ // Close to elbow and knee only one limb is followed: the one the doctor chose.
+ setSide(s)
  const region=joints.find(j=>j.id===m.joint).region
  if(settings.index!==region)openRegion(region)
  // The same mode as last time comes first; a value from before today is what the doctor compares with.
