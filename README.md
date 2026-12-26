@@ -173,6 +173,8 @@ Nguồn gộp chung dây chằng cổ chân và bàn chân. full.js tách sáu d
 
 Bộ nhận diện bàn tay không cho biết hướng cẳng tay. Vùng Cổ tay lấy hướng này theo thứ tự: khuỷu tay do MoveNet thấy, rồi đường viền da quanh cổ tay (forearm.js), cuối cùng là hướng của xương đốt bàn III khi tay áo che hoặc cẳng tay ngoài khung hình. Trường hợp cuối chỉ là phỏng đoán và hay sai, nên cẳng tay mờ đi, chỉ còn mặt khớp của xương quay và xương trụ. forearmPose trong full.js xoay cẳng tay quanh khớp cổ tay, còn cơ, gân, mạch và dây chằng uốn theo. Kiểm tra bằng node wrist-test.mjs.
 
+Tự quay chân mình từ trên xuống thì trong ảnh ngón chân hướng lên, đầu gối ở mép dưới. Cả hai bộ nhận diện chỉ quen người đứng thẳng nên không thấy gì hoặc đặt sai. Ở vùng Cổ chân và vùng Bàn chân, khi không thấy chân nào đứng thẳng, skeleton.js cho MoveNet xem ảnh xoay nửa vòng để lấy hai cổ chân, rồi foot.js đọc hình bàn chân từ màu khác với nền nhà: hướng, chiều dài, bề rộng, từ đó ra đầu ngón cái, ngón út và cỡ xương. Bàn chân không rõ, không đúng tỉ lệ hoặc hai chân chênh cỡ quá nhiều thì được ẩn. Bên trái và phải lấy theo MoveNet, nên bắt chéo chân có thể nhầm. Kiểm tra bằng `node foot-test.mjs`.
+
 Mỗi vùng giữ một số cố định trong trauma.js (data-i trên thẻ, tên ảnh region*.webp). Thứ tự thẻ nằm riêng trong cards.
 
 ## Cột sống bám theo cơ thể
