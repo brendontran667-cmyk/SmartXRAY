@@ -5,7 +5,7 @@ import catalog from './catalog.js'
 import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
 import {reanchor,SHOULDER_OUT} from './torso.js'
-import {grain} from './surface.js'
+import {grain,FINGER} from './surface.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -13,26 +13,36 @@ const regions={
  shoulder:'Dây chằng và đĩa khớp vai',elbow:'Dây chằng khuỷu',wrist:'Dây chằng cổ tay',pelvic:'Dây chằng hông',knee:'Dây chằng gối',cartilage:'Sụn chêm gối',ankle:'Dây chằng cổ chân và bàn chân',
  girdle:'Đai vai',sacrum:'Xương cùng và cụt',pecs:'Cơ ngực',sternum:'Xương ức',trap:'Cơ thang',glute:'Cơ mông',
  cuff:'Cơ sâu vùng vai',handM:'Cơ bàn tay',footM:'Cơ bàn chân',
- head:'Hộp sọ',brain:'Não',face:'Cơ mặt',neck:'Đốt sống cổ',chest:'Lồng ngực và cột sống',hip:'Khung chậu',
+ head:'Hộp sọ',brain:'Não',face:'Cơ mặt',neck:'Đốt sống cổ',chest:'Đốt sống ngực',lumbar:'Đốt sống thắt lưng',ribs:'Xương sườn và sụn sườn',hip:'Khung chậu',
  arm:'Cánh tay',fore:'Cẳng tay',hand:'Bàn tay',thigh:'Đùi',leg:'Cẳng chân',foot:'Bàn chân',
- organs:'Nội tạng',core:'Cơ thân mình',back:'Cơ lưng và cổ',armM:'Cơ cánh tay',foreM:'Cơ cẳng tay',thighM:'Cơ đùi',legM:'Cơ cẳng chân'
+ organs:'Nội tạng',core:'Cơ thân mình',deep:'Cơ sâu cạnh cột sống',lat:'Cơ lưng rộng',scap:'Cơ răng trước, cơ trám, cơ nâng vai',neckM:'Cơ cổ',abs:'Cơ thành bụng',hipM:'Cơ thắt lưng chậu và cơ sâu vùng hông',handT:'Gân gấp và gân duỗi bàn tay',armM:'Cơ cánh tay',foreM:'Cơ cẳng tay',thighM:'Cơ đùi',legM:'Cơ cẳng chân'
 }
-const bone='head neck chest girdle sternum hip sacrum arm fore hand thigh leg foot'
+const bone='head neck chest lumbar ribs girdle sternum hip sacrum arm fore hand thigh leg foot'
 const ligaments='shoulder elbow wrist pelvic knee cartilage ankle'
-const muscle='pecs trap glute cuff handM footM face core back armM foreM thighM legM'
+const muscle='pecs trap glute cuff handM handT footM face core deep lat scap neckM abs hipM armM foreM thighM legM'
 const views=[
  ['Toàn thân',bone+' brain organs '+ligaments],['Bộ xương',bone],['Cơ và xương',bone+' '+muscle+' '+ligaments],
- ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest girdle hip sacrum organs core back pecs trap glute'],
+ ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest lumbar ribs girdle sternum hip sacrum organs core pecs trap lat scap abs glute'],
  ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder elbow wrist'],['Chi trên','arm fore hand armM foreM cuff handM shoulder elbow wrist'],
  ['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],['Chi dưới','hip thigh leg foot thighM legM footM pelvic knee cartilage ankle'],
- ['Cột sống và lưng','neck chest sacrum back trap glute'],['Ngực và bụng','chest girdle organs core back pecs trap'],
- ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg thighM legM knee cartilage'],['Bàn tay và cổ tay','hand handM wrist'],['Bàn chân và cổ chân','leg foot legM footM ankle'],['Hệ cơ',muscle],
- ["Cánh tay","arm armM"],["Cẳng tay","fore foreM"],["Khớp khuỷu","arm fore armM foreM elbow"],["Vai","arm armM cuff shoulder girdle sternum pecs trap"],["Đùi","thigh thighM"],["Cẳng chân","leg legM"],["Khớp hông","hip sacrum thigh thighM glute pelvic"],["Bàn chân","foot footM ankle"]
+ ['Cột sống và lưng','neck chest lumbar sacrum hip deep'],['Ngực và bụng','chest ribs girdle sternum organs core pecs trap abs'],
+ ['Dây chằng và sụn',ligaments],['Khớp gối','thigh leg thighM legM knee cartilage'],['Bàn tay và cổ tay','hand handM handT wrist',[-1e4,-392,-100]],['Bàn chân và cổ chân','leg foot legM footM ankle'],['Hệ cơ',muscle],
+ ["Cánh tay","girdle arm fore armM",[-215,175,95]],["Cẳng tay","arm fore hand foreM",[-462,-118,-100]],["Khớp khuỷu","arm fore armM foreM elbow"],["Vai","neck chest arm armM cuff shoulder girdle sternum ribs pecs trap lat scap neckM",[-1e4,232,-100]],["Đùi","hip thigh leg thighM",[-905,-300,-100]],["Cẳng chân","thigh leg foot legM",[-1400,-790,-100]],["Khớp hông","lumbar hip sacrum thigh thighM glute hipM pelvic"],["Bàn chân","foot footM ankle"]
 ]
+// Third entry: lowest and highest point shown, and distance from the midline, in atlas mm.
+const everywhere=[-1e4,1e4,-100]
+async function unpack(file){
+ const res=await fetch(file)
+ if(!res.ok)throw Error(file)
+ return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+function withIndex(T,attributes,indices){
+ const g=new T.BufferGeometry()
+ for(const [name,attr] of Object.entries(attributes))g.setAttribute(name,attr)
+ return g.setIndex(new T.BufferAttribute(indices,1))
+}
 async function readLOD(){
- const res=await fetch('./trauma-ar.bin?v=3')
- if(!res.ok)throw Error('full-ar.bin')
- const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ const data=await unpack('./trauma-ar.bin?v=4')
  let p=0
  return g=>{
   const view=new DataView(data,p)
@@ -40,16 +50,12 @@ async function readLOD(){
   if(view.getUint32(0,true)!==g.attributes.position.count)throw Error('Invalid LOD')
   const indices=new Uint16Array(data,p+8,count)
   p+=8+2*count
-  const light=new T.BufferGeometry()
-  for(const [name,attr] of Object.entries(g.attributes))light.setAttribute(name,attr)
-  light.setIndex(new T.BufferAttribute(indices,1))
-  return light
+  return withIndex(T,g.attributes,indices)
  }
 }
+const muscular=key=>/M$/.test(key)||muscle.split(' ').includes(key)
 async function limbs(){
- const res=await fetch('./full.bin?v=2')
- if(!res.ok)throw Error('full.bin')
- const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ const data=await unpack('./full.bin?v=4')
  let p=0
  const read=n=>{p+=n;return data.slice(p-n,p)},sets=new Map()
  while(p<data.byteLength){
@@ -58,11 +64,22 @@ async function limbs(){
   g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(read(6*n)),v=>v/25),3))
   g.setIndex(new T.BufferAttribute(new Uint16Array(read(f*2)),1))
   g.setAttribute('ao',new T.BufferAttribute(new Uint8Array(read(n)),1,true))
-  g.computeVertexNormals();grain(T,g,/M$|^(face|core|back|cuff)$/.test(name.split('.')[0]))
   if(!sets.has(name))sets.set(name,[])
-  sets.get(name).push(g)
+  const parts=sets.get(name)
+  g.computeVertexNormals();grain(T,g,muscular(name.split('.')[0]),new Uint8Array(read(n)),catalog[name][parts.length],parts.length*3%4)
+  parts.push(g)
  }
  return sets
+}
+// The file holds the left side only. The atlas is an exact mirror image.
+function mirror(attributes,...indices){
+ const flip=attr=>{const a=attr.array.slice();for(let i=0;i<a.length;i+=3)a[i]=-a[i];return new T.BufferAttribute(a,3)}
+ const own={...attributes,position:flip(attributes.position),normal:flip(attributes.normal)}
+ return indices.map(index=>{
+  const a=index.array.slice()
+  for(let i=0;i<a.length;i+=3){const k=a[i];a[i]=a[i+1];a[i+1]=k}
+  return withIndex(T,own,a)
+ })
 }
 // Joint centres in the same atlas frame as fitMatrix, left side in mm.
 const joints={
@@ -74,20 +91,17 @@ const joints={
 const V=T.Vector3,M=T.Matrix4
 const binding={shoulder:'arm',elbow:'fore',wrist:'hand',pelvic:'thigh',knee:'leg',cartilage:'leg',ankle:'foot'}
 // Muscles that cross a joint follow the limb at one end and the trunk at the other.
-const crossing={cuff:'arm',pecs:'arm',glute:'thigh'}
+const crossing={cuff:'arm',pecs:'arm',lat:'arm',glute:'thigh',hipM:'thigh',handT:'hand'}
 // Only the tendon follows the arm. The chest wall lies beside the resting humerus,
 // so weighting by distance would drag the whole muscle along when the arm is raised.
 const tendon=x=>T.MathUtils.smoothstep(Math.abs(x),140,185)
 // The muscles on the shoulder blade stay on it; only their insertions turn with the arm.
 const insertion=x=>T.MathUtils.smoothstep(Math.abs(x),135,178)
-// The source groups both sides of these parts together. Closer views need them apart.
-function partKey(set,name){
- const side=name.match(/\.([lr])$/)?.[0]||''
- if(set==='hip')return side?'hip'+side:'sacrum'
- if(set==='back'&&/trapezius/i.test(name))return 'trap'+side
- if(set==='back'&&/gluteus/i.test(name))return 'glute'+side
- return set
-}
+// Hip muscles belong to the pelvis and spine down to the hip joint, then to the thigh bone.
+const trochanter=(x,y)=>Math.max(T.MathUtils.smoothstep(-y,405,455),T.MathUtils.smoothstep(Math.abs(x),105,145)*T.MathUtils.smoothstep(-y,330,390))
+// The broad back muscle lies on the ribs up to the armpit; only its tendon turns with the arm.
+const armpit=(x,y)=>T.MathUtils.smoothstep(Math.abs(x),140,180)*T.MathUtils.smoothstep(y,-60,35)
+const attachment={pecs:tendon,lat:armpit,cuff:insertion,hipM:trochanter}
 export function headTransform(root,left,right,nose){
  const center=left.clone().lerp(right,.5)
  const earLine=left.clone().sub(right)
@@ -148,7 +162,7 @@ function articulate(mesh,root,points,base,dt){
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
    geo.setAttribute('ao',new T.Float32BufferAttribute(new Float32Array(pos.length/3).fill(1),1))
-   geo.setIndex(indices);geo.computeVertexNormals();grain(T,geo)
+   geo.setIndex(indices);geo.computeVertexNormals();grain(T,geo,false,null,'',FINGER)
    const mesh=new T.Mesh(geo);mesh.visible=false;mesh.renderOrder=2
    group.add(mesh)
    return {mesh,end,start,length}
@@ -260,7 +274,7 @@ function articulate(mesh,root,points,base,dt){
   const segments=rest.joints.concat([{A:rest.wrist,B:rest.palm,slot:19}]).map(({A,B,slot},i)=>{const dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z;return {slot:slot??i,x:A.x,y:A.y,z:A.z,dx,dy,dz,den:Math.max(1e-8,dx*dx+dy*dy+dz*dz)}})
   const sigma=Math.max(4,rest.unit*.12),variance=2*sigma*sigma,best=new Float64Array(4),ids=new Uint8Array(4)
   for(let k=0;k<attr.count;k++){
-   if(typeof rigid==='function'){const w=rigid(attr.getX(k));indices[k*4+1]=19;weights[k*4]=w;weights[k*4+1]=1-w;continue}
+   if(typeof rigid==='function'){const w=rigid(attr.getX(k),attr.getY(k));indices[k*4+1]=19;weights[k*4]=w;weights[k*4+1]=1-w;continue}
    if(rigid){indices[k*4]=19;weights[k*4]=1;continue}
    const x=attr.getX(k),y=attr.getY(k),z=attr.getZ(k);best.fill(Infinity);ids.fill(19)
    for(let j=0;j<segments.length;j++){
@@ -483,7 +497,7 @@ export function wholeBody(head,torso,material,update,warp){
   mesh.onBeforeRender=()=>{mesh.material.uniforms.sideFade.value=1}
   group.add(mesh)
   const copy=mesh.clone()
-  if(['core','chest','girdle','sternum','hip','sacrum','organs','back','trap','neck'].includes(key))warp.attach(copy,key==='girdle'?'shoulder':['trap','back'].includes(key)?'ridge':['hip','sacrum'].includes(key)?'pelvis':'')
+  if(['core','chest','lumbar','ribs','girdle','sternum','hip','sacrum','organs','abs','trap','scap','neckM','deep','neck'].includes(key))warp.attach(copy,key==='girdle'?'shoulder':['trap','scap','neckM'].includes(key)?'ridge':['hip','sacrum'].includes(key)?'pelvis':key==='deep'?'vessel':'')
   copy.geometry=light
   mesh.scanGeometry=light
   // Same vertices with every triangle, for devices that can draw them.
@@ -499,10 +513,14 @@ export function wholeBody(head,torso,material,update,warp){
   const groups=new Map()
   // Simplified indices are stored in file order, so pair them up before regrouping.
   for(const [set,parts] of sets)parts.forEach((part,i)=>{
-   const label=catalog[set][i],name=partKey(set,label)
-   if(!groups.has(name))groups.set(name,{parts:[],low:[],labels:[]})
-   const g=groups.get(name)
-   g.parts.push(part);g.low.push(lod(part));g.labels.push(label)
+   const label=catalog[set][i],light=lod(part)
+   const put=(name,label,part,light)=>{
+    if(!groups.has(name))groups.set(name,{parts:[],low:[],labels:[]})
+    const g=groups.get(name)
+    g.parts.push(part);g.low.push(light);g.labels.push(label)
+   }
+   put(set,label,part,light)
+   if(set.endsWith('.l'))put(set.slice(0,-1)+'r',label.slice(0,-1)+'r',...mirror(part.attributes,part.index,light.index))
   })
   for(const [name,{parts,low,labels}] of groups){
    const [key,side='']=name.split('.'),m=material.clone()
@@ -518,8 +536,8 @@ export function wholeBody(head,torso,material,update,warp){
    const {layer:i,side}=source.userData,m=source.clone()
    m.material=m.material.clone()
    if(!m.geometry.attributes.fibre)grain(T,m.geometry,[7,15,16,17].includes(i))
-   const key=i===0?'sternum':i===8?'girdle':i===16?'pecs':[9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
-   add(m,key,['girdle','pecs'].includes(key)?side:'',lod(m.geometry))
+   const key=i===0?'sternum':i===8?'girdle':i===9&&/ L\d|L1$/.test(source.name)?'lumbar':[9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
+   add(m,key,key==='girdle'?side:'',lod(m.geometry))
    m.name=source.name
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
   }
@@ -541,7 +559,8 @@ export function wholeBody(head,torso,material,update,warp){
    const layer=Number(isMuscle)
    m.visible=m.visible&&settings.enabled[layer]&&settings.opacity[layer]>0
    u.layerAlpha.value=settings.opacity[layer]
-   if(!['core','organs'].includes(key)&&!/đĩa|intervertebral/i.test(m.name))u.ink.value.set(isBone?(x?'#b6e5ff':'#f3e6ce'):isMuscle?'#bf5445':'#ef91a6')
+   u.span.value.fromArray(!picked&&views[menu.value]?.[2]||everywhere)
+   if(!['core','organs'].includes(key)&&!/đĩa|intervertebral/i.test(m.name))u.ink.value.set(isBone?(x?'#b6e5ff':'#f3e6ce'):isMuscle?'#a9483d':'#ef91a6')
    if(/đĩa/i.test(m.name))u.ink.value.set(x?'#91b4bf':'#b9c6c4')
    if(binding[key])u.ink.value.set(key==='cartilage'?'#60ccdb':'#f3bf65')
    u.x.value=x;u.brightness.value=light;u.strength.value=alpha*(isMuscle?.42:1)
@@ -637,7 +656,7 @@ export function wholeBody(head,torso,material,update,warp){
    const {key,side}=m.userData
    let valid=!!root
    const segment=limbSegmentKey(key,binding),zone=segment+'.'+side
-   if(partial==='hand')valid=valid&&['hand','handM','wrist'].includes(key)&&!!side
+   if(partial==='hand')valid=valid&&['hand','handM','handT','wrist'].includes(key)&&!!side
    if(partial&&['head','brain','face'].includes(key))valid=!!headPose
    if(partial==='local'&&!side&&!['head','brain','face'].includes(key))valid=false
    const trunk=trunks[side]
@@ -670,8 +689,8 @@ export function wholeBody(head,torso,material,update,warp){
      else{const carpal=entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null);m.geometry.setDrawRange(0,carpal.reduce((sum,e)=>sum+size(e),0))}
     }else if(partial!=='hand')m.geometry.setDrawRange(single?from(picked):0,single?size(picked):Infinity)
    }
-   if(partial==='hand'&&key==='handM'&&!skin)m.visible=false
-   if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,key==='pecs'?tendon:key==='cuff'?insertion:partial==='hand'&&key==='wrist');m.material.depthWrite=base.material.depthWrite}
+   if(partial==='hand'&&['handM','handT'].includes(key)&&!skin)m.visible=false
+   if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,attachment[key]||partial==='hand'&&key==='wrist');m.material.depthWrite=base.material.depthWrite}
    if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
   // Vessels and nerves of the trunk have no mesh of their own to take a pose from.

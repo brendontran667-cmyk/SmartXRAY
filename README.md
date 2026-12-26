@@ -105,7 +105,8 @@ Chọn Toàn thân để tải thêm mô hình xương và cơ từ đầu đế
 
 Để tạo lại dữ liệu, đặt tệp Z-Anatomy ở /tmp/z.blend và tạo docs/body.bin trước, sau đó chạy các lệnh sau.
 
-    blender -b -Y -P extract_full.py
+    pip install bpy numpy scipy embreex fast-simplification
+    python3 extract_full.py
     python3 pack_full.py
     node full-lod.mjs
     node build.cjs
@@ -216,3 +217,10 @@ MediaPipe Pose tìm khuôn mặt trước rồi mới suy ra phần còn lại, 
 - Ở vùng khuỷu, gối, cổ chân và bàn chân, cả hai bên được hiển thị cùng lúc khi MoveNet hoạt động. Đặt mốc thủ công vẫn dùng được.
 
 Trọng số MoveNet (Google, Apache 2.0) lấy từ gói npm @vladmandic/human-models 3.0.4. TensorFlow.js 4 (Google, Apache 2.0). Giấy phép: docs/Apache.txt.
+
+### Cơ, gân và sụn khớp
+
+- extract_full.py lấy cơ, xương và dây chằng của bên trái từ Z-Anatomy. Hai bên của atlas là ảnh gương chính xác nên bên phải được lật lúc tải (mirror trong full.js). Nhờ vậy số cơ tăng gần gấp đôi mà dung lượng tải không tăng.
+- Dữ liệu nguồn đánh dấu từng mặt là gân, sụn hay thịt cơ. pack_full.py ghi dấu này cho từng đỉnh, vì vậy gân nằm đúng chỗ thay vì được ước lượng. Riêng cân chung của cơ dựng sống ở vùng thắt lưng cùng không có dấu trong nguồn nên được thêm gần đúng theo mô tả giải phẫu.
+- grain trong surface.js duỗi thẳng từng cơ theo đường giữa và bề rộng của nó, để thớ cơ uốn và tỏa quạt theo hình cơ. Bảng course ghi hướng thớ cho các cơ dẹt mà trục dài không trùng hướng thớ. Vân thớ là hình vẽ thủ tục, không phải dữ liệu đo.
+- Mỗi vùng trong bảng views có thể có giới hạn hiển thị. Xương và gân lân cận mờ dần ở giới hạn đó thay vì cụt giữa chừng.

@@ -43,10 +43,10 @@ fs.writeFileSync('docs/preview.bin',z.gzipSync(Buffer.concat(out.map(a=>Buffer.f
  for(let p=0;p<limbs.length;){
   const n=limbs.readUInt32LE(p+4)
   takeLOD(n,true)
-  p+=12+limbs.readUInt32LE(p)+7*n+2*limbs.readUInt32LE(p+8)
+  p+=12+limbs.readUInt32LE(p)+8*n+2*limbs.readUInt32LE(p+8)
  }
  for(let p=0;p<body.length;){
-  const keep=[8,9,16].includes(body.readUInt32LE(p))||/sternum|Xiphoid/.test(body.toString('utf8',p+16,p+16+body.readUInt32LE(p+4)))&&body.readUInt32LE(p)===0,n=body.readUInt32LE(p+8)
+  const keep=[8,9].includes(body.readUInt32LE(p))||/sternum|Xiphoid/.test(body.toString('utf8',p+16,p+16+body.readUInt32LE(p+4)))&&body.readUInt32LE(p)===0,n=body.readUInt32LE(p+8)
   const end=p+16+body.readUInt32LE(p+4)+7*n+2*body.readUInt32LE(p+12)
   if(keep)trunk.push(body.subarray(p,end))
   takeLOD(n,keep)
