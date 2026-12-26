@@ -8,6 +8,7 @@ import {measuring} from './measure.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,adaptive,smoothHands,workSize} from './tracking.js'
 import {handSkeleton,skeleton} from './skeleton.js'
+import {forearmReader} from './forearm.js'
 import {bodyAI} from './body3d/source.js'
 import {rig,trace} from './expression.js'
 import bones from './bones.js'
@@ -476,6 +477,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
  let outline=null,wholePose=false,scales=[]
  const live=body.active,tracker=handOnly?handTracker():stabilizer(35,{sides:true,patience:800})
+ const forearms=handOnly&&/^cổ tay$/i.test(window.smartXrayRegionLabel||'')?forearmReader():null
  let shadow=0,busy=false,shownAt=0,latency=0,wobble=0,recent=[],newest=0,spacing=33,behind=2,settled=0
  const MAX_DELAY=170
  budget.settle()
@@ -523,7 +525,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
     if(id!==session)return
     result=detector.detectForVideo(input,now)
    }
-   tracker.observe(result,now,w,h,result?.body);seen=result?.landmarks?.[0]
+   tracker.observe(result,now,w,h,result?.body,forearms&&result?.landmarks?.length?forearms(result.landmarks,input):null);seen=result?.landmarks?.[0]
    return
   }
   const specialty=localJoint?await localJoint.infer(input,now):null

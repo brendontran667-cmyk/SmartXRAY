@@ -143,7 +143,7 @@ export function bodyViewer(material,update,head){
   net.render(r,ar,cam,pose,pose.visible)
   return pose.visible
  }
- function trackHand(hand,side,point,r,cam,dt,net,{fade=1,held=false,pass}={}){
+ function trackHand(hand,side,point,r,cam,dt,net,{fade=1,held=false,elbow=null,memory={},pass}={}){
   if(!hand||hand.length!==21||!hand.every(p=>[p.x,p.y,p.z].every(Number.isFinite))){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},false,null,null,pass);return false}
   const right=side==='r',offset=right?1:0
   const lm=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0}))
@@ -169,15 +169,15 @@ export function bodyViewer(material,update,head){
   root.elements[12]+=wrist.x-translated.x;root.elements[13]+=wrist.y-translated.y;root.elements[14]+=-translated.z
   const points=hand.map(point),depth=points[0].z
   for(const p of points){p.z=(p.z-depth)*.42;p.fade=fade;p.held=held}
-  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand',{points,side},null,pass)
+  return whole.track(lm,point,root,r,cam,dt,net,{x:0,y:0},'hand',{points,side,elbow:elbow&&point(elbow),memory},null,pass)
  }
  // Each hand is a separate pass over the shared meshes, so both may even be the same side.
  function trackHands(list,point,r,cam,dt,net){
   const count=Math.max(1,list.length),drawn=[]
   let seen=false
   for(let i=0;i<count;i++){
-   const {hand,side,fade,held}=list[i]||{}
-   seen=trackHand(hand,side,point,r,cam,dt,net,{fade,held,pass:{keep:i>0,last:i===count-1,drawn}})||seen
+   const {hand,side,fade,held,elbow,memory}=list[i]||{}
+   seen=trackHand(hand,side,point,r,cam,dt,net,{fade,held,elbow,memory,pass:{keep:i>0,last:i===count-1,drawn}})||seen
   }
   return seen
  }
