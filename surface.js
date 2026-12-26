@@ -313,7 +313,8 @@ export const finish=`
  }
  // Neighbouring bones and tendons leave the region softly instead of ending in mid-air.
  vec3 inside=smoothstep(vec3(0.),vec3(38.,38.,25.),vec3(P.y-span.x,span.y-P.y,abs(P.x)-span.z));
- float kept=number>3.5?step(span.x,-1000.):inside.x*inside.y*inside.z;
+ // Finger bones have coordinates of their own, so a region shows them whole or not at all.
+ float kept=number>3.5?step(span.x,-480.):inside.x*inside.y*inside.z;
  // Flesh and tendon of one muscle belong to different layers.
  kept*=muscle?mix(parts.x,parts.y,gristly):layerAlpha;
  if(kept<.02)discard;

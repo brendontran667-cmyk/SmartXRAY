@@ -171,8 +171,10 @@ export function networks(body,update,surfaceVolume){
    if(id===version)update()
   }).catch(()=>{delete cache[area];if(id===version)info.textContent='Lỗi tải. Tắt rồi bật lại lớp để thử lại.'})
  }
- // Contact shading is optional: ar.js turns it off when the device cannot keep up.
- let room=null,rich=false,post=null
+ // Contact shading is optional: ar.js turns it off when the device cannot keep up. It can also go
+ // alone, which keeps the fine shapes and surfaces.
+ let room=null,rich=false,contacts=true,post=null
+ const drop=()=>{post?.dispose();post=null}
  // keep draws over the previous pass instead of starting a new picture.
  function render(r,base,cam,anchor,visible=true,keep=false){
   const auto=r.autoClear
@@ -181,7 +183,7 @@ export function networks(body,update,surfaceVolume){
  }
  const solidLook=()=>!$('#xray').classList.contains('on')
  function paint(r,base,cam,anchor,visible,keep){
-  const deep=rich&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
+  const deep=rich&&contacts&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
   if(room){room[4].x=rich?1:0;illuminate(base,room);if(cords)illuminate(current,room)}
   if(cords)place(anchor)
   if(!deep){
@@ -260,5 +262,5 @@ export function networks(body,update,surfaceVolume){
    return {object:{name:m.name+' · '+m.userData.lookup.find(a=>hit.faceIndex<a.end).name}}
   }
  }
- return {sync,render,reset,pick,set room(v){room=v},get rich(){return rich},set rich(v){rich=v;if(!v){post?.dispose();post=null}},get solo(){return !!current&&solo.checked},get scene(){return current}}
+ return {sync,render,reset,pick,set room(v){room=v},get rich(){return rich},set rich(v){rich=v;if(!v)drop()},set contacts(v){contacts=v;if(!v)drop()},get solo(){return !!current&&solo.checked},get scene(){return current}}
 }

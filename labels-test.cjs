@@ -5,7 +5,8 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 // and the least number of names.
 const expect=[
  ['Xương đòn,Khớp vai','Cơ ngực lớn · phần ức sườn',12],['Xương cánh tay','Cơ nhị đầu cánh tay · đầu ngắn',8],['Khớp khuỷu','Cơ cánh tay quay',6],['','',3],['','',10],
- ['Xương chậu,Khớp háng','Cơ may',10],['Xương đùi','Cơ may',5],['Xương bánh chè,Khớp gối','',6],['Xương chày,Xương mác','Cơ chày trước',5],['Xương gót|Xương sên|Khớp cổ chân','',6],['Cột sống thắt lưng','',12]
+ ['Xương chậu,Khớp háng','Cơ may',10],['Xương đùi','Cơ may',5],['Xương bánh chè,Khớp gối','',6],['Xương chày,Xương mác','Cơ chày trước',5],['Khớp cổ chân','',6],['Cột sống thắt lưng','',12],
+ ['Xương quay,Xương trụ,Xương thuyền,Khớp cổ tay','Cơ sấp vuông',12],['Xương gót|Xương sên','',6]
 ]
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
@@ -43,7 +44,7 @@ const expect=[
   })
   for(const i of wanted){
    const [bones,muscle,least]=expect[i]
-   await p.evaluate(i=>{document.querySelectorAll('#cards button')[i].click();document.querySelector('#controls').hidden=true;const b=document.querySelector('#annotate');if(!b.checked)b.click()},i)
+   await p.evaluate(i=>{document.querySelector(`#cards [data-i="${i}"]`).click();document.querySelector('#controls').hidden=true;const b=document.querySelector('#annotate');if(!b.checked)b.click()},i)
    for(const all of [false,true]){
     if(all)await p.evaluate(()=>document.querySelectorAll('.layer label input').forEach(e=>{if(!e.checked)e.click()}))
     // Starts the count of points that lie in front of the picture, then waits until the names have settled.
@@ -63,7 +64,7 @@ const expect=[
     if(all&&muscle&&!s.sight.some(e=>e[0]===muscle))say(muscle+' is missing')
     if(new Set(names).size!==names.length)say('a name is there twice')
     // The carpal bones are one rigid piece: the trapezium belongs to the thumb, not to the little finger.
-    if(i===4&&!all){
+    if((i===4||i===11)&&!all){
      const at=n=>s.shown.find(l=>l.name===n)?.ax,thumb=at('Xương đốt bàn tay I'),little=at('Xương đốt bàn tay V'),wrist=at('Xương thang')
      if(!(Math.abs(wrist-thumb)<Math.abs(wrist-little)))say('the wrist is turned the wrong way round')
     }

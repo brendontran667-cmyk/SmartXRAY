@@ -20,6 +20,14 @@ assert(Math.abs(points[25].x-point({x:330/w,y:0,z:0}).x)<3,'joint not centred in
 const before=sizes.unit,short=lm.slice();short[25]={...lm[25],y:150/h}
 for(let t=0;t<15;t++)sizes.update(short,point,null,33)
 assert(sizes.unit>before*.5)
+// Walking away is known from the measured distance, so the body need not be suspected of turning.
+{
+ const s=bodySizing(),at=k=>lm.map((p,i)=>i===25?{...p,y:lm[23].y+(lm[25].y-lm[23].y)*k}:p)
+ for(let t=0;t<60;t++)s.update(at(1),point,null,33,.6)
+ const full=s.unit
+ for(let t=1;t<=20;t++)s.update(at(1-t/40),point,null,33,.6*(1-t/40))
+ assert(Math.abs(s.unit/full-.5)<.02,'the size lags behind the distance: '+s.unit/full)
+}
 // Two thighs in one blob have no outline of their own.
 mask.fill(1);assert.equal(outline(mask,w,h,lm).limbs['thigh.l'],undefined)
 // A body standing on its head is a wrong detection. Lying down and leaning are not.

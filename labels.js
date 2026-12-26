@@ -1,7 +1,7 @@
 // Names next to the model in the camera view. A small hidden picture, drawn a few times per
 // second, tells which structure is really in sight at every spot. The labels then hold on to
 // points of the meshes, which are followed in every frame.
-import {settings,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
+import {settings,HAND,WRIST,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
 import {named} from './names.js'
 import marks from './landmarks.js'
 import {cover} from './snapshot.js'
@@ -13,7 +13,8 @@ const tints=['#f3e6ce','#ff8a72','#ff5a5a','#69adff','#ffcf58','#ffed94','#fe719
 const JOINT=9
 // The parts each region is about. Neighbours that only give context come later.
 const own=['arm girdle armM cuff pecs trap lat scap shoulder girdleL','arm armM shoulder elbow','arm fore armM foreM elbow foreL','fore foreM foreL elbow wrist','',
- 'hip thigh sacrum glute hipM thighM pelvic hipL','thigh thighM pelvic knee','thigh leg thighM legM knee cartilage legL','leg legM legL','leg foot legM footM ankle legL','neck chest lumbar sacrum deep spineL hipL'].map(s=>s.split(' '))
+ 'hip thigh sacrum glute hipM thighM pelvic hipL','thigh thighM pelvic knee','thigh leg thighM legM knee cartilage legL','leg legM legL','leg foot ankle legL','neck chest lumbar sacrum deep spineL hipL',
+ 'fore hand foreM wrist','foot footM footL'].map(s=>s.split(' '))
 const things=[null]
 // Remembers which vertices of a mesh belong to which structure. Costs nothing until labels are on.
 export function structures(mesh,sources,counts,layer,key=''){
@@ -347,7 +348,7 @@ export function annotate(r,ar,net,cam,root,joints){
  const area={rear:document.body.classList.contains('rear'),top:narrow?72:80,bottom:cam.top-(narrow?66:62),right:cam.right-(open&&!narrow?336:0)}
  area.rows=Math.max(3,Math.min(narrow?9:15,Math.floor((area.bottom-area.top)/pitch)))
  // Of two hands only the one drawn last is looked at, so its wrist is the one to name.
- if(settings.index===4&&box)joints=joints.filter(([at])=>at.x>box.lo-40&&at.x<box.hi+40)
+ if([HAND,WRIST].includes(settings.index)&&box)joints=joints.filter(([at])=>at.x>box.lo-40&&at.x<box.hi+40)
  for(const s of shown.values())if(s.fixed){const j=joints.filter(j=>j[1]===s.name).sort((a,b)=>a[0].distanceTo(s.fixed)-b[0].distanceTo(s.fixed))[0];if(j)s.fixed=j[0]}
  if(fresh){fresh=false;choose(cam,area,joints)}
  layout(cam,area,pitch,dt)

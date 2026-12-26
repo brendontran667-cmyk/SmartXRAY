@@ -37,4 +37,5 @@ const seen=(lm,change={})=>COCO.map(i=>({x:lm[i].x,y:lm[i].y,score:.8,...change[
  assert.deepEqual(verify(body,swapped,w,h),lm)
  assert.equal(verify(body,seen(lm).map(p=>({...p,x:p.x-.3})),w,h),null)
 }
+assert.equal(landmarks(person()).landmarks.length,35)
 console.log('body-ai ok')

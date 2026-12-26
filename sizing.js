@@ -61,8 +61,8 @@ export function upright(lm,point){
  return !falls(shoulders?.clone(),hips)&&!falls(ears,shoulders)
 }
 export function bodySizing(){
- let shoulder=resting(),facing={},unit=0,quiet=0,waited=0,girth,count,shift,target,last=null
- function reset(){shoulder=resting();facing={};unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null}
+ let shoulder=resting(),facing={},unit=0,quiet=0,waited=0,girth,count,shift,target,last=null,close=0
+ function reset(){shoulder=resting();facing={};unit=0;quiet=0;girth={...usual};count={};shift={};target={};last=null;close=0}
  reset()
  function measure(lm,point){
   const at=i=>lm?.[i]?.visibility>.5&&inFrame(lm[i])?point(lm[i]).setZ(0):null
@@ -134,7 +134,11 @@ export function bodySizing(){
   get girth(){return girth},
   shift:key=>shift[key],
   settle:(lm,point,dt)=>settle(lm,point,unit,facing,dt),
-  update(lm,point,outline,dt){
+  // closeness: size of a metre in the picture, from a detector that measures distance. Somebody walking away
+  // gets smaller at once, while the slow estimate below is left with the size of the body itself.
+  update(lm,point,outline,dt,closeness=0){
+   if(closeness&&close)unit*=clamp(closeness/close,.8,1.25)
+   close=closeness
    const now=measure(lm,point)
    if(!now){quiet+=dt;if(quiet>1500)reset();return}
    quiet=0
