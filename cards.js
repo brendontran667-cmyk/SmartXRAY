@@ -6,6 +6,8 @@ import {named} from './names.js'
 import {pick} from './labels.js'
 import {showCard,hideCard,closeTool} from './toolbar.js'
 import {settings} from './trauma.js'
+import {tapLens} from './lens-view.js'
+import {lens} from './lens.js'
 const kinds=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Thần kinh','Mao mạch','Gân','Dây chằng']
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e}
 const sides={l:' trái',r:' phải'},title=(name,side)=>name+(side?sides[side]:'')
@@ -63,9 +65,11 @@ export function wireCards(canvas){
   touches.delete(e.pointerId)
   const start=down;down=null
   if(!start||e.target!==canvas||settings.index<0||Math.hypot(e.clientX-start.x,e.clientY-start.y)>9||performance.now()-start.at>700)return
-  const b=canvas.getBoundingClientRect(),found=pick(e.clientX-b.left,e.clientY-b.top)
+  const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,meant=tapLens(x,y)
+  if(meant===true)return
+  const found=meant||pick(x,y)
   // The card must not lie on what it explains.
-  if(found&&!open)document.querySelector('#card').classList.toggle('aside',e.clientX<350&&innerWidth>660)
+  if(found&&!open)document.querySelector('#card').classList.toggle('aside',(lens.on?lens.x-lens.radius:x)<350&&innerWidth>660)
   if(found){try{localStorage.setItem('tapped','1')}catch{}structureCard(found.source)}
   else if(open)hideCard()
  })

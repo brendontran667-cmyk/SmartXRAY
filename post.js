@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {circle,lensFragment,limit} from './lens.js'
 // Contact shading for the camera view. The model is drawn off screen with its depth, a half
 // size pass measures how enclosed every pixel is, and the result is laid over the video
 // with a soft shade on the skin, so the anatomy sits inside the body instead of on it.
@@ -9,7 +10,7 @@ export function contact(){
  const shade=new T.WebGLRenderTarget(4,4,{depthBuffer:false,generateMipmaps:false})
  const cam=new T.OrthographicCamera(-1,1,1,-1,0,1),scene=new T.Scene(),plane=new T.Mesh(new T.PlaneGeometry(2,2))
  plane.frustumCulled=false;scene.add(plane)
- const shared={depth:{value:colour.depthTexture},size:{value:new T.Vector2()},range:{value:1},radius:{value:12}}
+ const shared={depth:{value:colour.depthTexture},size:{value:new T.Vector2()},range:{value:1},radius:{value:12},lens:{value:circle}}
  const measure=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:shared,vertexShader:quad,fragmentShader:`
   varying vec2 uv0;uniform highp sampler2D depth;uniform vec2 size;uniform float range,radius;
   // Orthographic camera: depth is linear, in pixels like x and y.
@@ -42,6 +43,7 @@ export function contact(){
  const lay=new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
   uniforms:{...shared,colour:{value:colour.texture},shade:{value:shade.texture},strength:{value:1}},vertexShader:quad,fragmentShader:`
   varying vec2 uv0;uniform sampler2D colour,shade;uniform highp sampler2D depth;uniform vec2 size;uniform float range,radius,strength;
+  ${lensFragment}
   void main(){
    vec4 c=texture2D(colour,uv0);
    float raw=texture2D(depth,uv0).r,ao=0.,cover=0.,w=1e-4,k=1e-4;
@@ -57,6 +59,8 @@ export function contact(){
    // Deep corners turn warm, as light there has passed through tissue.
    c.rgb*=mix(vec3(ao),vec3(1.),vec3(.16,.04,.02)*(1.-ao));
    float veil=strength*.5*smoothstep(0.,1.,cover/k*min(1.,k*.25))*(1.-c.a);
+   // No shade on the skin outside the X-ray lens.
+   if(lens.w<.5&&!within(gl_FragCoord.xy))veil=0.;
    gl_FragColor=vec4(c.rgb+vec3(.10,.025,.02)*veil,c.a+veil);
   }`})
  const size=new T.Vector2()
@@ -65,7 +69,8 @@ export function contact(){
   begin(r){
    r.getDrawingBufferSize(size)
    if(colour.width!==size.x||colour.height!==size.y){colour.setSize(size.x,size.y);shade.setSize(size.x>>1||1,size.y>>1||1)}
-   r.setRenderTarget(colour);r.clear()
+   colour.scissorTest=false;r.setRenderTarget(colour);r.clear()
+   limit(colour);limit(shade,.5);r.setRenderTarget(colour)
   },
   // unit: pixels per atlas millimetre. shadow: 0 when only thin cords are drawn.
   end(r,view,unit,shadow=1){

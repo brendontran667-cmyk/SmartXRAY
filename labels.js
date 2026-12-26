@@ -10,6 +10,8 @@ import {cover} from './snapshot.js'
 import {register,roleOf,dimmed} from './focus.js'
 import {placed,apart} from './shape.js'
 import {drawWound} from './wound.js'
+import {lens,circle} from './lens.js'
+import {readLens} from './lens-view.js'
 import * as T from 'three'
 const V=T.Vector3
 // Line colour by layer, in the order of the layers in trauma.js. The last one is for joints.
@@ -32,7 +34,7 @@ export function structures(mesh,sources,counts,layer,key=''){
 }
 // Where a point of a mesh is drawn: the same steps as in its vertex shader.
 const b=new V()
-function place(mesh,p,vertex=-1){
+export function place(mesh,p,vertex=-1){
  const u=mesh.material.uniforms,g=mesh.geometry.attributes
  if(vertex>=0)p.fromBufferAttribute(g.position,vertex)
  if(u.torsoWarpActive?.value)mesh.userData.bend?.(p,vertex)
@@ -77,7 +79,8 @@ export function resample(){
 }
 
 // ---- The hidden picture: number of the structure and its depth, for every spot.
-const mode={value:0},least={value:0},covers=new WeakMap()
+// small: the X-ray lens in the hidden picture. tall: height of one of its tiles.
+const mode={value:0},least={value:0},small={value:new T.Vector4()},tall={value:1},covers=new WeakMap()
 export function number(mesh){
  const g=mesh.geometry
  if(!g.attributes.structure){
@@ -95,16 +98,20 @@ function idMaterial(source){
   const tissue=!!source.uniforms.tissueType,cut=source.fragmentShader.includes('above>.98')
   m=new T.ShaderMaterial({
    vertexShader:'varying float number;\n'+source.vertexShader.replace('void main(){','void main(){number=structure;'),
-   fragmentShader:`varying float number,role;uniform float only,focusOn,ghost,least;${cut?'varying float above;':''}
+   fragmentShader:`varying float number,role,tier;uniform float only,focusOn,ghost,least,tall;uniform vec4 small;uniform vec2 peel,outside;${cut?'varying float above;':''}
    ${tissue?'varying vec3 P;varying vec4 F;uniform vec3 span;uniform vec2 parts;uniform float tissueType;':''}
    void main(){
     // What the focus hides has no name and cannot be tapped.
     if(focusOn>.5&&focusOn<1.5&&role<.5&&ghost<least)discard;
     ${cut?'if(above>.5)discard;':''}
+    bool out_=small.z>0.&&distance(vec2(gl_FragCoord.x,mod(gl_FragCoord.y,tall)),small.xy)>small.z;
+    if(out_&&(small.w<.5||max(outside.x,outside.y)<.5))discard;
+    // At the same place as in the picture, or half way through a layer that is dissolving.
+    if(small.z>0.&&!out_&&tier>.5&&peel.x-tier>.5&&!(focusOn>.5&&focusOn<1.5&&role>.5))discard;
     ${tissue?`
     float shade=floor(F.w/256.+.002),belly=(F.w-256.*shade)/127.;
     if(shade<3.5&&(P.y<span.x+12.||P.y>span.y-12.||abs(P.x)<span.z+8.))discard;
-    if(tissueType==2.&&(belly<.5?parts.y:parts.x)<.05)discard;
+    if(tissueType==2.&&(belly<.5?parts.y*(out_?outside.y:1.):parts.x*(out_?outside.x:1.))<.05)discard;
     // Thin sheets of ligament are see-through and hide nothing.
     bool sheet=tissueType==3.&&shade==1.;
     if(only==1.&&sheet||only==2.&&!sheet||sheet&&!gl_FrontFacing)discard;`:''}
@@ -112,7 +119,7 @@ function idMaterial(source){
     gl_FragColor=vec4(mod(id,256.),floor(id/256.),mod(z,256.),floor(z/256.))/255.;
    }`
   })
-  m.uniforms={...source.uniforms,only:mode,least}
+  m.uniforms={...source.uniforms,only:mode,least,small,tall}
   covers.set(source,m)
  }
  m.side=source.side
@@ -121,7 +128,8 @@ function idMaterial(source){
 let target=null,pending=false,last=0,pause=350,epoch=0
 const SCALE=3
 // limit: 2 leaves out all that is faded by the focus, 0.5 only what it hides.
-function paint(r,ar,net,cam,limit){
+// spot: centre and reach in small pixels, when only that part will be read.
+function paint(r,ar,net,cam,limit,spot){
  const xray=document.querySelector('#xray').classList.contains('on')
  const w=Math.max(16,Math.round(cam.right/SCALE)),h=Math.max(16,Math.round(cam.top/SCALE))
  // Opaque parts hide each other. See-through ones get a picture per layer.
@@ -140,7 +148,8 @@ function paint(r,ar,net,cam,limit){
  if(!net.solo)visit(ar)
  visit(net.scene)
  if(!meshes.length)return null
- least.value=limit
+ least.value=limit;tall.value=h
+ small.value.copy(circle);small.value.x/=r.getPixelRatio()*SCALE;small.value.y/=r.getPixelRatio()*SCALE;small.value.z/=r.getPixelRatio()*SCALE
  const order=[...tiles.keys()]
  if(!target)target=new T.WebGLRenderTarget(w,h,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})
  if(target.width!==w||target.height!==h*order.length)target.setSize(w,h*order.length)
@@ -152,7 +161,7 @@ function paint(r,ar,net,cam,limit){
   target.scissorTest=true;target.viewport.set(0,0,w,h*order.length);target.scissor.set(0,0,w,h*order.length)
   r.setRenderTarget(target);r.clear()
   order.forEach((key,i)=>{
-   target.viewport.set(0,i*h,w,h);target.scissor.set(0,i*h,w,h)
+   target.viewport.set(0,i*h,w,h);if(spot)target.scissor.set(Math.max(0,spot[0]-spot[2]),i*h+Math.max(0,spot[1]-spot[2]),2*spot[2]+1,Math.min(h-Math.max(0,spot[1]-spot[2]),2*spot[2]+1));else target.scissor.set(0,i*h,w,h)
    r.setRenderTarget(target)
    for(const only of [0,1,2]){
     const chosen=new Set(tiles.get(key).filter(e=>e[1]===only).map(e=>e[0]))
@@ -239,7 +248,7 @@ function digest(pixels,points,meshes,{w,h,order,depth}){
   // With the flesh switched off only the edge of the tendon is left there. A card or a scenario is about the
   // muscle as a whole and says so.
   const whole=dimmed()&&roleOf(t.id)>0&&t.key!=='handT'
-  if(!mark&&t.layer===MUSCLE&&!whole&&(tendon||!settings.enabled[MUSCLE])&&!/^(Gân|Dải)/.test(name)){name='Gân '+name[0].toLowerCase()+name.slice(1);layer=tint=TENDON;rank++}
+  if(!mark&&t.layer===MUSCLE&&!whole&&(tendon||!settings.enabled[MUSCLE]&&!lens.on)&&!/^(Gân|Dải)/.test(name)){name='Gân '+name[0].toLowerCase()+name.slice(1);layer=tint=TENDON;rank++}
   if(t.key==='cartilage')tint=JOINT
   // A sliver between other parts is no use for learning a name.
   if(!mark&&(t.key?score<(t.layer===MUSCLE?24:8)||size<(t.layer===MUSCLE?40:12):score<3))continue
@@ -381,6 +390,7 @@ function shownNow(mesh){
 export function annotate(r,ar,net,cam,root,joints){
  drawWound(cam,document.body.classList.contains('rear'),root)
  stage={r,ar,net,cam,root}
+ readLens(root)
  if(!settings.labels&&!dimmed()||settings.index<0){if(shown.size||sight.size)clearLabels();return}
  if(!settings.labels)joints=[]
  const now=performance.now(),dt=Math.min(200,now-before);before=now
@@ -469,30 +479,75 @@ function uncross(list,blocks,pitch,side){
 // The structure under a finger or the mouse, or null. Thin vessels and nerves may be missed by a little.
 let stage=null
 export function pick(x,y){
+ const spots=around(x,y)
+ if(!spots)return null
+ const {r}=stage
+ for(const s of spots)r.readRenderTargetPixels(target,s.x0,s.from,s.wide,s.high,s.pixels)
+ return nearest(spots)
+}
+// The same without waiting for the graphics chip, for something that is asked again and again.
+// exact: a cord counts only right at the spot, not also beside it.
+export async function probe(x,y,exact){
+ const spots=around(x,y)
+ if(!spots)return null
+ const {r}=stage
+ await Promise.all(spots.map(s=>r.readRenderTargetPixelsAsync(target,s.x0,s.from,s.wide,s.high,s.pixels)))
+ return nearest(spots,exact)
+}
+// Draws the hidden picture and tells which parts of it to read, one for each tile.
+function around(x,y,R=4){
  if(!stage?.root)return null
  const {r,ar,net,cam}=stage
  if(document.body.classList.contains('rear'))x=cam.right-x
  if(!inside(x,y))return null
- const picture=paint(r,ar,net,cam,.5)
+ const cx=Math.floor(x/SCALE),cy=Math.floor((cam.top-y)/SCALE),picture=paint(r,ar,net,cam,.5,[cx,cy,R])
  if(!picture)return null
- // In the X-ray look everything shows at once, so a cord must be hit more exactly there.
- const reach=document.querySelector('#xray').classList.contains('on')?1.2:2.3
- const {w,h,order}=picture,R=4,cx=Math.floor(x/SCALE),cy=Math.floor((cam.top-y)/SCALE),pixels=new Uint8Array(4*(2*R+1)**2)
- const lines=[],faces=[]
+ const {w,h,order}=picture,spots=[]
  order.forEach((tile,row)=>{
   const x0=Math.max(0,cx-R),y0=Math.max(0,cy-R),wide=Math.min(w,cx+R+1)-x0,high=Math.min(h,cy+R+1)-y0
-  if(wide<1||high<1)return
-  r.readRenderTargetPixels(target,x0,row*h+y0,wide,high,pixels)
-  for(let j=0;j<high;j++)for(let i=0;i<wide;i++){
-   const k=4*(j*wide+i),t=things[pixels[k]+256*pixels[k+1]]
-   if(!t?.name)continue
-   const far=Math.hypot(x0+i-cx,y0+j-cy),z=pixels[k+2]+256*pixels[k+3],cord=t.layer>1&&t.layer<7
-   if(cord&&far<=reach)lines.push([far,z,t])
-   if(far<=R)faces.push([far+(tile==='solid'||t.layer===MUSCLE?0:.5),z,t])
-  }
+  if(wide>0&&high>0)spots.push({tile,x0,y0,wide,high,from:row*h+y0,cx,cy,pixels:new Uint8Array(4*wide*high)})
  })
+ return spots
+}
+function nearest(spots,exact=false){
+ // In the X-ray look everything shows at once, so a cord must be hit more exactly there.
+ const reach=exact||document.querySelector('#xray').classList.contains('on')?1.2:2.3,lines=[],faces=[]
+ for(const {tile,x0,y0,wide,high,cx,cy,pixels} of spots)for(let j=0;j<high;j++)for(let i=0;i<wide;i++){
+  const k=4*(j*wide+i),t=things[pixels[k]+256*pixels[k+1]]
+  if(!t?.name)continue
+  const far=Math.hypot(x0+i-cx,y0+j-cy),z=pixels[k+2]+256*pixels[k+3],cord=t.layer>1&&t.layer<7
+  if(cord&&far<=reach)lines.push([far,z,t])
+  if(far<=4)faces.push([far+(tile==='solid'||t.layer===MUSCLE?0:.5),z,t])
+ }
  const best=(lines.length?lines:faces).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0]
  return best?.[2]||null
+}
+// A point of the model to hold on to, as close as possible to a place on the screen: a vertex and how far the
+// place lies from it, in pixels.
+export function grip(x,y,reach){
+ const spots=around(x,y,Math.ceil(reach/SCALE))
+ if(!spots)return null
+ const {r,cam}=stage
+ let best=null
+ for(const s of spots){
+  r.readRenderTargetPixels(target,s.x0,s.from,s.wide,s.high,s.pixels)
+  for(let j=0;j<s.high;j++)for(let i=0;i<s.wide;i++){
+   const t=things[s.pixels[4*(j*s.wide+i)]+256*s.pixels[4*(j*s.wide+i)+1]],far=Math.hypot(s.x0+i-s.cx,s.y0+j-s.cy)
+   if(t&&far*SCALE<=reach&&(!best||far<best.far))best={t,far,x:(s.x0+i+.5)*SCALE,y:(s.y0+j+.5)*SCALE}
+  }
+ }
+ if(!best)return null
+ const {t}=best,list=[],q=new V()
+ let least=Infinity
+ for(let i=t.first;i<t.first+t.count;i++){
+  place(t.mesh,q,i)
+  const d=Math.hypot(q.x-best.x,q.y-best.y)
+  least=Math.min(least,d);list.push([d,q.z,i])
+ }
+ // Of the vertices that near, the one in front.
+ const vertex=list.filter(e=>e[0]<=least+5).sort((a,b)=>b[1]-a[1])[0][2]
+ place(t.mesh,q,vertex)
+ return {mesh:t.mesh,vertex,point:q,dx:(document.body.classList.contains('rear')?cam.right-x:x)-q.x,dy:y-(cam.top-q.y)}
 }
 // For tests: names in the last hidden picture, names shown, and how many points of each part
 // lay in front of everything drawn, which means that place() and the shaders disagree.

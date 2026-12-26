@@ -6,6 +6,7 @@ import {showCard,closeTool,moveCard} from './toolbar.js'
 import {settings,setLayers,openRegion,regionName} from './trauma.js'
 import {fold} from './lookup.js'
 import {setWound} from './wound.js'
+import {closeLens} from './lens-view.js'
 const $=s=>document.querySelector(s)
 const byId=new Map(cases.map(c=>[c.id,c]))
 export const casesPanel=`<style>
@@ -76,6 +77,8 @@ function start(c,secret=false){
   const others=shuffle(cases.filter(o=>o!==c&&belongs(o)))
   running.guess=shuffle([c,...others.filter(o=>o.group===c.group),...others.filter(o=>o.group!==c.group)].slice(0,4))
  }
+ // The lens would hide what the scenario shows.
+ closeLens()
  // Only bones as a base: focus.js brings in what the scenario is about, and flesh would hide it.
  setLayers([0])
  closeTool()

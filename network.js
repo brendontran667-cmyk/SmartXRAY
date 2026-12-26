@@ -6,6 +6,8 @@ import {cord,light as illuminate} from './surface.js'
 import {shaped} from './shape.js'
 import {contact} from './post.js'
 import {prepare,drawFocus,dimmed} from './focus.js'
+import {placeLens} from './lens-view.js'
+import {frame} from './lens.js'
 import {readLiving,dressCord,holdCords,flow,motion} from './living.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -187,13 +189,17 @@ export function networks(body,update,surfaceVolume){
  function render(r,base,cam,anchor,visible=true,keep=false){
   const auto=r.autoClear
   if(keep){r.autoClear=false;r.clearDepth()}
-  try{paint(r,base,cam,anchor,visible,keep)}finally{r.setRenderTarget(null);r.autoClear=auto}
+  try{paint(r,base,cam,anchor,visible,keep)}finally{r.setRenderTarget(null);r.autoClear=auto;r.setScissorTest(false)}
  }
  const solidLook=()=>!$('#xray').classList.contains('on')
  function paint(r,base,cam,anchor,visible,keep){
   const deep=rich&&contacts&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
   if(room){room[4].x=rich?1:0;room[4].y=motion.on&&motion.glow?1:0;illuminate(base,room);if(cords)illuminate(current,room)}
+  anchor.updateWorldMatrix(true,false)
   if(cords)place(anchor)
+  placeLens(r,cam,anchor,visible)
+  const box=frame(1/r.getPixelRatio())
+  if(box){r.setScissor(...box);r.setScissorTest(true)}
   prepare([base,cords&&current],number)
   if(dimmed()){
    if(!keep){r.setRenderTarget(null);r.clear()}

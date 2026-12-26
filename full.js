@@ -14,6 +14,7 @@ import {PIVOT,HINGE,KNUCKLES,side3,spin3,hingeRoll,forearmTurn,radiusTurn,forear
 import {readLiving,dress,life,motion} from './living.js'
 import {tell,explain} from './motion-panel.js'
 import {needs} from './focus.js'
+import {lens} from './lens.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -875,7 +876,8 @@ export function wholeBody(head,torso,material,update,warp){
   }
   shaped(group,ar)
  }
- const strength=i=>settings.enabled[i]?settings.opacity[i]:needs.has(i)?1:0
+ // The lens looks at every layer. Its shader decides what is seen where.
+ const strength=i=>settings.enabled[i]?settings.opacity[i]:needs.has(i)||lens.on&&i!==6?1:0
  function sync(x,alpha,light){
   sinews=!strength(MUSCLE)&&strength(TENDON)>0&&!matches.value
   const box=new T.Box3()
