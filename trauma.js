@@ -1,3 +1,4 @@
+import {bodyAI} from './body3d/source.js'
 const $=s=>document.querySelector(s)
 const regions=[
  ['Vai',19,'arm core'],['Cánh tay',16,'arm'],['Khuỷu tay',18,'arm fore'],['Cẳng tay',17,'fore'],['Bàn tay và cổ tay',13,'hand'],
@@ -21,7 +22,8 @@ export function launch(){
  ${order.map(i=>[layers[i],i]).map(([name,i])=>`<div class="layer"><label><input type="checkbox" ${i?'':'checked'}>${name}</label><button aria-label="Xem riêng ${name}">Xem riêng</button><input aria-label="Độ trong suốt ${name}" type="range" value="${100*settings.opacity[i]}"></div>`).join('')}
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
- <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div></div>
+ <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
+ <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p></div></div>
  <div id="trackState" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
@@ -59,6 +61,12 @@ export function launch(){
   $(i?'#solid':'#xray').click()
  })
  for(const el of panel.querySelectorAll('[data-link]'))el.oninput=()=>{$('#'+el.dataset.link).value=el.value;sync()}
+ const deep=$('#bodyAI input')
+ deep.checked=bodyAI.chosen
+ deep.oninput=()=>bodyAI.choose(deep.checked)
+ bodyAI.watch(({state,note})=>{
+  $('#bodyAI p').textContent=note||(state==='ready'?'Đang dùng cho xương và cơ, trừ bàn tay.':'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.')
+ })
  $('#annotate').oninput=e=>settings.labels=e.target.checked
  $('#adjustments').onclick=e=>{panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',!panel.hidden)}
  function close(){

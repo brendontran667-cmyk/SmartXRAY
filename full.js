@@ -659,6 +659,11 @@ export function wholeBody(head,torso,material,update,warp){
     p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
    }
   }
+  // The hip joint lies in its socket. Estimated depth would push the head of the thigh bone out of it.
+  if(root&&partial!=='hand'&&partial!=='local')for(const i of [23,24])if(points[i]){
+   const [x,y,z]=joints.thigh[2],gap=new V(i===23?x:-x,y,z).applyMatrix4(root).z-points[i].z
+   for(let j=i;j<33;j+=2)if(points[j])points[j].z+=gap
+  }
   if(root&&partial!=='hand')sizing?.centre(points,settings.index===0)
   if(root&&partial!=='hand')for(const [i,side] of [[11,'l'],[12,'r']])if(points[i]){
    const {out,lift,push=0}=partial!=='local'&&sizing?.shoulder[side]||{out:SHOULDER_OUT,lift:[0,0,0,0]}
