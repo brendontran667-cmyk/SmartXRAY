@@ -61,6 +61,29 @@ const course=[
 const BINS=14
 // Shade number of the separately placed finger bones, whose positions are not atlas ones.
 export const FINGER=4
+// Shade number of ligaments that lie on bone as a wide, half-millimetre thin sheet.
+export const SHEET=1
+// Marks where the two faces of a sheet meet, so that its outline can be drawn.
+export function outline(geometry){
+ const p=geometry.attributes.position.array,t=geometry.index.array,marks=new Uint8Array(p.length/3),seen=new Map(),at=new Map(),id=[]
+ for(let i=0;i<marks.length;i++){
+  const k=p[3*i]+','+p[3*i+1]+','+p[3*i+2]
+  if(!at.has(k))at.set(k,i)
+  id.push(at.get(k))
+ }
+ for(let f=0;f<t.length;f+=3){
+  const [a,b,c]=[0,1,2].map(k=>3*t[f+k]),u=[0,1,2].map(k=>p[b+k]-p[a+k]),v=[0,1,2].map(k=>p[c+k]-p[a+k])
+  const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)
+  if(!l)continue
+  for(let k=0;k<3;k++){
+   const i=id[t[f+k]],j=id[t[f+(k+1)%3]],key=Math.min(i,j)*65536+Math.max(i,j),m=seen.get(key)
+   if(!m)seen.set(key,n.map(x=>x/l))
+   else if((m[0]*n[0]+m[1]*n[1]+m[2]*n[2])/l<.4)marks[i]=marks[j]=255
+  }
+ }
+ return marks.map((_,i)=>marks[id[i]])
+}
+export const isSheet=name=>/longitudinal ligament|ligamenta flava|interspinous|sacro-iliac|membrane/i.test(name)
 export function grain(T,geometry,muscle=false,marks=null,name='',shade=0){
  const p=geometry.attributes.position.array,n=p.length/3,c=[0,0,0],m=[0,0,0,0,0,0]
  for(let i=0;i<n;i++)for(let k=0;k<3;k++)c[k]+=p[3*i+k]/n
@@ -194,6 +217,10 @@ export const finish=`
  float number=floor(F.w/256.+.002),belly=clamp((F.w-256.*number)/127.,0.,1.);
  // The light look needs one fetch per pixel instead of four.
  bool rich=room[4].x>.5;
+ // Such a sheet is a closed shell: its near side alone is one layer of tissue.
+ bool sheet=band&&number==1.;
+ float veil=1.;
+ if(sheet&&!gl_FrontFacing)discard;
  vec4 broad=rich?texture(surfaceVolume,P/310.)*2.-1.:vec4(0.);
  if(x){
   if(bone){
@@ -205,6 +232,13 @@ export const finish=`
    float cortex=pow(1.-nv,1.6),glow=clamp(.10+.42*lit*(.45+.55*shade)+.95*cortex+.09*struts,0.,1.35);
    vec3 deep=ink*vec3(.045,.10,.15);
    gl_FragColor=vec4(brightness*mix(deep,ink*vec3(1.02,1.06,1.05),glow*glow*(1.7-.7*min(glow,1.))),clamp(strength*(.92+.6*cortex),0.,.97));
+   gl_FragColor=sRGBTransferOETF(gl_FragColor);
+  }else if(band){
+   // A veil with fibres and a bright border, so the bone stays readable through it.
+   float strands=texture(surfaceVolume,F.xyz*vec3(2.4,2.4,.5)/58.).a*2.-1.;
+   float border=1.-abs(dot(n,v));border*=border;
+   float lit=clamp(.45+.55*dot(n,room[0]),0.,1.);
+   gl_FragColor=vec4(brightness*ink*(.42+.30*lit+.16*strands+.5*border),strength*clamp((sheet?.16+.34*(1.-belly):.40)+(sheet?.18:.14)*strands+.6*border,.04,.95));
    gl_FragColor=sRGBTransferOETF(gl_FragColor);
   }else{
   float density=smoothstep(.08,.93,shade);
@@ -222,7 +256,8 @@ export const finish=`
   }
  }else{
   // Fibres: the same noise, read in the straightened coordinates.
-  vec3 q=F.xyz;
+  // Those of a ligament are finer and longer.
+  vec3 q=band?F.xyz*vec3(2.4,2.4,.5):F.xyz;
   vec4 strand=texture(surfaceVolume,(q+broad.xyz*1.6)/58.)*2.-1.;
   vec4 fine=rich?texture(surfaceVolume,(q+broad.zxy)/(bone?47.:21.))*2.-1.:vec4(0.);
   vec3 base=ink,bleed=vec3(.3,.12,.08),slope,pitted=vec3(0.);
@@ -261,6 +296,8 @@ export const finish=`
    base=mix(ink*vec3(.80,.74,.62),vec3(.80,.70,.50),.38)*(.88+.30*strand.a+.14*fine.a);
    slope=strand.xyz*.2+fine.xyz*.2;
    rough=.3;bleed=vec3(.3,.22,.16);thin=.3;contour=.4;
+   // With the bones shown, they shine through between the fibres.
+   if(sheet)veil=mix(1.,clamp(.50+.42*strand.a+.2*fine.a+.5*rim+.4*(1.-belly),.2,.95),parts.x);
   }else{
    base=mix(ink,ink*vec3(.62,.36,.34),clamp(cavity+.3*broad.a,0.,1.));
    base*=1.+.12*strand.a;
@@ -272,7 +309,7 @@ export const finish=`
   vec3 c=shadeTissue(base,m,v,rough,f0,bleed,thin,bone?.18+.82*shade:.15+.85*open);
   // A surface turning away sinks into its neighbours, which gives it volume.
   c*=1.-contour*(1.-smoothstep(0.,.62,dot(n,v)));
-  gl_FragColor=finishColor(brightness*c,1.);
+  gl_FragColor=finishColor(brightness*c,veil);
  }
  // Neighbouring bones and tendons leave the region softly instead of ending in mid-air.
  vec3 inside=smoothstep(vec3(0.),vec3(38.,38.,25.),vec3(P.y-span.x,span.y-P.y,abs(P.x)-span.z));
