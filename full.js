@@ -1,5 +1,5 @@
-import {settings,frameUI,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
-import {structures,annotate} from './labels.js'
+import {settings,frameUI,WRIST,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
+import {structures,annotate,resample} from './labels.js'
 import {fingerName} from './names.js'
 import {faceFit,matchHands} from './detail-fit.js'
 import {inFrame} from './stabilizer.js'
@@ -8,11 +8,13 @@ import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
 import {reanchor,SHOULDER_OUT} from './torso.js'
 import {grain,FINGER,SHEET,isSheet,outline} from './surface.js'
+import {shaped,wear} from './shape.js'
+import {bodySex} from './sex.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const regions={
- shoulder:'Dây chằng khớp vai',girdleL:'Dây chằng đai vai',foreL:'Màng gian cốt cẳng tay',handL:'Dây chằng bàn tay',hipL:'Dây chằng khung chậu',legL:'Màng gian cốt cẳng chân',spineL:'Dây chằng cột sống',elbow:'Dây chằng khuỷu',wrist:'Dây chằng cổ tay',pelvic:'Dây chằng hông',knee:'Dây chằng gối',cartilage:'Sụn chêm gối',ankle:'Dây chằng cổ chân và bàn chân',
+ shoulder:'Dây chằng khớp vai',girdleL:'Dây chằng đai vai',foreL:'Màng gian cốt cẳng tay',handL:'Dây chằng bàn tay',hipL:'Dây chằng khung chậu',legL:'Màng gian cốt cẳng chân',spineL:'Dây chằng cột sống',elbow:'Dây chằng khuỷu',wrist:'Dây chằng cổ tay',pelvic:'Dây chằng hông',knee:'Dây chằng gối',cartilage:'Sụn chêm gối',ankle:'Dây chằng cổ chân',footL:'Dây chằng bàn chân',
  girdle:'Đai vai',sacrum:'Xương cùng và cụt',pecs:'Cơ ngực',sternum:'Xương ức',trap:'Cơ thang',glute:'Cơ mông',
  cuff:'Cơ sâu vùng vai',handM:'Cơ bàn tay',footM:'Cơ bàn chân',
  head:'Hộp sọ',brain:'Não',face:'Cơ mặt',neck:'Đốt sống cổ',chest:'Đốt sống ngực',lumbar:'Đốt sống thắt lưng',ribs:'Xương sườn và sụn sườn',hip:'Khung chậu',
@@ -20,17 +22,20 @@ const regions={
  organs:'Nội tạng',core:'Cơ thân mình',deep:'Cơ sâu cạnh cột sống',lat:'Cơ lưng rộng',scap:'Cơ răng trước, cơ trám, cơ nâng vai',neckM:'Cơ cổ',abs:'Cơ thành bụng',hipM:'Cơ thắt lưng chậu và cơ sâu vùng hông',handT:'Gân gấp và gân duỗi bàn tay',armM:'Cơ cánh tay',foreM:'Cơ cẳng tay',thighM:'Cơ đùi',legM:'Cơ cẳng chân'
 }
 const bone='head neck chest lumbar ribs girdle sternum hip sacrum arm fore hand thigh leg foot'
-const ligaments='shoulder girdleL elbow foreL wrist handL pelvic hipL knee legL ankle spineL'
+const ligaments='shoulder girdleL elbow foreL wrist handL pelvic hipL knee legL ankle footL spineL'
+// The source keeps one group for both. These six run from the leg to the foot, the rest within the foot.
+const ankleJoint=/^(\w+ talofibular|Calcaneofibular|Tibio\w+|Posterior tibiotalar) /
 const among=(list,key)=>list.split(' ').includes(key)
 const muscle='pecs trap glute cuff handM handT footM face core deep lat scap neckM abs hipM armM foreM thighM legM'
 const views=[
  ['Toàn thân',bone+' brain organs cartilage '+ligaments],['Bộ xương',bone],['Cơ và xương',bone+' '+muscle+' cartilage '+ligaments],
  ['Đầu và cổ','head neck face brain'],['Thân và chậu','chest lumbar ribs girdle sternum hip sacrum organs core pecs trap lat scap abs glute'],
  ['Tay và bàn tay','arm fore hand armM foreM cuff handM shoulder girdleL elbow foreL wrist handL'],['Chi trên','arm fore hand armM foreM cuff handM shoulder girdleL elbow foreL wrist handL'],
- ['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic hipL knee cartilage legL ankle'],['Chi dưới','hip thigh leg foot thighM legM footM pelvic hipL knee cartilage legL ankle'],
+ ['Chân và bàn chân','hip thigh leg foot thighM legM footM pelvic hipL knee cartilage legL ankle footL'],['Chi dưới','hip thigh leg foot thighM legM footM pelvic hipL knee cartilage legL ankle footL'],
  ['Cột sống và lưng','neck chest lumbar sacrum hip deep spineL hipL'],['Ngực và bụng','chest ribs girdle sternum organs core pecs trap abs'],
- ['Dây chằng và sụn',ligaments+' cartilage'],['Khớp gối','thigh leg thighM legM knee cartilage legL'],['Bàn tay và cổ tay','hand handM handT wrist handL',[-1e4,-392,-100]],['Bàn chân và cổ chân','leg foot legM footM ankle legL'],['Hệ cơ',muscle],
- ["Cánh tay","girdle arm fore armM shoulder girdleL elbow",[-215,175,95]],["Cẳng tay","arm fore hand foreM elbow foreL wrist",[-462,-118,-100]],["Khớp khuỷu","arm fore armM foreM elbow foreL"],["Vai","neck chest arm armM cuff shoulder girdleL girdle sternum ribs pecs trap lat scap neckM",[-1e4,232,-100]],["Đùi","hip thigh leg thighM pelvic hipL knee cartilage",[-905,-300,-100]],["Cẳng chân","thigh leg foot legM knee cartilage legL ankle",[-1400,-790,-100]],["Khớp hông","lumbar hip sacrum thigh thighM glute hipM pelvic hipL"],["Bàn chân","foot footM ankle"]
+ ['Dây chằng và sụn',ligaments+' cartilage'],['Khớp gối','thigh leg thighM legM knee cartilage legL'],['Bàn tay','hand handM handT handL',[-1e4,-392,-100]],['Cổ chân','leg foot legM footM ankle footL legL'],['Hệ cơ',muscle],
+ ["Cánh tay","girdle arm fore armM shoulder girdleL elbow",[-215,175,95]],["Cẳng tay","arm fore hand foreM elbow foreL wrist",[-462,-118,-100]],["Khớp khuỷu","arm fore armM foreM elbow foreL"],["Vai","neck chest arm armM cuff shoulder girdleL girdle sternum ribs pecs trap lat scap neckM",[-1e4,232,-100]],["Đùi","hip thigh leg thighM pelvic hipL knee cartilage",[-905,-300,-100]],["Cẳng chân","thigh leg foot legM knee cartilage legL ankle",[-1400,-790,-100]],["Khớp hông","lumbar hip sacrum thigh thighM glute hipM pelvic hipL"],["Bàn chân","foot footM legM footL",[-1e4,-1145,-100]],
+ ["Cổ tay","fore hand foreM handM foreL wrist",[-510,-285,-100]]
 ]
 // Third entry: lowest and highest point shown, and distance from the midline, in atlas mm.
 const everywhere=[-1e4,1e4,-100]
@@ -93,8 +98,12 @@ const joints={
  thigh:[23,25,[98,-410,-22],[82,-837,-25]],leg:[25,27,[82,-837,-25],[91,-1200,-36]],
  foot:[27,31,[91,-1200,-36],[94,-1251,120]]
 }
+// Tips of the outer toes, with skin.
+const BIG_TOE=[80,-1253,140],SMALL_TOE=[143,-1257,92]
+// Estimated depth is exaggerated, so only this share of it is used.
+const DEPTH=.42
 const V=T.Vector3,M=T.Matrix4
-const binding={foreL:'fore',handL:'hand',legL:'leg',shoulder:'arm',elbow:'fore',wrist:'hand',pelvic:'thigh',knee:'leg',cartilage:'leg',ankle:'foot'}
+const binding={foreL:'fore',handL:'hand',legL:'leg',shoulder:'arm',elbow:'fore',wrist:'hand',pelvic:'thigh',knee:'leg',cartilage:'leg',ankle:'foot',footL:'foot'}
 // Muscles that cross a joint follow the limb at one end and the trunk at the other.
 const crossing={cuff:'arm',pecs:'arm',lat:'arm',glute:'thigh',hipM:'thigh',handT:'hand'}
 // Only the tendon follows the arm. The chest wall lies beside the resting humerus,
@@ -181,7 +190,7 @@ function articulate(mesh,root,points,base,dt){
    let count=0
    for(let i=0;i<parts.length;i++){
     const {mesh,end}=parts[i],frame=frames[i]
-    mesh.visible=!!frame&&(selected===null||selected===end)
+    mesh.visible=!!frame&&(selected===null||selected===end||!!selected.has?.(end))
     if(!mesh.visible)continue
     const {A,B,x,y,z,segmentScale,thickness}=frame
     mesh.material=material
@@ -275,6 +284,44 @@ function articulate(mesh,root,points,base,dt){
   matrices[19].identity()
   return matrices
  }
+ // The wrist view bends between forearm, carpus and metacarpals. It leaves the fingers out, so the
+ // forearm may use the place of a fingertip in the palette.
+ const METACARPALS=new Set([2,5,9,13,17]),FOREARM=18
+ function wristRest(rest,bones){
+  const elbow=new V(Math.sign(rest.wrist.x)*joints.fore[2][0],joints.fore[2][1],joints.fore[2][2])
+  const segments=rest.joints.map(({A,B},slot)=>({A,B,slot})).filter((_,i)=>METACARPALS.has(bones[i][0]))
+  return {...rest,joints:[...segments,{A:elbow,B:rest.wrist.clone(),slot:FOREARM}]}
+ }
+ // Turns the forearm around the wrist, from its place in the atlas towards the elbow in the picture.
+ // Without an elbow, or with one that cannot belong to this hand, the forearm slowly returns to a
+ // straight wrist, in line with the middle finger's metacarpal. state.known, from 0 to 1, tells how far
+ // the direction can be trusted: that guess is wrong for every second hand, so little of it is drawn.
+ export function forearmPose(root,rest,elbow,middle,state,dt){
+  const at=p=>p.clone().applyMatrix4(root),wrist=at(rest.wrist),straight=at(rest.joints.at(-1).A).sub(wrist)
+  const full=straight.length(),goal=new T.Quaternion()
+  const seen=[elbow,wrist.clone().lerp(middle,-2.6)].findIndex(place=>{
+   if(!place||full<1)return false
+   const d=place.clone().sub(wrist).setZ(0),flat=d.length()/full
+   // What is missing on screen points towards or away from the camera, on the side the hand suggests.
+   const lean=T.MathUtils.clamp(straight.z/(.2*full),-1,1)
+   d.z=full*(1-T.MathUtils.smoothstep(flat,.8,.95))*Math.sqrt(Math.max(0,1-flat*flat))*lean
+   const from=straight.clone().normalize(),long=d.length()/full,angle=from.angleTo(d.normalize())
+   // No forearm is that long next to its hand and no wrist bends that far: the elbow is somebody else's.
+   if(flat>1.7||angle>1.9)return false
+   goal.setFromUnitVectors(from,d).slerp(new T.Quaternion(),1-T.MathUtils.smoothstep(long,.25,.5))
+   return true
+  })
+  const known=seen===0?1:0,fresh=state.known===undefined||dt>400
+  state.known=fresh?known:state.known+(known-state.known)*(1-Math.exp(-dt/(known?160:350)))
+  // The bend is kept in the frame of the hand, which may turn quickly.
+  const hand=new T.Quaternion().setFromRotationMatrix(new M().extractRotation(root)),bend=hand.clone().invert().multiply(goal).multiply(hand)
+  if(!state.bend||dt>400)state.bend=bend
+  else state.bend.slerp(bend,1-Math.exp(-dt/(seen?350:70)))
+  const turn=hand.clone().multiply(state.bend).multiply(hand.clone().invert())
+  return new M().makeTranslation(wrist).multiply(new M().makeRotationFromQuaternion(turn)).multiply(new M().makeTranslation(wrist.clone().negate())).multiply(root)
+ }
+ // Upper limit of the wrist view: with an unknown direction only the joint surfaces of radius and ulna stay.
+ const WRIST_TOP=[-368,-285]
  function bindHandWeights(T,geometry,rest,rigid){
   const attr=geometry.attributes.position,indices=new Float32Array(attr.count*4),weights=new Float32Array(attr.count*4)
   const segments=rest.joints.concat([{A:rest.wrist,B:rest.palm,slot:19}]).map(({A,B,slot},i)=>{const dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z;return {slot:slot??i,x:A.x,y:A.y,z:A.z,dx,dy,dz,den:Math.max(1e-8,dx*dx+dy*dy+dz*dz)}})
@@ -321,13 +368,24 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
   if(!from||!to)return null
   const rest=p=>new V(offset?-p[0]:p[0],p[1],p[2])
   const origin=rest(a),axis=rest(b).sub(origin).applyMatrix4(base),dest=to.clone().sub(from)
+  // With both edges of the toes known in depth, the foot has a direction and a tilt of its own.
+  const small=start===27&&points[33+offset]
+  let toes=null
+  if(small){
+   const tip=rest(BIG_TOE).add(rest(SMALL_TOE)).multiplyScalar(.5).sub(origin).applyMatrix4(base)
+   const mid=to.clone().add(small).multiplyScalar(.5).sub(from),wide=small.clone().sub(to)
+   mid.z/=DEPTH;wide.z/=DEPTH
+   // After a jump the points settle one by one. Until they form a foot again, go by the big toe.
+   const spread=wide.length()/mid.length(),size=mid.length()/unit/tip.length()
+   if(spread>.25&&spread<.75&&size>.6&&size<1.5&&Math.abs(mid.dot(wide))<.75*mid.length()*wide.length()){toes=wide;axis.copy(tip);dest.copy(mid)}
+  }
   // A bone keeps its length. What is missing on screen points towards or away from the camera.
   const full=.97*unit*axis.length(),flat=Math.hypot(dest.x,dest.y)
   // People's limbs differ from the atlas by several percent. Reading that as a tilt would
   // turn a hanging arm by 25 degrees, so only a clear shortening counts.
   const tilted=1-T.MathUtils.smoothstep(flat/full,.8,.95)
   const depth=tilted*Math.sqrt(Math.max(0,full*full-flat*flat)),lean=T.MathUtils.clamp(dest.z/(.2*full),-1,1)
-  dest.z=depth*lean
+  if(!toes)dest.z=depth*lean
   const length=unit*axis.length(),target=dest.length()
   if(length<1e-5||target<2||!Number.isFinite(target/length))return null
   const scale=target/length
@@ -346,8 +404,8 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
   let turn=new M().makeRotationFromQuaternion(spin)
   // Ankle + toe determine the long axis; the detected heel supplies the roll.
   const heel=points[29+offset]
-  if(start===27&&heel&&heelRest){
-   const u=heelRest.clone().sub(origin).applyMatrix4(base),v=heel.clone().sub(from)
+  if(start===27&&(toes||heel&&heelRest)){
+   const u=(toes?rest(SMALL_TOE).sub(rest(BIG_TOE)):heelRest.clone().sub(origin)).applyMatrix4(base),v=toes||heel.clone().sub(from)
    u.addScaledVector(y,-u.dot(y));v.addScaledVector(next,-v.dot(next))
    if(u.length()>2&&v.length()>2*unit){
     u.normalize();v.normalize()
@@ -472,7 +530,7 @@ export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
  const controls=document.querySelector('#whole'),menu=document.querySelector('#wholeView')
- const checks={},entries=[],handRest={},handMatrices={},limbRests=createLimbRests(T,joints),limbMatrices={},heelRest={}
+ const checks={},entries=[],handRest={},handMatrices={},wristRests={},wristMatrices={},limbRests=createLimbRests(T,joints),limbMatrices={},heelRest={}
  const find=document.querySelector('#findPart'),matches=document.querySelector('#matchPart')
  function clear(){find.value='';matches.hidden=true;matches.replaceChildren()}
  find.oninput=()=>{
@@ -542,13 +600,14 @@ export function wholeBody(head,torso,material,update,warp){
   const [sets,lod]=await Promise.all([limbs(),readLOD().catch(()=>g=>g)])
   const groups=new Map()
   // Simplified indices are stored in file order, so pair them up before regrouping.
-  for(const [set,parts] of sets)parts.forEach((part,i)=>{
-   const label=catalog[set][i],light=lod(part)
+  for(const [file,parts] of sets)parts.forEach((part,i)=>{
+   const label=catalog[file][i],light=lod(part)
    const put=(name,label,part,light)=>{
     if(!groups.has(name))groups.set(name,{parts:[],low:[],labels:[]})
     const g=groups.get(name)
     g.parts.push(part);g.low.push(light);g.labels.push(label)
    }
+   const set=file==='ankle.l'&&!ankleJoint.test(label)?'footL.l':file
    put(set,label,part,light)
    if(set.endsWith('.l'))put(set.slice(0,-1)+'r',label.slice(0,-1)+'r',...mirror(part.attributes,part.index,light.index))
   })
@@ -571,6 +630,7 @@ export function wholeBody(head,torso,material,update,warp){
    m.name=source.name;m.userData.source=source.userData.source
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
   }
+  shaped(group,ar)
  }
  const strength=i=>settings.enabled[i]?settings.opacity[i]:0
  function sync(x,alpha,light){
@@ -658,18 +718,26 @@ export function wholeBody(head,torso,material,update,warp){
   const matrices=rest?handPalette(T,rest,frames,root,handMatrices[handData.side]):null
   if(matrices)handMatrices[handData.side]=matrices
   const skin=matrices?{rest,matrices,side:handData.side}:null
+  // The wrist view adds the lower end of the forearm, with one skin for everything that crosses the joint.
+  const wrist=skin&&settings.index===WRIST?{side:skin.side,rest:wristRests[skin.side]??=wristRest(rest,fingerBones)}:null
+  let forearm=null
+  if(wrist){
+   forearm=forearmPose(root,wrist.rest,handData.elbow,handData.points[9],handData.memory,dt)
+   wrist.matrices=wristMatrices[wrist.side]=matrices.slice()
+   wrist.matrices[FOREARM]=root.clone().invert().multiply(forearm)
+  }
   anchor.userData.handWarp=skin
   anchor.userData.handWarpRequired=partial==='hand'
   const points=root&&lm?lm.map(p=>p?.visibility>.42&&inFrame(p)?Object.assign(point(p),{fade:p.fade??1,held:!!p.held}):null):[]
   if(root){
    const z=points[11]&&points[12]?(points[11].z+points[12].z)/2:points.find(Boolean)?.z||0
    for(const p of points)if(p){
-    p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
+    p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*DEPTH
    }
   }
   // Hip and shoulder joints belong to the trunk, so its fit gives their depth. Estimated depth would push the
   // head of the thigh bone out of its socket and, seen from the side, the near arm into the ribs.
-  if(root&&partial!=='hand'&&partial!=='local')for(const [i,end,joint] of [[11,23,joints.arm[2]],[12,23,joints.arm[2]],[23,33,joints.thigh[2]],[24,33,joints.thigh[2]]])if(points[i]){
+  if(root&&partial!=='hand'&&partial!=='local')for(const [i,end,joint] of [[11,23,joints.arm[2]],[12,23,joints.arm[2]],[23,35,joints.thigh[2]],[24,35,joints.thigh[2]]])if(points[i]){
    const [x,y,z]=joint,gap=new V(i%2?x:-x,y,z).applyMatrix4(root).z-points[i].z
    for(let j=i;j<end;j+=2)if(points[j])points[j].z+=gap
   }
@@ -686,6 +754,7 @@ export function wholeBody(head,torso,material,update,warp){
   trunks.midline=warp.midline
   const rig=buildLimbRig(T,joints,partial==='hand'?null:root,points,limbRests,heelRest,partial,limbMatrices,trunks,sizing)
   const poses=rig.poses
+  if(wrist){for(const key of ['fore.','hand.'])rig.warps.set(key+wrist.side,wrist);poses.set('fore.'+wrist.side,forearm)}
   anchor.userData.poses=poses;anchor.userData.limbWarps=rig.warps
   anchor.userData.torsoWarp=root&&partial!=='local'&&partial!=='hand'?warp:null
   const headPose=face||(root&&points[7]&&points[8]?headTransform(root,points[7],points[8],points[0]):null)
@@ -703,6 +772,9 @@ export function wholeBody(head,torso,material,update,warp){
   const alone=picked||document.querySelector('#bodySide').value
   const fade=easeSides(root&&anchor.userData.sideFade,farSide(alone||!root||partial==='local'||partial==='hand'?null:root,points,sizing?.unit),dt)
   anchor.userData.sideFade=root?fade:null
+  // Vessels and nerves have no limit of their own, so those of the forearm fade as a whole.
+  const known=wrist?handData.memory.known:1
+  anchor.userData.forearmFade=known
   group.children.forEach((base,i)=>{
    const m=ar.children[i]
    m.renderOrder=base.renderOrder
@@ -710,7 +782,7 @@ export function wholeBody(head,torso,material,update,warp){
    const {key,side}=m.userData
    let valid=!!root
    const segment=limbSegmentKey(key,binding),zone=segment+'.'+side
-   if(partial==='hand')valid=valid&&['hand','handM','handT','handL','wrist'].includes(key)&&!!side
+   if(partial==='hand')valid=valid&&['hand','handM','handT','handL','wrist',...wrist?['fore','foreM','foreL']:[]].includes(key)&&!!side
    if(partial&&['head','brain','face'].includes(key))valid=!!headPose
    if(partial==='local'&&!side&&!['head','brain','face'].includes(key))valid=false
    const trunk=trunks[side]
@@ -718,8 +790,9 @@ export function wholeBody(head,torso,material,update,warp){
    if(partial==='upper'&&['hip','hipL'].includes(key)||partial==='lower'&&key==='neck')valid=false
    const soft=segment!==key&&!!side&&!!joints[segment]
    const limbSkin=partial!=='hand'&&soft?key==='pecs'&&rig.warps.get('pecs.'+side)||rig.warps.get(zone):null
-   const transform=partial==='hand'?(handData?.side===side?root:null):joints[segment]&&side?rig.poses.get(zone)||(crossing[key]&&partial!=='local'?root:null):['head','brain','face'].includes(key)?headPose:trunk||root
+   const transform=partial==='hand'?(handData?.side!==side?null:key==='fore'?forearm:root):joints[segment]&&side?rig.poses.get(zone)||(crossing[key]&&partial!=='local'?root:null):['head','brain','face'].includes(key)?headPose:trunk||root
    const tracked=!!(valid&&transform)
+   if(wrist&&!picked)m.material.uniforms.span.value.y=T.MathUtils.lerp(...WRIST_TOP,known)
    m.material.uniforms.sideFade.value=sideFade(fade,['pecs','lat','cuff'].includes(key)?key:segment,side)
    if(tracked){m.matrix.copy(limbSkin?root:transform);m.matrixWorldNeedsUpdate=true}
    m.visible=tracked&&base.visible
@@ -737,14 +810,14 @@ export function wholeBody(head,torso,material,update,warp){
     }else if(partial==='hand'&&tracked){
      const selected=single?handBoneEnd(picked.name):null
      if(base.visible&&!handRig){handRig=createArticulatedHand(T,fingerBones);ar.add(handRig.group)}
-     if(base.visible&&handRig&&(!single||selected!==null))rigVisible=handRig.update(handData,base.material,selected)
+     if(base.visible&&handRig&&(!single||selected!==null))rigVisible=handRig.update(handData,base.material,wrist&&!single?METACARPALS:selected)
      // Retain eight carpal meshes; never draw the rigid duplicate long bones.
      if(single){m.geometry.setDrawRange(from(picked),size(picked));m.visible=m.visible&&selected===null}
      else{const carpal=entries.filter(e=>e.mesh===base&&handBoneEnd(e.name)===null);m.geometry.setDrawRange(0,carpal.reduce((sum,e)=>sum+size(e),0))}
     }else if(partial!=='hand')m.geometry.setDrawRange(single?from(picked):0,single?size(picked):Infinity)
    }
    if(partial==='hand'&&['handM','handT','handL'].includes(key)&&!skin)m.visible=false
-   if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?skin:limbSkin):null,attachment[key]||partial==='hand'&&key==='wrist')}
+   if(soft||key==='handM'||key==='wrist'){applyHandDeformation(T,m,tracked&&m.visible?(partial==='hand'?wrist||skin:limbSkin):null,attachment[key]||partial==='hand'&&!wrist&&key==='wrist')}
    if(tracked)poses.set(key+(side?'.'+side:''),m.matrix)
   })
   // Vessels and nerves of the trunk have no mesh of their own to take a pose from.
@@ -760,6 +833,12 @@ export function wholeBody(head,torso,material,update,warp){
   if(!pass||pass.last)annotate(r,ar,net,cam,root,titles)
   return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }
+ let shape='male'
+ bodySex.watch(({sex})=>{
+  if(sex===shape)return
+  shape=sex
+  wear(sex==='female').then(()=>{resample();if(group.children.length)update()}).catch(e=>{shape='male';console.warn(e)})
+ })
  let ready
  return {scene,group,track,sync,reset(){document.querySelector('#bodySide').value='';menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}
 }

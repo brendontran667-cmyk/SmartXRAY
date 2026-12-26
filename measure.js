@@ -39,7 +39,7 @@ export function measuring(){
   const s=summary()
   text.textContent=`Hình hiển thị   ${s.picturesPerSecond}/giây (camera ${s.cameraPerSecond??'?'}/giây)
 Khoảng cách     ${s.pictureGapMs.join(' / ')} ms
-Vẽ mỗi hình     ${s.drawMs} ms · độ nét ${s.density??'?'}${s.rich?' · đồ họa đầy đủ':' · đồ họa nhẹ'}
+Vẽ mỗi hình     ${s.drawMs} ms · độ nét ${s.density??'?'}${s.rich?' · đồ họa đầy đủ'+(s.ease?', bớt bóng đổ':''):' · đồ họa nhẹ'}
 AI mỗi lần      ${s.detectionMs.join(' / ')} ms · ${s.detectionsPerSecond}/giây · ${s.engine??''}
 AI mất dấu      ${s.missedPercent}%
 Hình trễ        ${s.delayFrames} khung`

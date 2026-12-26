@@ -3,6 +3,7 @@ import {structures} from './labels.js'
 import {fold,indexName} from './lookup.js'
 import {applyHandDeformation,sideFade} from './full.js'
 import {cord,light as illuminate} from './surface.js'
+import {shaped} from './shape.js'
 import {contact} from './post.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -73,6 +74,7 @@ async function load(area,surfaceVolume){
   if(i<4)structures(mesh,names.map(n=>n.name),names.map(n=>n.points),i+2)
  }
  scene.matrixAutoUpdate=false
+ if(area==='full')shaped(scene)
  return scene
 }
 export function networks(body,update,surfaceVolume){
@@ -169,8 +171,10 @@ export function networks(body,update,surfaceVolume){
    if(id===version)update()
   }).catch(()=>{delete cache[area];if(id===version)info.textContent='Lỗi tải. Tắt rồi bật lại lớp để thử lại.'})
  }
- // Contact shading is optional: ar.js turns it off when the device cannot keep up.
- let room=null,rich=false,post=null
+ // Contact shading is optional: ar.js turns it off when the device cannot keep up. It can also go
+ // alone, which keeps the fine shapes and surfaces.
+ let room=null,rich=false,contacts=true,post=null
+ const drop=()=>{post?.dispose();post=null}
  // keep draws over the previous pass instead of starting a new picture.
  function render(r,base,cam,anchor,visible=true,keep=false){
   const auto=r.autoClear
@@ -179,7 +183,7 @@ export function networks(body,update,surfaceVolume){
  }
  const solidLook=()=>!$('#xray').classList.contains('on')
  function paint(r,base,cam,anchor,visible,keep){
-  const deep=rich&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
+  const deep=rich&&contacts&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
   if(room){room[4].x=rich?1:0;illuminate(base,room);if(cords)illuminate(current,room)}
   if(cords)place(anchor)
   if(!deep){
@@ -244,7 +248,7 @@ export function networks(body,update,surfaceVolume){
    const activeSkin=m.visible?(limb||(m.userData.zone==='hand.'+skin?.side?skin:null)):null
    if(limb&&m.visible){m.matrix.copy(anchor.matrix);m.matrixWorldNeedsUpdate=true}
    applyHandDeformation(T,m,activeSkin)
-   m.material.uniforms.sideFade.value=sideFade(anchor.userData.sideFade,...m.userData.zone.split('.'))
+   m.material.uniforms.sideFade.value=sideFade(anchor.userData.sideFade,...m.userData.zone.split('.'))*(m.userData.zone.startsWith('fore.')?anchor.userData.forearmFade??1:1)
    if(m.userData.zone==='core'&&anchor.userData.torsoWarp)anchor.userData.torsoWarp.attach(m,'vessel')
    if(m.userData.torsoWarpActive)m.userData.torsoWarpActive.value=anchor.userData.torsoWarp?1:0
   }
@@ -258,5 +262,5 @@ export function networks(body,update,surfaceVolume){
    return {object:{name:m.name+' · '+m.userData.lookup.find(a=>hit.faceIndex<a.end).name}}
   }
  }
- return {sync,render,reset,pick,set room(v){room=v},get rich(){return rich},set rich(v){rich=v;if(!v){post?.dispose();post=null}},get solo(){return !!current&&solo.checked},get scene(){return current}}
+ return {sync,render,reset,pick,set room(v){room=v},get rich(){return rich},set rich(v){rich=v;if(!v)drop()},set contacts(v){contacts=v;if(!v)drop()},get solo(){return !!current&&solo.checked},get scene(){return current}}
 }

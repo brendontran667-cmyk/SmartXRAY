@@ -16,6 +16,12 @@ export async function optimize(T,eye){
  }
  eye.clear();eye.add(...output)
 }
+// Size of the copy given to the detectors. MediaPipe aborts when the person mask is not a
+// multiple of four wide, as with 405x720 from the upright camera of a phone.
+export function workSize(width,height,limit=Infinity){
+ const k=Math.min(1,limit/Math.max(width,height))
+ return [Math.max(4,4*Math.round(width*k/4)),Math.round(height*k)]
+}
 export async function parallel(kinds=['face','hand'],delegate,model){
  const workers=kinds.map(()=>new Worker('./tracker.js?v=7'))
  function request(i,msg){

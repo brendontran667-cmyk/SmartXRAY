@@ -34,13 +34,13 @@ const assert=require('node:assert/strict')
    }
   })
   await p.goto(process.env.URL||'http://localhost:3100/')
-  assert.equal(await p.locator('#cards button').count(),11)
-  for(let i=0;i<11;i++){
-   await p.evaluate(i=>document.querySelectorAll('#cards button')[i].click(),i)
+  assert.equal(await p.locator('#cards button').count(),13)
+  for(let i=0;i<13;i++){
+   await p.evaluate(i=>document.querySelector(`#cards [data-i="${i}"]`).click(),i)
    await p.evaluate(()=>{const b=document.querySelector('#annotate');if(!b.checked)b.click()})
    await p.waitForFunction(()=>document.querySelector('article.live')&&document.querySelector('#notes span'),null,{timeout:60000})
    console.log(i,await p.evaluate(()=>document.querySelector('#wholeView').selectedOptions[0].text))
-   if(i===4){
+   if(i===4||i===11){
     await p.evaluate(()=>document.querySelector('[aria-label^="Xem riêng Mao mạch"]').click())
     await p.waitForFunction(()=>document.querySelector('#netInfo').textContent.includes('cấu trúc'))
     assert.equal(await p.locator('.layer input:checked').count(),1)

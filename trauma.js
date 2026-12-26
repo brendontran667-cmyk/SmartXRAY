@@ -1,11 +1,16 @@
+import {bodySex} from './sex.js'
 import {bodyAI} from './body3d/source.js'
 import {clearLabels} from './labels.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
 const regions=[
- ['Vai',19,'arm core'],['Cánh tay',16,'arm'],['Khuỷu tay',18,'arm fore'],['Cẳng tay',17,'fore'],['Bàn tay và cổ tay',13,'hand'],
- ['Hông',22,'thigh core'],['Đùi',20,'thigh'],['Gối',12,'thigh leg'],['Cẳng chân',21,'leg'],['Cổ chân và bàn chân',14,'leg foot'],['Cột sống',9,'core']
+ ['Vai',19,'arm core'],['Cánh tay',16,'arm'],['Khuỷu tay',18,'arm fore'],['Cẳng tay',17,'fore'],['Bàn tay',13,'hand'],
+ ['Hông',22,'thigh core'],['Đùi',20,'thigh'],['Gối',12,'thigh leg'],['Cẳng chân',21,'leg'],['Cổ chân',14,'leg foot'],['Cột sống',9,'core'],
+ ['Cổ tay',24,'fore hand'],['Bàn chân',23,'foot']
 ]
+export const HAND=4,WRIST=11
+// Order of the cards, from the shoulder down. A region keeps its number, which its picture and hints go by.
+const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
 const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa','Gân','Dây chằng']
 export const MUSCLE=1,TENDON=7,LIGAMENT=8
 // Order on the panel. Vessels and nerves keep the numbers used by their own menu.
@@ -16,7 +21,7 @@ const arrow=icon('M5 12h14m-6-6 6 6-6 6')
 export function launch(){
  document.body.insertAdjacentHTML('beforeend',`
  <div id="welcome"><div class="intro"><small>Chào mừng đến với</small><h1>Khoa Ngoại Chấn Thương</h1></div>
- <div id="cards">${regions.map(([name],i)=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${name}${arrow}</span></button>`).join('')}</div></div>
+ <div id="cards">${cards.map(i=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${regions[i][0]}${arrow}</span></button>`).join('')}</div></div>
  <div id="actions"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button>
  <button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
@@ -26,7 +31,8 @@ export function launch(){
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
- <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p></div></div>
+ <div class="tune" id="bodySex" role="group" aria-label="Dáng xương nam hoặc nữ"><label>Dáng xương</label><div class="pick"><button data-sex="auto">Tự động</button><button data-sex="male">Nam</button><button data-sex="female">Nữ</button></div><p></p></div>
+ <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div></div>
  <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
@@ -67,16 +73,30 @@ export function launch(){
  const deep=$('#bodyAI input')
  deep.checked=bodyAI.chosen
  deep.oninput=()=>bodyAI.choose(deep.checked)
- bodyAI.watch(({state,note})=>{
-  $('#bodyAI p').textContent=note||(state==='ready'?'Đang dùng cho xương và cơ, trừ bàn tay.':'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.')
+ const picks=[...document.querySelectorAll('#bodySex button')]
+ for(const b of picks)b.onclick=()=>bodySex.choose(b.dataset.sex)
+ bodySex.watch(state=>{
+  for(const b of picks){const on=b.dataset.sex===state.choice;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on)}
+  $('#bodySex p').textContent=sexNote(state)
  })
  $('#annotate').oninput=e=>settings.labels=e.target.checked
  $('#adjustments').onclick=e=>{panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',!panel.hidden)}
  let hide
- function tell(text){
+ function tell(text,time=3000){
   $('#saved').textContent=text
-  clearTimeout(hide);hide=setTimeout(()=>$('#saved').textContent='',3000)
+  clearTimeout(hide);hide=setTimeout(()=>$('#saved').textContent='',time)
  }
+ const first=[...$('#first').children]
+ first.forEach((b,i)=>b.onclick=()=>bodyAI.prefer(!!i))
+ let before
+ bodyAI.watch(({state,note,choice,lookFirst})=>{
+  $('#bodyAI p').textContent=note||'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.'
+  $('#first').hidden=!choice
+  first.forEach((b,i)=>{b.classList.toggle('selected',!!i===lookFirst);b.setAttribute('aria-pressed',!!i===lookFirst)})
+  // The panel may be closed while the AI stops by itself.
+  if(before==='ready'&&state==='failed')tell(note,9000)
+  before=state
+ })
  $('#shoot').onclick=async()=>{
   const button=$('#shoot'),id=epoch
   button.disabled=true
@@ -112,7 +132,7 @@ export function launch(){
   document.body.classList.add('exam','waiting')
   document.body.classList.toggle('rear',window.smartXrayFacingMode==='environment')
   window.smartXrayRegionLabel=name
-  window.smartXrayHandMode=i===4
+  window.smartXrayHandMode=i===HAND||i===WRIST
   try{
    const stream=await(pending=navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.smartXrayFacingMode},width:{ideal:1280},height:{ideal:720}},audio:false}))
    if(id!==epoch)return
@@ -160,7 +180,15 @@ export function launch(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settings.index>=0)$('#home').click()})
  sync()
 }
-const hints=['hai vai hoặc vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hai hông hoặc hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','gối, cổ chân và bàn chân','hai vai hoặc hai hông']
+// Only the pelvis comes from a woman's body. Everything around it is fitted to it.
+function sexNote({choice,guess,failed,searching,sex}){
+ const shape=sex==='female'?' Xương chậu theo dữ liệu nữ thật, cơ và mạch máu quanh chậu là ước tính.':''
+ if(choice!=='auto')return shape.trim()||'Mẫu giải phẫu gốc.'
+ if(failed)return 'Không đoán được trên máy này. Hãy chọn Nam hoặc Nữ.'
+ if(guess)return `Đoán từ khuôn mặt: ${guess.sex==='female'?'Nữ':'Nam'} (${Math.round(100*guess.sure)}%). Nếu sai, hãy chọn tay.`+shape
+ return (searching?'Cần thấy rõ khuôn mặt để đoán.':'Đoán từ khuôn mặt khi có người trong khung.')+' Trong lúc chờ, dùng mẫu nam.'
+}
+const hints=['hai vai hoặc vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hai hông hoặc hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','cẳng chân, cổ chân và bàn chân','hai vai hoặc hai hông','bàn tay và một phần cẳng tay','cổ chân và toàn bộ bàn chân']
 let phase='',since=0
 function report(next,count=0){
  const el=$('#trackState'),now=performance.now()
@@ -171,8 +199,9 @@ function report(next,count=0){
 }
 // Window the registered atlas around joint centres using measured segment length.
 const anchors=[
- [11,13,.52,'Khớp vai'],[11,13,0],[13,15,.48,'Khớp khuỷu'],[13,15,0],[0,9,0,'Khớp cổ tay'],
- [23,25,.46,'Khớp háng'],[23,25,0],[25,27,.38,'Khớp gối'],[25,27,0],[27,31,1.32,'Khớp cổ chân']
+ [11,13,.52,'Khớp vai'],[11,13,0],[13,15,.48,'Khớp khuỷu'],[13,15,0],[0,9,0],
+ [23,25,.46,'Khớp háng'],[23,25,0],[25,27,.38,'Khớp gối'],[25,27,0],[27,31,.74,'Khớp cổ chân'],null,
+ [0,9,1.18,'Khớp cổ tay'],[27,31,0]
 ]
 // Returns the joints and sections of the spine that labels.js names, with their place on screen.
 export function frameUI(points,hands,cam,root,trunks={}){
@@ -204,7 +233,7 @@ export function frameUI(points,hands,cam,root,trunks={}){
    if(!p||!q)continue
    const f=use(p,q)
    // Wide enough for the whole shoulder blade, collarbone or half pelvis.
-   if(r)mask(p,q,r,f,i===0?250*unit:i===5?225*unit:r*unit*({2:248,7:363,9:165}[i]||0))
+   if(r)mask(p,q,r,f,i===0?250*unit:i===5?225*unit:r*unit*({2:248,7:363,9:122,11:111}[i]||0))
    else if(hands?.length>1&&hands.some(h=>h[0].fade<1)){
     // One hand fades without dimming the other.
     const c=hand[9],reach=1.4*Math.max(...hand.map(v=>Math.hypot(v.x-c.x,v.y-c.y)))

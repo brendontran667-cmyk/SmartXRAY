@@ -78,7 +78,7 @@ const latency=+(process.env.LATENCY||120),check=!process.env.REPORT
     sample()
    },latency)
    await p.goto(process.env.URL||'http://localhost:3100/')
-   await p.evaluate(i=>document.querySelectorAll('#cards button')[i].click(),region)
+   await p.evaluate(i=>document.querySelector(`#cards [data-i="${i}"]`).click(),region)
    await p.evaluate(()=>{const b=document.querySelector('#annotate');if(!b.checked)b.click()})
    await p.waitForFunction(()=>window.samples?.at(-1)?.t>12500,null,{timeout:120000})
    const result=await p.evaluate(()=>{
