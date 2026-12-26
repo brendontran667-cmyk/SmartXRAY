@@ -1,4 +1,5 @@
 import {settings} from './trauma.js'
+import {structures} from './labels.js'
 import {fold,indexName} from './lookup.js'
 import {applyHandDeformation,sideFade} from './full.js'
 import {cord,light as illuminate} from './surface.js'
@@ -59,7 +60,7 @@ async function load(area,surfaceVolume){
   }
   set.list.push(geometry)
   set.count+=count/3
-  set.names.push({end:set.count,name,text:indexName(name)})
+  set.names.push({end:set.count,name,text:indexName(name),points:n})
  }
  for(const {i,zone,list,names} of sets.values()){
   if(!list.length)continue
@@ -69,6 +70,8 @@ async function load(area,surfaceVolume){
   })
   const mesh=new T.Mesh(mergeGeometries(list),material)
   mesh.userData.full=mesh.geometry.index;mesh.userData.names=names;mesh.userData.system=i;mesh.userData.zone=zone;mesh.matrixAutoUpdate=false;mesh.name=systems[i];scene.add(mesh)
+  // The capillaries are a drawing, not structures of the atlas.
+  if(i<4)structures(mesh,names.map(n=>n.name),names.map(n=>n.points),i+2)
  }
  scene.matrixAutoUpdate=false
  if(area==='full')shaped(scene)
@@ -257,5 +260,5 @@ export function networks(body,update,surfaceVolume){
    return {object:{name:m.name+' · '+m.userData.lookup.find(a=>hit.faceIndex<a.end).name}}
   }
  }
- return {sync,render,reset,pick,set room(v){room=v},get rich(){return rich},set rich(v){rich=v;if(!v){post?.dispose();post=null}},get solo(){return !!current&&solo.checked}}
+ return {sync,render,reset,pick,set room(v){room=v},get rich(){return rich},set rich(v){rich=v;if(!v){post?.dispose();post=null}},get solo(){return !!current&&solo.checked},get scene(){return current}}
 }
