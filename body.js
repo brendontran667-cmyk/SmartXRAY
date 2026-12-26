@@ -1,6 +1,6 @@
 import {wholeBody} from './full.js'
 import {label,presets} from './anatomy.js'
-import {earCentre,chinPoint,trunkGlide,torsoFit,fitMatrix,torsoWarp,partialFit} from './torso.js'
+import {earCentre,chinPoint,trunkGlide,torsoFit,fitMatrix,torsoWarp,partialFit,acrossTrunk} from './torso.js'
 import {bodySizing,upright} from './sizing.js'
 import {inFrame} from './stabilizer.js'
 import * as T from 'three'
@@ -113,6 +113,10 @@ export function bodyViewer(material,update,head){
   // A fit to all four corners holds the middle of the trunk in place.
   if(solution&&solution.partial!=='local')glide.apply(solution.matrix,solution.pivot??-148,dt,solution.mode??'corners')
   else glide.reset()
+  if(solution){
+   trunk.lost=0
+   if(solution.partial!=='local')trunk.across=acrossTrunk(solution.matrix)
+  }else if((trunk.lost=(trunk.lost||0)+dt)>1000)trunk.across=null
   warp.update(solution?.shape,dt,solution?.matrix,solution&&earCentre(lm,point))
   pose.visible=!!solution
   fit.measure(solution?.span||0,solution?.length||0)
