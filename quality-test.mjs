@@ -36,4 +36,7 @@ assert.equal(log.filter(v=>!v).length,4,'after one short comparison');assert(!me
 const seen=(q,speed,camera)=>{for(let i=0;i<20;i++)q.update(speed(q),0,camera)}
 memory={};q=quality({ratio:2,memory});seen(q,q=>q.rich?21:30,30);assert.deepEqual(state(q),[1.25,false],'skipped camera frames cost the full look')
 memory={};q=quality({ratio:2,memory});seen(q,()=>15,15);assert.deepEqual(state(q),[2,true],'a camera slow in dim light does not');assert(!memory.slow)
+// Opening a region or loading the body AI stutters for a moment.
+memory={};q=quality({ratio:2,memory});q.settle();for(let i=0;i<3;i++)q.update(9);run(q,()=>30);assert.deepEqual(state(q),[2,true],'a stutter while loading costs nothing');assert(!memory.slow)
+q=quality({ratio:2,memory:{slow:true}});run(q,()=>15,3);assert(q.density<1.25);run(q,()=>30,40);assert.deepEqual(state(q),[1.25,false],'sharpness comes back after a hiccup')
 console.log('quality ok')

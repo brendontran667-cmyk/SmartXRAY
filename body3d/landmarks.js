@@ -32,9 +32,9 @@ export function landmarks({flat,deep,focal,w,h}){
  return {landmarks:lm,scale}
 }
 
-// points are the 17 joints with their scores. An arm right in front of the camera or on the hidden side
-// confuses the body model. An elbow or wrist the joint detector sees elsewhere is moved there, and one
-// it cannot confirm is left out.
+// points are the 17 joints with their scores, from the same picture. An arm right in front of the camera or
+// on the hidden side confuses the body model. An elbow or wrist the joint detector sees elsewhere is moved
+// there, and one it cannot confirm is left out. Returns those repairs, or null when the bodies differ.
 export function verify({landmarks:lm,scale},points,w,h){
  const size=TRUNK*scale,far=(p,q)=>Math.hypot(p.x-q.x,(p.y-q.y)*h/w)/size,at=i=>points[COCO.indexOf(i)]
  const seen=i=>at(i).score>.3&&Math.min(at(i).x,at(i).y,1-at(i).x,1-at(i).y)>.02
@@ -46,23 +46,30 @@ export function verify({landmarks:lm,scale},points,w,h){
  for(const i of [11,13,15])if(seen(i)&&seen(i+1)){
   same+=far(at(i),lm[i])+far(at(i+1),lm[i+1]);cross+=far(at(i),lm[i+1])+far(at(i+1),lm[i])
  }
- const other=cross<.5*same,out=lm.slice()
+ const other=cross<.5*same,repairs=[]
  for(const s of [0,1]){
-  const mate=i=>at(other?i%2?i+1:i-1:i),chain=[13+s,15+s]
+  const mate=i=>at(other?i%2?i+1:i-1:i)
   // A shoulder that disagrees says nothing about which arm this is.
   if(seen(11+s)&&far(mate(11+s),lm[11+s])>.3)continue
-  for(const i of chain){
-   const p=mate(i),q=out[i],unsure=p.score<=.3
-   if(q.visibility<.9||far(p,q)<(unsure?.2:.3))continue
-   const hand=i>14?[i,i+2,i+4,i+6]:[i]
-   if(unsure||Math.min(p.x,p.y,1-p.x,1-p.y)<=.02){
-    for(const j of i>14?hand:[i,i+2,i+4,i+6,i+8])out[j]={...out[j],visibility:.3}
-    break
-   }
-   // Its depth was guessed for another place. The joint before it is the best hint left.
-   const dx=p.x-q.x,dy=p.y-q.y,dz=out[i-2].z-q.z
-   for(const j of hand)out[j]={...out[j],x:out[j].x+dx,y:out[j].y+dy,z:out[j].z+dz}
+  let before=lm[11+s]
+  for(const i of [13+s,15+s]){
+   const p=mate(i),q=lm[i],unsure=p.score<=.3
+   if(q.visibility<.9||far(p,q)<(unsure?.2:.3)){before=q;continue}
+   if(unsure||Math.min(p.x,p.y,1-p.x,1-p.y)<=.02){repairs.push({joint:i,hide:true});break}
+   // Kept as a distance from the joint before it, so that it fits the pictures that follow.
+   repairs.push({joint:i,x:(p.x-before.x)/scale,y:(p.y-before.y)/scale});before=p
   }
+ }
+ return repairs
+}
+export function repair({landmarks:lm,scale},repairs){
+ const out=lm.slice()
+ for(const {joint:i,hide,x,y} of repairs){
+  const hand=i>14?[i,i+2,i+4,i+6]:[i]
+  if(hide){for(const j of i>14?hand:[i,i+2,i+4,i+6,i+8])out[j]={...out[j],visibility:.3};continue}
+  // Its depth was guessed for another place. The joint before it is the best hint left.
+  const p=out[i-2],q=out[i],dx=p.x+x*scale-q.x,dy=p.y+y*scale-q.y,dz=p.z-q.z
+  for(const j of hand)out[j]={...out[j],x:out[j].x+dx,y:out[j].y+dy,z:out[j].z+dz}
  }
  return out
 }
