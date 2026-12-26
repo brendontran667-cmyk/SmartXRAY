@@ -16,10 +16,12 @@ let onCardClose=null
 function measure(){
  const box=s=>{const r=$(s)?.getBoundingClientRect();return r?.width?r:null}
  const w=innerWidth,h=innerHeight,panels=[box('#dock'),box('#controls'),box('#card')].filter(Boolean),line=box('#readout')
- Object.assign(free,{left:0,right:0,top:line?line.bottom+6:0,bottom:0})
+ const low=line&&line.top>h/2
+ Object.assign(free,{left:0,right:0,top:line&&!low?line.bottom+6:0,bottom:low?h-line.top:0})
  for(const r of panels){
   // Wide ones along the bottom on a phone, the others at a side.
-  if(r.width>w*.6)free.bottom=Math.max(free.bottom,h-r.top)
+  if(r.width>w*.6&&r.top<h/4)free.top=Math.max(free.top,r.bottom+6)
+  else if(r.width>w*.6)free.bottom=Math.max(free.bottom,h-r.top)
   else if(r.left<w/3)free.left=Math.max(free.left,r.right)
   else free.right=Math.max(free.right,w-r.left)
  }
@@ -54,6 +56,8 @@ export function showCard(title,body,onClose){
  if(narrow())closeTool()
  lean(false)
 }
+// The other place of the card: right instead of left, on a phone at the top instead of the bottom.
+export function moveCard(on){$('#card').classList.toggle('aside',on);measure()}
 export function hideCard(){
  if($('#card').hidden)return
  const last=onCardClose

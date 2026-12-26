@@ -1,8 +1,8 @@
 // Clinical scenarios in the camera view: the list to pick from and the card of the one that runs.
 import {cases,groups} from './cases.js'
 import {named} from './names.js'
-import {setFocus,onFocusEnd} from './focus.js'
-import {showCard,closeTool} from './toolbar.js'
+import {setFocus,setCrack,onFocusEnd} from './focus.js'
+import {showCard,closeTool,moveCard} from './toolbar.js'
 import {settings,setLayers,openRegion,regionName} from './trauma.js'
 import {fold} from './lookup.js'
 import {setWound} from './wound.js'
@@ -53,7 +53,11 @@ export function wireCases(){
   start(pool[Math.floor(Math.random()*pool.length)],true)
  }
  // A tap on the model shows the card of that structure in the same place. Afterwards the scenario returns.
- onFocusEnd(()=>{if(running?.covered){running.covered=false;show()}})
+ onFocusEnd(()=>{
+  if(!running?.covered)return
+  if(settings.index<0){running=null;return}
+  running.covered=false;show()
+ })
 }
 function start(c,secret=false){
  const layers=running?.layers||settings.enabled.map((on,i)=>on?i:-1).filter(i=>i>=0)
@@ -73,16 +77,18 @@ function shuffle(list){
 function light(){
  const {c,side,secret}=running
  setFocus(secret?null:focusOf(c,side))
- setWound(secret?null:{spot:c.spot,cut:c.cut,side})
+ setCrack(secret?null:c.own||c.spot.slice(1),c.cut,c.reach)
+ // The card moves over when it would lie on every place of the injury.
+ setWound(secret?null:{spot:c.spot,own:c.own,side,placed:list=>moveCard(list.every(p=>innerWidth>660?p.x<350:p.y>innerHeight*.64-90))})
 }
 function show(){
  const mine=running,body=draw()
  showCard(mine.secret?'Ca bí ẩn':mine.c.title,body,()=>{
   if(running!==mine)return
   // Still open: another card took the place.
-  if(!$('#card').hidden){if(mine.redraw)return;mine.covered=true;setWound(null);return}
+  if(!$('#card').hidden){if(mine.redraw)return;mine.covered=true;setCrack(null);setWound(null);return}
   running=null
-  setFocus(null);setWound(null)
+  setFocus(null);setCrack(null);setWound(null)
   if(settings.index>=0)setLayers(mine.layers)
  })
  light()

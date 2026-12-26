@@ -5,7 +5,8 @@
 //  part    those of weak that are only partly affected (the atlas has them in one piece)
 //  spot    [structure, x, y, z] the place of the injury, atlas mm of the left side
 //  note    what the model cannot show
-//  cut     direction of a break line through spot, for fractures
+//  cut     direction across the break line, which runs through spot; reach: how far from spot it is drawn, mm (45)
+//  own     the same place in the coordinates of a finger bone, y towards the fingertip
 //  signs   findings, test  bedside tests, act  what to act out in front of the camera
 //  ask     [question, right answer, wrong ones…, explanation]
 //  read    further reading at NCBI Bookshelf (StatPearls) or PubMed Central
@@ -85,7 +86,7 @@ export const cases=[
  read:[['Guyon Canal Syndrome',book('NBK431063')]]},
 {id:'giua-khuyu',group:'nerve',title:'Tổn thương thần kinh giữa ở khuỷu',aka:'Bàn tay giảng đạo khi nắm',region:3,
  story:'Sau một vết đâm ở hố khuỷu, người bệnh không nắm được ngón trỏ và ngón giữa, khó sấp cẳng tay.',
- hurt:['Median nerve'],weak:[...PRONATOR,'Flexor carpi radialis','Palmaris longus muscle',...FDS,FDP,'Flexor pollicis longus','Pronator quadratus',...THENAR,LUMBRICAL],part:[FDP,LUMBRICAL],spot:['Median nerve',215,-160,-5],
+ hurt:['Median nerve'],weak:[...PRONATOR,'Flexor carpi radialis','Palmaris longus muscle',...FDS,FDP,'Flexor pollicis longus','Pronator quadratus',...THENAR,LUMBRICAL],part:[FDP,LUMBRICAL],spot:['Median nerve',213,-170,-12],
  numb:'Mặt gan ngón cái, trỏ, giữa, nửa quay ngón nhẫn và gan tay phía quay',
  signs:['Khi nắm tay, ngón trỏ và ngón giữa vẫn duỗi','Yếu sấp cẳng tay, gấp cổ tay lệch về phía trụ','Teo mô cái, mất đối ngón cái'],
  test:['Bảo người bệnh nắm tay','Đối ngón cái với ngón út'],
@@ -194,7 +195,7 @@ export const cases=[
  read:[['Tibial Neuropathy',book('NBK582151')]]},
 {id:'dui',group:'nerve',title:'Tổn thương thần kinh đùi',region:6,
  story:'Sau phẫu thuật vùng chậu, người bệnh khuỵu gối khi xuống cầu thang và tê mặt trước đùi.',
- hurt:['Femoral nerve','Saphenous nerve'],weak:[...QUADS,'Sartorius muscle','Pectineus muscle','Iliacus muscle'],part:['Iliacus muscle','Pectineus muscle'],spot:['Femoral nerve',67,-382,36],
+ hurt:['Femoral nerve','Saphenous nerve'],weak:[...QUADS,'Sartorius muscle','Pectineus muscle','Iliacus muscle'],part:['Iliacus muscle','Pectineus muscle'],spot:['Femoral nerve',63,-409,40],
  numb:'Mặt trước đùi và mặt trong cẳng chân',
  signs:['Yếu duỗi gối, mất phản xạ gối','Yếu gập háng nếu tổn thương trong chậu, trên dây chằng bẹn'],
  test:['Duỗi gối chống lại lực cản','Phản xạ gân xương bánh chè'],
@@ -228,7 +229,7 @@ export const cases=[
  act:'Đứng, gập gối đưa gót về phía mông rồi hạ xuống.',
  ask:['Vì sao mặt trong cẳng chân còn cảm giác?','Do thần kinh hiển, nhánh của thần kinh đùi','Do thần kinh mác nông','Do thần kinh bì bắp chân','Do thần kinh bịt','Thần kinh hiển thuộc thần kinh đùi nên không bị ảnh hưởng khi thần kinh ngồi tổn thương.'],
  read:[['Posterior Hip Dislocation',book('NBK459319')],['Foot Drop',book('NBK554393')]]},
-{id:'bi-dui-ngoai',group:'nerve',title:'Đau dị cảm đùi ngoài',aka:'Meralgia paresthetica',region:6,
+{id:'bi-dui-ngoai',group:'nerve',title:'Đau dị cảm đùi ngoài',aka:'Meralgia paresthetica',region:5,
  story:'Người thợ đeo thắt lưng dụng cụ nặng, bỏng rát mặt ngoài đùi, sức cơ bình thường.',
  hurt:['Lateral femoral cutaneous nerve','Inguinal ligament'],weak:[],spot:['Lateral femoral cutaneous nerve',118,-335,52],
  numb:'Mặt trước ngoài đùi',
@@ -572,7 +573,7 @@ export const cases=[
  read:[['Scaphoid Wrist Fracture',book('NBK536907')]]},
 {id:'boxer',group:'bone',title:'Gãy cổ xương đốt bàn năm',aka:"Gãy boxer",region:4,
  story:'Đấm vào tường, đau và lõm ở khớp bàn ngón út.',
- hurt:['Fifth metacarpal bone'],weak:[],spot:['Fifth metacarpal bone',247,-475,40],
+ hurt:['Fifth metacarpal bone'],weak:[],spot:['Fifth metacarpal bone',247,-475,40],own:[0,17,0],cut:[.2,1,0],reach:15,
  signs:['Mất gồ khớp bàn ngón năm khi nắm tay','Cần tìm ngón út xoay lệch'],
  test:['Nắm tay và xem các ngón có chồng lên nhau','Tìm vết rách da do răng'],
  act:'Nắm tay, mu tay hướng về camera, so sánh các gồ khớp bàn ngón.',
@@ -598,7 +599,7 @@ export const cases=[
  read:[['Anterior Glenohumeral Joint Dislocation',book('NBK557862')],['Shoulder Dislocations Overview',book('NBK459125')]]},
 {id:'co-xuong-dui',group:'bone',title:'Gãy cổ xương đùi',region:5,
  story:'Cụ bà 80 tuổi ngã trong nhà tắm, không đứng được, chân ngắn và xoay ngoài.',
- hurt:['Femur','Medial circumflex femoral artery'],weak:[],spot:['Femur',92,-423,11],cut:[.75,.65,0],
+ hurt:['Femur','Medial circumflex femoral artery'],weak:[],spot:['Femur',92,-423,11],cut:[-.75,.65,0],reach:26,
  signs:['Chân ngắn, xoay ngoài (khi gãy di lệch)','Đau bẹn khi xoay háng'],
  test:['Chụp X-quang khung chậu và háng','Cộng hưởng từ nếu phim bình thường mà vẫn nghi ngờ'],
  act:'Đứng, xoay bàn chân ra ngoài như dáng chân người bệnh.',
@@ -639,7 +640,7 @@ export const cases=[
  read:[['Tibia Diaphyseal Fracture',book('NBK537173')],['Acute Compartment Syndrome',book('NBK448124')]]},
 {id:'mat-ca',group:'bone',title:'Gãy hai mắt cá',region:9,
  story:'Trẹo cổ chân khi xuống dốc, cổ chân lệch hẳn, không đứng được.',
- hurt:['Fibula','Tibia'],weak:[],spot:['Fibula',106,-1180,-48],cut:[.3,1,.3],
+ hurt:['Fibula','Tibia'],weak:[],spot:['Fibula',106,-1180,-48],cut:[.3,1,.3],reach:16,
  signs:['Sưng, đau cả hai mắt cá','Cổ chân mất vững'],
  test:['Quy tắc Ottawa','Sờ suốt xương mác tới gối'],
  act:'Đưa cổ chân thẳng về camera, chỉ vào hai mắt cá.',
