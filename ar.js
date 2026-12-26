@@ -6,7 +6,7 @@ import {quality,remembered,drawsInSoftware} from './quality.js'
 import {roomLight} from './roomlight.js'
 import {measuring} from './measure.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
-import {optimize,parallel,adaptive,smoothHands} from './tracking.js'
+import {optimize,parallel,adaptive,smoothHands,workSize} from './tracking.js'
 import {handSkeleton,skeleton} from './skeleton.js'
 import {forearmReader} from './forearm.js'
 import {bodyAI} from './body3d/source.js'
@@ -234,7 +234,7 @@ import bones from './bones.js'
     // Search in blocks so that consecutive acquisition frames share coordinates.
     if(!points&&(!candidate||now-candidate.time>1000))attempt++
     if(Math.floor((attempt-1)/8)%2===1){
-     const w=Math.round(input.width*1.65),h=Math.round(input.height*1.65)
+     const [w,h]=workSize(input.width*1.65,input.height*1.65)
      if(pad.width!==w||pad.height!==h){pad.width=w;pad.height=h}
      const ctx=pad.getContext('2d',{alpha:false}),x=Math.round((w-input.width)/2),y=Math.round((h-input.height)/2)
      ctx.fillStyle='#808080';ctx.fillRect(0,0,w,h);ctx.drawImage(input,x,y)
@@ -500,8 +500,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  // Detection runs at its own pace. Every video frame is shown with the pose
  // estimated for that moment, so a slow detector no longer freezes the picture.
  function grab(){
-  const vw=video.videoWidth,vh=video.videoHeight,ratio=Math.min(1,inputLimit/Math.max(vw,vh))
-  const iw=Math.round(vw*ratio),ih=Math.round(vh*ratio)
+  const [iw,ih]=workSize(video.videoWidth,video.videoHeight,inputLimit)
   if(input.width!==iw||input.height!==ih){input.width=iw;input.height=ih}
   small.filter=exposureFilter;small.drawImage(video,0,0,iw,ih);small.filter='none'
   if(++exposureTick%5)return
