@@ -167,10 +167,14 @@ body:not(.open) #card.aside:not([hidden])~#readout{bottom:calc(74px + var(--stri
 }
 @media(max-width:360px){#actions button{padding:8px}#where strong{font-size:14px;padding-right:10px}}
 
-#mode{width:min(340px,100%);margin:-10px auto clamp(22px,4vh,40px)}
-#mode button{padding:11px;font-size:16px}
-body:not(.clinic) :is(#clinic,.forClinic),body.clinic :is(#cards,#lensToggle,#dock button:not(.forClinic)){display:none!important}
-.clinic .intro{margin-bottom:28px}.clinic h1{font-size:clamp(24px,2.6vw,38px)}.clinic #welcome{padding-top:clamp(22px,4vh,44px)}
+#mode{position:absolute;z-index:5;right:0;top:-65px;display:flex;gap:8px}
+#mode button{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border:1px solid #c6efff40;border-radius:15px;background:#0b2338b8;font-size:16px;font-weight:600;white-space:nowrap}
+#mode button:hover{border-color:#8ae5ff}
+#mode [aria-current]{color:#052230;background:#8be6f4}
+body:not(.study,.clinic) #mode .back,body:not(.study) #study,body:is(.study,.clinic) :is(.intro,#cards){display:none}
+:is(.study,.clinic) #welcome{padding-top:clamp(18px,4vh,40px)}
+.finder .mystery{width:100%;margin-top:14px;min-height:52px;padding:8px;border-radius:14px;color:#052230;background:#8be6f4;font-size:16px;font-weight:600}
+body:not(.clinic) :is(#clinic,.forClinic),body.clinic :is(#lensToggle,#dock button:not(.forClinic)){display:none!important}
 #clinicTabs{display:flex;gap:12px;margin-bottom:22px}
 #clinicTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;padding:8px 12px;border:1px solid #c6efff40;border-radius:18px;background:#0b2338b8;font-size:17px;font-weight:600}
 #clinicTabs [aria-selected=true]{color:#052230;background:#8be6f4}
@@ -206,7 +210,8 @@ body:not(.clinic) :is(#clinic,.forClinic),body.clinic :is(#cards,#lensToggle,#do
 .told .small:before,.told .small:after{display:none}
 @media(min-width:661px){.clinic #card{width:min(430px,40vw)}.clinic #card h2{font-size:22px}.clinic #controls{width:min(400px,93vw)}}
 @media(max-width:660px){
-#mode{margin-top:-14px}
+#mode{position:static;margin:-16px 0 20px}#mode button{flex:1;justify-content:center;padding:0 8px;font-size:14px}
+#mode .back{flex:none;font-size:0;gap:0;width:48px}
 #clinicTabs{gap:8px}#clinicTabs button{flex-direction:column;gap:4px;font-size:14px;padding:9px 4px}
 .clinic #card{max-height:50dvh}.clinic #card h2{font-size:18px}
 .steps button{font-size:13px;padding:4px 3px}
@@ -215,3 +220,4 @@ body:not(.clinic) :is(#clinic,.forClinic),body.clinic :is(#cards,#lensToggle,#do
 }
 @media(max-width:1050px){.clinic.open #card{display:none}}
 @media(min-width:661px) and (max-height:480px){#cardBody .told .say{font-size:17px;margin:10px 0}.clinic #card h2{font-size:17px}.clinic #card header{padding:4px 6px 4px 14px}}
+@media(min-width:661px) and (max-width:900px){#mode button{padding:0 12px;font-size:14px}#mode .back{font-size:0;gap:0}}

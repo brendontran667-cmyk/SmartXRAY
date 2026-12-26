@@ -40,8 +40,8 @@ export const exercises=[]
 const add=(region,goal,id,name,more)=>exercises.push({id,name,region,goal,one:true,gear:'',...more})
 
 // ---- Positions used again and again by the drawings. The floor is at y=180, a person looks to the right.
-const F=180,stand={hip:[90,97],ln:{to:[90,F-4]},lf:{to:[94,F-4]}},sit={hip:[84,126],ln:{to:[124,F-4],b:1},lf:{to:[128,F-4],b:1}}
-const back={hip:[104,170],t:-90,h:-90,ln:{to:[146,F-6],b:1},lf:{to:[150,F-6],b:1}},front={hip:[90,97],front:true}
+const F=180,stand={hip:[90,96],ln:{to:[90,F-4]},lf:{to:[94,F-4]}},sit={hip:[84,126],ln:{to:[124,F-4],b:1},lf:{to:[128,F-4],b:1}}
+const back={hip:[104,170],t:-90,h:-90,ln:{to:[146,F-6],b:1},lf:{to:[150,F-6],b:1}},front={hip:[90,96],front:true}
 const chair='chair 84 132',bed='floor'
 
 // ---- 0 Shoulder
@@ -106,7 +106,7 @@ add(1,'range','khuyu-tro-giup','Gấp duỗi khuỷu, tay lành giúp',{pos:'Ng�
 add(1,'range','sap-ngua','Sấp ngửa cẳng tay',{pos:'Ngồi, khuỷu gấp 90 độ sát thân',dose:dose(1,10,2,3,7),said:'10 lần, 3 lần mỗi ngày, giữ 2 đến 3 giây',src:['elbowbreak','wrist'],
  steps:['Khuỷu gấp 90 độ, giữ sát thân.','Xoay lòng bàn tay ngửa lên hết mức.','Xoay lòng bàn tay úp xuống hết mức. Tay lành có thể giúp nhẹ.'],
  wrong:['Khuỷu rời thân, vai xoay theo.','Chỉ xoay cổ tay.'],care:'Sau gãy đầu dưới xương quay hoặc chỏm quay: chỉ tập khi bác sĩ cho phép.',muscles:['sap-tron','sap-vuong','ngua','nhi-dau'],
- art:{kind:'palm',poses:[{flip:-1},{flip:1}]}})
+ art:{left:true,kind:'palm',poses:[{flip:-1},{flip:1}]}})
 add(1,'strength','gap-khuyu-ta','Gấp khuỷu với tạ nhẹ',{pos:'Đứng thẳng, khuỷu sát thân',gear:'Tạ nhẹ',dose:dose(3,8,2,1,3),said:'3 hiệp × 8 lần, giữ 2 giây, 3 ngày mỗi tuần',src:['shoulder'],
  steps:['Đứng thẳng, cầm tạ, khuỷu sát thân.','Gấp khuỷu đưa tạ về phía vai, giữ.','Hạ xuống từ từ.'],
  wrong:['Đung đưa người lấy đà.','Khuỷu đưa ra trước.'],care:'Sau mổ gân nhị đầu hoặc tổn thương sụn viền trên: chỉ tập khi được phép.',muscles:['nhi-dau','canh-tay','canh-tay-quay'],
@@ -148,10 +148,10 @@ add(2,'strength','nam-tay','Nắm mở bàn tay, bóp bóng mềm',{pos:'Ngồi,
 add(2,'range','doi-ngon-cai','Chạm ngón cái vào từng đầu ngón',{pos:'Ngồi, bàn tay mở',dose:dose(1,10,2,3,7),said:'10 lần, 3 lần mỗi ngày, giữ 2 đến 3 giây',src:['wrist'],
  steps:['Mở bàn tay, chạm đầu ngón cái vào đầu ngón trỏ.','Lần lượt chạm ngón giữa, ngón nhẫn, ngón út.','Ở ngón út, trượt ngón cái dần xuống gốc ngón.'],
  wrong:['Đưa ngón khác tới thay vì đưa ngón cái.','Gập cổ tay.'],care:'Sau mổ khớp hoặc gân ngón cái: chỉ tập khi được phép.',muscles:['doi-cai','dang-cai-ngan','gap-cai-ngan'],
- art:{kind:'palm',poses:[{touch:0},{touch:1},{touch:2},{touch:3},{touch:4}]}})
+ art:{left:true,kind:'palm',poses:[{touch:0},{touch:1},{touch:2},{touch:3},{touch:4}]}})
 
 // ---- 3 Neck
-const bust={hip:[90,97],front:true,an:[-8,-4],af:[8,4],ln:[-3,-2],lf:[3,2]},near=[42,0,96,96]
+const bust={hip:[90,95],front:true,an:[-8,-4],af:[8,4],ln:[-3,-2],lf:[3,2]},near=[42,0,96,96]
 add(3,'range','xoay-co','Xoay cổ',{one:false,pos:'Ngồi ghế chắc hoặc đứng thẳng',dose:dose(1,3,15,1,7),said:'2 đến 4 lần mỗi bên, giữ 15 đến 30 giây',src:['neck'],
  steps:['Nhìn thẳng, cằm giữ ngang.','Quay đầu sang phải, giữ.','Quay đầu sang trái, giữ. Mỗi bên tính một lần.'],
  wrong:['Ngửa hoặc cúi cằm.','Xoay cả vai.'],care:'Ngừng ngay nếu chóng mặt, nhìn mờ hoặc tê tay. Không tập khi nghi gãy hay mất vững cột sống cổ.',muscles:['uc-don-chum','goi-dau'],
@@ -169,11 +169,11 @@ add(3,'strength','gap-cam','Gập cằm khi nằm',{one:false,pos:'Nằm ngửa,
 add(4,'stretch','goi-nguc','Kéo gối về ngực',{pos:'Nằm ngửa',dose:dose(3,10,5,1,7),said:'3 hiệp × 10 lần, giữ 5 giây, hằng ngày',src:['spine'],
  steps:['Nằm ngửa, hai gối co.','Hai tay kéo một gối về phía ngực, ép lưng xuống sàn.','Giữ, rồi hạ xuống và đổi chân.'],
  wrong:['Nhấc đầu và vai.','Kéo ngay trên khớp gối đau.'],care:'Sau thay khớp háng: không gấp háng quá góc cho phép. Tránh khi lún đốt sống hoặc đau tăng khi cúi.',muscles:['mong-lon','dai-nhat'],
- art:{props:[bed],go:'kn',poses:[{...back,an:[80,80],af:[80,80]},{...back,ln:[212,58],an:{to:'kn',b:1},af:{to:'kn',b:1}}]}})
+ art:{props:[bed],go:'kn',poses:[{...back,an:[88,88],af:[88,88]},{...back,ln:[212,58],an:{to:'kn',b:1},af:{to:'kn',b:1}}]}})
 add(4,'range','lung-quy','Ngả trước, ngồi lùi khi quỳ bốn điểm',{one:false,pos:'Quỳ bốn điểm',gear:'Thảm',dose:dose(1,10,5,1,7),said:'10 lần, giữ 5 giây mỗi tư thế, hằng ngày',src:['spine'],
  steps:['Chống hai tay và hai gối.','Đưa người ra trước, để thắt lưng võng xuống, giữ.','Lùi mông về phía gót, hai tay duỗi thẳng, giữ.'],
  wrong:['Ngửa cổ. Hãy nhìn xuống sàn.','Làm nhanh.'],care:'Không tập khi không chống được cổ tay hoặc gối. Ngừng nếu đau lan xuống chân.',muscles:['dai-nhat','chau-suon'],
- art:{both:true,props:['floor'],go:'ho',poses:[{hip:[82,137],t:97,c:-9,h:100,an:{to:[132,176],b:-1},af:{to:[136,176],b:-1},ln:{k:[72,175],to:[34,176]},lf:{k:[76,175],to:[38,176]}},{hip:[50,151],t:78,c:7,h:78,an:{to:[132,176],b:-1},af:{to:[136,176],b:-1},ln:{k:[72,175],to:[34,176]},lf:{k:[76,175],to:[38,176]}}]}})
+ art:{both:true,props:['floor'],go:'ho',poses:[{hip:[82,137],t:103,c:7,h:104,an:{to:[142,176],b:-1},af:{to:[146,176],b:-1},ln:{k:[72,175],to:[34,176],foot:-90},lf:{k:[76,175],to:[38,176],foot:-90}},{hip:[46,146],t:86,c:-5,h:76,an:{to:[142,176],b:-1},af:{to:[146,176],b:-1},ln:{k:[72,175],to:[34,176],foot:-90},lf:{k:[76,175],to:[38,176],foot:-90}}]}})
 add(4,'strength','gong-bung','Gồng cơ bụng khi nằm',{one:false,pos:'Nằm ngửa, gối co',dose:dose(1,5,15,1,7),said:'5 lần, giữ 15 giây, hằng ngày',src:['spine'],
  steps:['Nằm ngửa, gối co, bàn chân đặt trên sàn.','Siết cơ bụng, kéo rốn về phía sàn, thắt lưng ép xuống.','Giữ và vẫn thở đều, rồi thả lỏng.'],
  wrong:['Nín thở.','Nhấc mông khỏi sàn.'],care:'Người tăng huyết áp chưa ổn định: không gồng lâu, không nín thở.',muscles:['thang-bung','cheo-bung-ngoai'],
@@ -181,22 +181,22 @@ add(4,'strength','gong-bung','Gồng cơ bụng khi nằm',{one:false,pos:'Nằm
 add(4,'strength','chim-cho','Quỳ bốn điểm, duỗi tay và chân đối bên',{one:false,pos:'Quỳ bốn điểm',gear:'Thảm',dose:dose(1,5,15,1,7),said:'5 lần, giữ 15 giây, hằng ngày',src:['spine'],
  steps:['Chống hai tay và hai gối, siết bụng, lưng phẳng.','Đưa một tay ra trước và chân đối bên ra sau, giữ.','Hạ xuống rồi đổi bên.'],
  wrong:['Võng lưng.','Xoay hông khi nhấc chân.'],care:'Không tập khi không chống được cổ tay, vai hoặc gối.',muscles:['nhieu-chan','mong-lon','dai-nhat'],
- art:{both:true,props:['floor'],go:'ho',poses:[{hip:[78,137],t:94,h:92,an:{to:[130,176],b:-1},af:{to:[134,176],b:-1},ln:{k:[76,176],to:[38,176]},lf:{k:[80,176],to:[42,176]}},{hip:[78,137],t:94,h:92,an:{to:[130,176],b:-1},af:[104,102],ln:[-94,-94,-60],lf:{k:[80,176],to:[42,176]}}]}})
+ art:{hot:['ln','af'],box:[0,68,216,116],props:['floor'],go:'fn',poses:[{hip:[92,137],t:102,h:96,an:{to:[148,176],b:-1},af:{to:[152,176],b:-1},ln:{k:[90,176],to:[52,176],foot:-90},lf:{k:[94,176],to:[56,176],foot:-90}},{hip:[92,137],t:102,h:96,an:{to:[148,176],b:-1},af:[102,100],ln:[-96,-96],lf:{k:[94,176],to:[56,176],foot:-90}}]}})
 add(4,'strength','bac-cau','Nằm ngửa nâng hông',{one:false,pos:'Nằm ngửa, gối co',gear:'Thảm',dose:dose(1,5,15,1,7),said:'5 lần, giữ 15 giây, hằng ngày',src:['spine'],
  steps:['Nằm ngửa, gối co, bàn chân rộng bằng hông.','Siết mông, nâng hông tới khi vai, hông và gối thẳng hàng.','Giữ, rồi hạ từ từ.'],
  wrong:['Ưỡn lưng quá mức.','Đẩy bằng cổ và vai.'],care:'Sau mổ cột sống hoặc gãy khung chậu: chỉ tập khi được phép.',muscles:['mong-lon','ban-gan','nhi-dau-dui'],
- art:{both:true,props:[bed],go:'ho',poses:[{...back,an:[86,88],af:[86,88]},{hip:[103,146],t:-64,h:-92,an:[62,84],af:[62,84],ln:{to:[146,174],b:1},lf:{to:[150,174],b:1}}]}})
+ art:{both:true,props:[bed],go:'ho',poses:[{...back,an:[86,88],af:[86,88]},{hip:[103,146],t:-64,h:-92,an:{to:[112,175],b:1},af:{to:[112,175],b:1},ln:{to:[146,174],b:1},lf:{to:[150,174],b:1}}]}})
 
 // ---- 5 Hip
 const side={hip:[100,164],t:-90,h:-90,front:true,flat:true,an:{k:[74,150],to:[92,172]},af:{k:[40,176],to:[28,166]}}
 add(5,'strength','dang-hong-nam','Nằm nghiêng nhấc chân',{pos:'Nằm nghiêng, chân tập ở trên',dose:dose(3,10,5,1,3),said:'8 lần, tăng dần tới 12, giữ 5 giây, 2 đến 3 ngày mỗi tuần (trang gối của cùng nguồn: 3 hiệp × 20)',src:['hip','knee'],
  steps:['Nằm nghiêng, chân dưới co để giữ vững, chân trên duỗi thẳng.','Nhấc chân trên lên khoảng 45 độ, giữ.','Hạ xuống từ từ.'],
  wrong:['Xoay bàn chân ra ngoài để nhấc cao hơn.','Ngả người ra sau.'],care:'Sau thay khớp háng hoặc mổ cơ mông: chỉ tập khi được phép. Số hiệp ở đây là chọn giữa hai trang của nguồn.',muscles:['mong-nho','mong-be','cang-mac-dui'],
- art:{props:['floor'],go:'fn',poses:[{...side,ln:[90,90,60],lf:{k:[132,172],to:[106,177]}},{...side,ln:[128,128,95],lf:{k:[132,172],to:[106,177]}}]}})
+ art:{left:true,props:['floor'],go:'fn',poses:[{...side,ln:[90,90],lf:{k:[132,172],to:[106,177],foot:-90}},{...side,ln:[128,128],lf:{k:[132,172],to:[106,177],foot:-90}}]}})
 add(5,'strength','vo-so','Mở gối khi nằm nghiêng (vỏ sò)',{pos:'Nằm nghiêng, gối gấp 90 độ',dose:dose(1,12,5,1,7),said:'10 đến 15 lần mỗi bên, giữ 5 giây, hằng ngày',src:['hip'],
  steps:['Nằm nghiêng, gối gấp khoảng 90 độ, hai bàn chân chạm nhau.','Giữ hai bàn chân sát nhau, mở gối trên lên.','Giữ, rồi khép xuống từ từ.'],
  wrong:['Lăn khung chậu ra sau.','Tách hai bàn chân.'],care:'Sau thay khớp háng: chỉ tập khi được phép.',muscles:['mong-nho','mong-lon','hinh-le'],
- art:{props:['floor'],go:'kn',poses:[{...side,ln:{k:[132,164],to:[108,173]},lf:{k:[133,172],to:[110,177]}},{...side,ln:{k:[126,134],to:[108,171]},lf:{k:[133,172],to:[110,177]}}]}})
+ art:{left:true,props:['floor'],go:'kn',poses:[{...side,ln:{k:[132,164],to:[108,173],foot:90},lf:{k:[133,172],to:[110,177],foot:90}},{...side,ln:{k:[126,134],to:[108,171],foot:90},lf:{k:[133,172],to:[110,177],foot:90}}]}})
 add(5,'strength','dang-hong-dung','Đứng đưa chân sang bên',{pos:'Đứng vịn ghế hoặc bàn vững',gear:'Ghế vững',dose:dose(1,10,0,1,3),said:'10 lần mỗi chân, nâng trong 3 nhịp, hạ trong 5 nhịp, 3 ngày mỗi tuần',src:['balance'],
  steps:['Đứng thẳng, vịn chắc, chân rộng bằng hông.','Đưa chân sang bên trong 3 nhịp, thân vẫn thẳng.','Hạ xuống trong 5 nhịp.'],
  wrong:['Nghiêng thân sang bên kia.','Xoay mũi chân ra ngoài.'],care:'Người dễ ngã: có người đứng cạnh. Sau thay khớp háng: chỉ tập khi được phép.',muscles:['mong-nho','mong-be','cang-mac-dui'],
@@ -205,7 +205,7 @@ add(5,'strength','dang-hong-dung','Đứng đưa chân sang bên',{pos:'Đứng 
 add(5,'stretch','gian-dui-sau','Nằm ngửa giãn cơ đùi sau',{pos:'Nằm ngửa',gear:'Khăn dài nếu cần',dose:dose(1,3,30,1,5),said:'2 đến 3 lần, giữ 30 đến 60 giây, 4 đến 5 ngày mỗi tuần',src:['knee','hip'],
  steps:['Nằm ngửa, gối co. Hai tay ôm sau đùi, đưa đùi lên.','Duỗi dần gối, kéo nhẹ chân về phía đầu.','Giữ khi thấy căng ở mặt sau đùi.'],
  wrong:['Đặt tay lên khớp gối để kéo.','Nhún giật.'],care:'Ngừng nếu đau hoặc tê lan từ lưng xuống chân, có thể do rễ thần kinh.',muscles:['ban-gan','ban-mang','nhi-dau-dui'],
- art:{props:[bed],go:'fn',poses:[{...back,ln:[182,75],an:{to:'tn',b:1},af:{to:'tn',b:1}},{...back,ln:[188,176],an:{to:'tn',b:1},af:{to:'tn',b:1}}]}})
+ art:{props:[bed],go:'fn',poses:[{...back,ln:[178,85],an:{to:'tn',b:1},af:{to:'tn',b:1}},{...back,ln:[188,176],an:{to:'tn',b:1},af:{to:'tn',b:1}}]}})
 
 // ---- 6 Knee
 const long={hip:[64,166],t:-152,h:-170,an:[-30,-10],af:[-30,-10]}
@@ -220,12 +220,12 @@ add(6,'range','truot-got','Trượt gót gập gối',{pos:'Nằm ngửa trên g
 add(6,'strength','nang-chan-thang','Nâng thẳng chân',{pos:'Nằm ngửa, chân kia co',dose:dose(3,10,5,1,5),said:'3 hiệp × 10 lần, giữ 5 giây, 4 đến 5 ngày mỗi tuần',src:['knee','tkr'],
  steps:['Nằm ngửa, một chân co, chân tập duỗi thẳng.','Siết cơ đùi, nâng chân lên 15 đến 25 cm, giữ.','Hạ xuống từ từ.'],
  wrong:['Gối bị gập khi nâng.','Gồng cổ và vai.'],care:'Ngừng nếu đau thắt lưng.',muscles:['thang-dui','that-lung-lon'],
- art:{props:[bed],go:'fn',poses:[{...back,ln:[92,92,170],an:[90,90],af:[90,90]},{...back,ln:[118,118,196],an:[90,90],af:[90,90]}]}})
+ art:{props:[bed],go:'fn',poses:[{...back,ln:[92,92],an:[90,90],af:[90,90]},{...back,ln:[118,118],an:[90,90],af:[90,90]}]}})
 add(6,'strength','duoi-goi-ngoi','Ngồi duỗi gối',{pos:'Ngồi thẳng trên ghế',gear:'Ghế vững',dose:dose(3,10,5,1,5),said:'3 hiệp × 10 lần, giữ 5 giây, 4 đến 5 ngày mỗi tuần',src:['knee'],
  steps:['Ngồi thẳng lưng, đùi tựa hết lên ghế.','Siết cơ đùi, duỗi gối nâng bàn chân lên hết mức, giữ.','Hạ xuống từ từ.'],
  wrong:['Vung chân lấy đà.','Ngả lưng ra sau.'],care:'Sau mổ dây chằng chéo trước hoặc đau bánh chè: tầm duỗi có kháng trở do bác sĩ quy định.',muscles:['thang-dui','rong-trong','rong-ngoai','rong-giua'],
  cam:{joint:'goi',view:'side',from:65,to:20},
- art:{props:['floor',chair],go:'fn',poses:[{...sit,ln:[86,4],an:[8,30],af:[8,30]},{...sit,ln:[88,84,150],an:[8,30],af:[8,30]}]}})
+ art:{props:['floor',chair],go:'fn',poses:[{...sit,ln:[86,4],an:[8,30],af:[8,30]},{...sit,ln:[88,84],an:[8,30],af:[8,30]}]}})
 add(6,'strength','ngoi-xom-nua','Ngồi xổm nửa chừng',{one:false,pos:'Đứng, chân rộng bằng vai, vịn nếu cần',gear:'Ghế để vịn',dose:dose(3,10,5,1,5),said:'3 hiệp × 10 lần, giữ 5 giây, 4 đến 5 ngày mỗi tuần',src:['knee'],
  steps:['Đứng chân rộng bằng vai, tay vịn hoặc đưa ra trước.','Hạ hông xuống khoảng 25 cm như sắp ngồi, dồn sức vào gót, giữ.','Đẩy qua gót để đứng lên.'],
  wrong:['Gối chụm vào trong.','Gập người ra trước quá nhiều.'],care:'Chỉ xuống tới mức gối không đau. Cần được phép chịu lực trên cả hai chân.',muscles:['thang-dui','rong-trong','rong-ngoai','mong-lon'],
@@ -235,7 +235,7 @@ add(6,'strength','gap-goi-dung','Đứng gập gối ra sau',{pos:'Đứng vịn
  steps:['Đứng vịn ghế, hai gối sát nhau.','Gập gối, đưa gót về phía mông hết mức không đau, giữ.','Hạ xuống từ từ.'],
  wrong:['Đưa đùi ra trước.','Cúi người.'],care:'Sau mổ lấy gân đùi sau hoặc khâu sụn chêm: chỉ tập khi được phép.',muscles:['ban-gan','ban-mang','nhi-dau-dui','bung-chan'],
  cam:{joint:'goi',view:'side',from:20,to:75},
- art:{props:['floor','rail 134 92'],go:'fn',poses:[{...stand,an:{to:[132,90],b:-1},af:{to:[134,90],b:-1},ln:[0,-2]},{...stand,an:{to:[132,90],b:-1},af:{to:[134,90],b:-1},ln:[0,-88,0]}]}})
+ art:{props:['floor','rail 134 92'],go:'fn',poses:[{...stand,an:{to:[132,90],b:-1},af:{to:[134,90],b:-1},ln:[0,-2]},{...stand,an:{to:[132,90],b:-1},af:{to:[134,90],b:-1},ln:[0,-88]}]}})
 add(6,'strength','buoc-bac','Bước lên bậc',{pos:'Đứng trước bậc cao khoảng 15 cm',gear:'Bậc thấp, chỗ vịn',dose:dose(1,10,0,1,5),said:'10 lần trên bậc 15 cm, tăng độ cao khi khỏe hơn',src:['scope'],
  steps:['Đặt cả bàn chân bên tập lên bậc.','Đẩy qua chân đó để đứng lên bậc.','Bước xuống từ từ.'],
  wrong:['Bật bằng chân dưới sàn.','Gối chụm vào trong.'],care:'Cần được phép chịu hết lực trên chân này. Luôn có chỗ vịn.',muscles:['thang-dui','rong-trong','mong-lon'],
@@ -272,7 +272,7 @@ add(8,'strength','ngoi-dung','Đứng lên ngồi xuống',{one:false,pos:'Ngồ
 add(8,'balance','chan-noi-chan','Đứng chân trước chân sau',{pos:'Đứng cạnh chỗ vịn chắc',gear:'Bàn hoặc bệ bếp để vịn',dose:dose(1,1,10,1,3),said:'10 giây cho mỗi chân đứng trước, 3 ngày mỗi tuần',src:['balance'],
  steps:['Đứng cạnh chỗ vịn, nhìn thẳng.','Đặt một bàn chân ngay trước bàn chân kia, gót chạm mũi.','Giữ thăng bằng, rồi đổi chân.'],
  wrong:['Nhìn xuống chân.','Khóa cứng gối.'],care:'Người dễ ngã: có người đứng cạnh, luôn để tay gần chỗ vịn.',muscles:['mong-nho','dep','mac-dai'],
- art:{props:['floor','rail 134 92'],poses:[{hip:[88,97],an:[10,24],af:{to:[132,90],b:-1},ln:{to:[78,176]},lf:{to:[96,176]}},{hip:[88,97],an:[10,24],af:[30,60],ln:{to:[96,176]},lf:{to:[78,176]}}]}})
+ art:{hot:['ln'],props:['floor','rail 134 92'],poses:[{hip:[88,97],an:[10,24],af:{to:[132,90],b:-1},ln:{to:[78,176]},lf:{to:[96,176]}},{hip:[88,97],an:[10,24],af:[30,60],ln:{to:[96,176]},lf:{to:[78,176]}}]}})
 add(8,'balance','mot-chan','Đứng một chân',{pos:'Đứng cạnh chỗ vịn chắc',gear:'Ghế vững hoặc bệ bếp để vịn',dose:dose(1,3,10,1,6),said:'3 đến 5 lần, giữ tới 30 giây, 6 đến 7 ngày mỗi tuần. Sách thăng bằng bắt đầu ở 10 giây',src:['foot','balance'],
  steps:['Hai tay vịn, đứng thẳng.','Nhấc một chân khỏi sàn, đứng bằng chân cần tập.','Buông tay dần khi đã vững. Vịn lại ngay nếu chao đảo.'],
  wrong:['Nghiêng hông.','Tựa chân nhấc vào chân kia.'],care:'Người dễ ngã: có người đứng cạnh. Chỉ tập khi chân đứng được phép chịu hết lực.',muscles:['mong-nho','mac-dai','chay-sau'],

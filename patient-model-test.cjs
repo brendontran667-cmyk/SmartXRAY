@@ -13,12 +13,19 @@ const body=fs.readFileSync(__dirname+'/labels-test.cjs','utf8').match(/addInitSc
   const p=await browser.newPage({viewport:{width:1000,height:640}})
   p.on('pageerror',e=>failed.push(i+': '+e.message))
   p.on('console',m=>{if(m.type()==='error')failed.push(i+': '+m.text().slice(0,300))})
-  await p.addInitScript(`(${body})();localStorage.setItem('mode','clinic')`)
+  await p.addInitScript(`(${body})()`)
   await p.goto(process.env.URL||'http://localhost:3100/')
-  const list=cases.filter(c=>(c.at??c.region)===i)
+  // Ligaments and muscles first: they are not on by themselves and must come with the first scenario.
+  const list=cases.filter(c=>(c.at??c.region)===i).sort((a,b)=>(b.group==='band')-(a.group==='band'))
   const rings=()=>p.evaluate(()=>[...document.querySelectorAll('.wound:not([hidden])')].map(w=>+w.style.transform.match(/[\d.]+/)[0]))
   const look=async(c,side,rear)=>{
    const what=`${c.id} ${side||'middle'}${rear?' rear':''}`
+   // The made-up person shows the right hand only: for the left one there is a word instead of a ring.
+   if(side==='l'&&[4,11].includes(i)){
+    if(!await p.waitForFunction(()=>/(bàn|cổ) tay bên trái/.test(document.querySelector('#readout').textContent)&&!document.querySelector('.wound:not([hidden])'),null,{timeout:40000}).then(()=>true,()=>false))failed.push(what+': no word about the other hand')
+    if(process.env.PICTURES)await p.screenshot({path:`${process.env.PICTURES}/other-${c.id}.png`})
+    seen++;return
+   }
    if(!await p.waitForFunction(()=>document.querySelector('.wound:not([hidden])'),null,{timeout:40000}).then(()=>true,()=>false)){failed.push(what+': no ring in region '+i);return}
    const xs=await rings()
    if(xs.length!==1)failed.push(what+': '+xs.length+' rings')

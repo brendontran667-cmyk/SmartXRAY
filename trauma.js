@@ -56,6 +56,10 @@ const tools=[
 export let setLayers=()=>{}
 // Opens the camera on a region, by number, and leaves layers, tool and card as they are. Set by launch.
 export let openRegion=()=>{}
+// Tells which side of the body is meant, 'l', 'r' or '' for both. Set by launch.
+export let setSide=()=>{}
+// Close to these joints only one limb is followed. Without a side that is the one seen best.
+const oneLimb=i=>[2,7,9,12].includes(i)
 // Closes the camera and goes back to the first screen. Set by launch.
 export let goHome=()=>{}
 export function launch(){
@@ -189,7 +193,7 @@ export function launch(){
   clearLabels();$('#issue').hidden=true
   readout('')
   report('')
-  settings.index=-1
+  settings.index=-1;settings.hands=[]
  }
  // Back to the regions. Turning the camera or changing region keeps the open tool and card.
  function leave(){const was=settings.index>=0;close();closeLens();closeTool();hideCard();if(was)cameraClosed()}
@@ -219,7 +223,7 @@ export function launch(){
    await loading
    if(id!==epoch)return
    if(!document.body.classList.contains('whole')){loading=null;throw Error('model')}
-   $('#bodySide').value=''
+   $('#bodySide').value=oneLimb(i)?settings.side:''
    $('#wholeView').value=view;$('#wholeView').oninput()
    $('#netRegion').replaceChildren(new Option(name,zones,true,true))
    $('#opacity').value=100
@@ -237,6 +241,12 @@ export function launch(){
    $('video').hidden=true
    window.traumaError(e.name==='NotAllowedError'?'Vui lòng cấp quyền camera.':'Không thể mở phiên AR. Hãy quay lại và thử lại.')
   }
+ }
+ setSide=side=>{
+  settings.side=side
+  const next=oneLimb(settings.index)?side:''
+  if($('#bodySide').value===next)return
+  $('#bodySide').value=next;sync()
  }
  openRegion=i=>{if(!history.state?.exam)history.pushState({exam:true},'');return open(i)}
  for(const b of $('#cards').children)b.onclick=()=>{

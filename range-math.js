@@ -3,6 +3,7 @@
 // The angle is read in the picture, as with a goniometer held against it. Camera depth is far too noisy for
 // that, so the person has to stand side on or face on, whichever the movement needs.
 import {movements} from './movements.js'
+import {cleanPlan,cleanSessions,mergeSessions} from './exercise-math.js'
 const DEG=180/Math.PI
 // Smaller changes than this between two visits may be nothing but error of measurement. README, "Theo dõi
 // tầm vận động", says where the number comes from.
@@ -138,7 +139,9 @@ export function clean(list){
   id:p.id.slice(0,60),code:p.code.trim().slice(0,60),since:isDay(p.since)?p.since:'',side:['l','r','both'].includes(p.side)?p.side:'r',compare:!!p.compare,
   joints:joints.map(j=>j.id).filter(j=>p.joints?.includes?.(j)),
   visits:p.visits.filter(v=>v&&isDay(v.date)&&Array.isArray(v.results)).map(v=>({date:v.date,note:text(v.note,500),
-   results:v.results.filter(r=>r&&motionOf(r.m)&&(r.s==='l'||r.s==='r')&&Number.isFinite(r.deg)&&r.deg>=0&&r.deg<=180).map(r=>({m:r.m,s:r.s,deg:Math.round(r.deg),help:!!r.help,hand:!!r.hand}))})).sort((a,b)=>a.date<b.date?-1:1)
+   results:v.results.filter(r=>r&&motionOf(r.m)&&(r.s==='l'||r.s==='r')&&Number.isFinite(r.deg)&&r.deg>=0&&r.deg<=180).map(r=>({m:r.m,s:r.s,deg:Math.round(r.deg),help:!!r.help,hand:!!r.hand}))})).sort((a,b)=>a.date<b.date?-1:1),
+  // The exercises of exercise.js belong to the same patient, so copies and deleting take them along.
+  ...(p.plan?{plan:cleanPlan(p.plan)}:{}),...(p.sessions?{sessions:cleanSessions(p.sessions)}:{})
  }))
 }
 // Adds a saved copy to what is here. What is already here is never overwritten.
@@ -154,6 +157,8 @@ export function merge(here,coming){
    for(const r of v.results)if(!mine.results.some(o=>o.m===r.m&&o.s===r.s&&o.help===r.help))mine.results.push(r)
   }
   own.visits.sort((a,b)=>a.date<b.date?-1:1)
+  if(!own.plan?.length&&p.plan)own.plan=p.plan
+  if(p.sessions)own.sessions=mergeSessions(own.sessions||[],p.sessions)
  }
  return out
 }
