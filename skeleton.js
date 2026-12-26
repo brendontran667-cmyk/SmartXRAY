@@ -1,5 +1,6 @@
 import {adaptive} from './tracking.js'
 import {outline} from './outline.js'
+import {bodySource} from './body3d/source.js'
 // Joins the two body detectors. MoveNet places the joints. MediaPipe adds what MoveNet does
 // not know: depth, hands, feet and the person mask, as long as it sees the same body.
 const COCO=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28]
@@ -126,13 +127,24 @@ function second(){
  }
 }
 export async function skeleton(video,gl){
- const main=await adaptive('pose',video,gl),helper=second(),merge=fusion()
+ const main=await adaptive('pose',video,gl),helper=second(),merge=fusion(),body=helper&&bodySource()
+ // With the body AI in charge MediaPipe only draws the outline of the person, now and then.
+ const MASK=8
+ let turn=0,deep=false
  return {
-  close(){main.close();helper?.close()},
+  close(){main.close();helper?.close();body?.close()},
+  get deep(){return deep},
   get gpu(){return main.gpu},
   get light(){return main.light},
   async run(frame,time){
    const w=frame.width||frame.videoWidth,h=frame.height||frame.videoHeight,steady=!!helper?.ready
+   deep=steady&&body.active(time)
+   if(deep){
+    const [data,own,masks]=await Promise.all([body.estimate(frame),helper.run(frame),turn++%MASK?null:main.run(frame,time)])
+    const lm=body.check(data,own?.points,time,w,h),other=masks?.[0],mask=other?.mask
+    const fits=mask&&lm&&merge(own.points,other.landmarks?.[0],time,w,h).agrees
+    return [{landmarks:lm?[lm]:[],skeleton:true,model:own?.model,ms:data?.ms,outline:fits?outline(mask.data,mask.width,mask.height,lm):null}]
+   }
    const [[result],own]=await Promise.all([main.run(frame,time),helper?.run(frame)])
    const points=own?.points
    // Swapping detectors moves every joint a little, so a missed answer is not filled in.
