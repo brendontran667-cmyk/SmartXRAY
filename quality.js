@@ -4,8 +4,10 @@
 export function quality({light=false,software=false,ratio=1,memory={}}){
  const finest=Math.min(ratio,light?1.5:2),plain=Math.min(ratio,1.25),failed=software||memory.slow
  const start=light||failed
- let ceiling=start?plain:finest,before=0,smooth=0,tried=!light||failed,steady=0,judged=start,wait=0,low=20,high=27,trial=0,cleared=false
+ let ceiling=start?plain:finest,climb=10,before=0,smooth=0,tried=!light||failed,steady=0,judged=start,wait=0,low=20,high=27,trial=0,cleared=false
  const q={density:ceiling,rich:!start,
+  // The next readings say nothing about drawing: something else is loading.
+  settle(){wait=Math.max(wait,3)},
   // lag: milliseconds per detection, which may share the graphics chip with the picture.
   // camera: pictures per second the camera delivered, if the browser tells.
   update(fps,lag=0,camera=0){
@@ -46,6 +48,8 @@ export function quality({light=false,software=false,ratio=1,memory={}}){
    smooth++
    if(!q.rich&&before)memory.slow=true
    if(q.density<ceiling)q.density=Math.min(q.density+.1,ceiling)
+   // A single hiccup must not blur the picture for good. Each further try waits twice as long.
+   else if(ceiling<plain&&smooth>climb){climb*=2;smooth=0;ceiling=Math.min(plain,ceiling+.2)}
    else if(!tried&&smooth>4){tried=true;judged=false;q.rich=true;q.density=ceiling=finest}
   }else smooth=0
  }
@@ -55,10 +59,11 @@ export function quality({light=false,software=false,ratio=1,memory={}}){
  }
  return q
 }
-// Survives a reload. Private windows may refuse storage, which only costs a new trial.
+// Survives a reload. The name changed when loading stopped counting as slow drawing, which had wrongly
+// marked fast computers. Private windows may refuse storage, which only costs a new trial.
 export const remembered={
- get slow(){try{return localStorage.getItem('light-look')==='1'}catch{return false}},
- set slow(v){try{localStorage.setItem('light-look','1')}catch{}}
+ get slow(){try{return localStorage.getItem('light-look-2')==='1'}catch{return false}},
+ set slow(v){try{localStorage.setItem('light-look-2','1')}catch{}}
 }
 // Browsers without a usable graphics card draw on the processor.
 export function drawsInSoftware(gl){
