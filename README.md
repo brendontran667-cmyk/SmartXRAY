@@ -271,6 +271,21 @@ Bản lightning dùng trên máy chậm: 3,8 đến 4,7° và 14 đến 18%. V�
 - Chưa thử với bệnh nhân, camera, MacBook hay iPhone thật. Chỉ dùng để học và nghiên cứu.
 - Kiểm tra: `node range-test.mjs`, `node range-ui-test.cjs`.
 
+## Bài tập phục hồi chức năng
+
+Trong Phòng khám, mục Bài tập có 50 bài để bác sĩ hoặc kỹ thuật viên chọn cho bệnh nhân: vai 12, khuỷu và cẳng tay 4, cổ tay và bàn tay 7, cổ 3, lưng và thân 5, hông 4, gối 7, cổ chân và bàn chân 5, thăng bằng 3. Tìm theo tên, vùng, mục tiêu; mỗi bài có hình chuyển động, cách tập, lỗi hay gặp, lưu ý trước khi kê, liều và đường dẫn nguồn. Bác sĩ chọn bên, chỉnh liều, ghi lời dặn, in hoặc lưu PDF, rồi cho bệnh nhân tập ngay trên màn hình. Buổi tập lưu số lần và mức đau 0 đến 10. App không tự kê bài.
+
+**Nguồn và phần của chúng tôi.** Cách tập và liều lấy từ các chương trình tập công khai: AAOS OrthoInfo, bệnh viện NHS (Leicester, Cambridge, West Herts), Kaiser Permanente, Ealing (`sources` trong `exercises.js`). Phần do AI đặt ra: chọn 50 bài này, lời dịch, hình vẽ, liều ở giữa khi nguồn cho một khoảng (`own` là liều không có trong nguồn), góc đích của camera, và phần lưu ý khi chấn thương hoặc sau mổ (kiến thức chung). Mốc đau quá 3 giờ lấy từ bản hướng dẫn cũ của Bộ Y tế. Bản mới (Quyết định 3553, 3554, 3555/QĐ-BYT năm 2025) chưa được đọc. **Chưa có bác sĩ duyệt.**
+
+**Camera đếm.** 11 bài có góc khớp đọc được trên ảnh (`cam`) được camera đếm: một lần tính khi góc tới đích, giữ đủ lâu nếu cần, rồi trở về. Khi bệnh nhân đứng sai hướng hoặc khuất khớp, app nhắc và không đếm. Các bài còn lại bấm từng lần hoặc theo đồng hồ.
+
+Thử trên 36 đoạn phim người tập (squat và nâng tay trước) của tập RepCountA, dùng khớp MoveNet: chỉ 5 đoạn quay đúng hướng nghiêng trong hơn 60% thời gian. Ở bên người gần camera, cả 5 lệch tối đa 1 lần so với số người đếm (2, 32, 4, 6, 3 lần; app đếm 3, 32, 3, 6, 3). Các đoạn còn lại quay thẳng mặt, chéo hoặc không thấy đủ khớp, nên app bỏ qua phần lớn các lần đó. Mẫu này nhỏ, là người khỏe, và 9 bài camera khác chưa được thử trên người thật. Phim không nằm trong repo vì giấy phép không rõ.
+
+- `exercises.js`: dữ liệu, thêm bài mới ở đây. `exercise-figure.js`: hình vẽ từ góc các khớp. `exercise-math.js`: đếm, liều, dữ liệu lưu. `exercise.js` và `docs/exercise.css`: giao diện. `sound.js`: giọng nói và tiếng bíp, dùng chung với đo tầm vận động.
+- Đơn và buổi tập nằm trên hồ sơ bệnh nhân của Theo dõi tầm vận động (`plan`, `sessions`), nên xóa, lưu bản sao và nhập bản sao dùng chung.
+- Chưa thử với bệnh nhân, camera, MacBook hay iPhone thật.
+- Kiểm tra: `node exercise-test.mjs`, `node exercise-ui-test.cjs`.
+
 ## Kính lúp X-ray
 
 Nút kính lúp ở góc trên bên phải bật một vòng tròn di chuyển được trên người. Ngoài vòng là hình camera, trong vòng là giải phẫu tại chỗ đó. Kính dùng được ở cả 13 vùng.

@@ -9,6 +9,7 @@ import {openHome,setClinic} from './clinic.js'
 import {settings,setLayers,setSide,openRegion} from './trauma.js'
 import {showStrip,hideStrip} from './toolbar.js'
 import {fold} from './lookup.js'
+import {say,beep,hush,soundButton} from './sound.js'
 const $=s=>document.querySelector(s)
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e}
 const button=(text,onclick,className='')=>el('button',{type:'button',textContent:text,onclick,className})
@@ -50,7 +51,7 @@ function home(){
   !all.length&&el('ol',{className:'how'},['Thêm bệnh nhân và chọn khớp cần theo dõi.','Bấm Đo hôm nay. App nhắc cách đứng và tự chụp khi bệnh nhân giữ yên ở mức tối đa.','Kiểm tra ba điểm trên ảnh, lưu lại. Từ lần khám thứ hai sẽ có biểu đồ tiến triển.'].map(t=>el('li',{textContent:t}))),
   find,list,trust(),copies())
 }
-const about=p=>joints.filter(j=>p.joints.includes(j.id)).map(j=>j.name).join(', ')+' · '+(p.side==='both'?'hai bên':'bên '+sideName[p.side])
+const about=p=>!p.joints.length?'Chưa chọn khớp để đo':joints.filter(j=>p.joints.includes(j.id)).map(j=>j.name).join(', ')+' · '+(p.side==='both'?'hai bên':'bên '+sideName[p.side])
 function trust(){
  return el('details',{},el('summary',{textContent:'Số đo này tin được tới đâu?'}),
   el('p',{textContent:`Góc được đọc trên ảnh như đặt thước đo góc lên ảnh. So với khớp do người đánh dấu trên 684 ảnh, AI lệch thường khoảng 4°, nhưng cứ khoảng 8 lần thì có 1 lần lệch hơn 10°. Vì vậy hãy luôn xem lại ba điểm trước khi lưu. Thay đổi dưới ${ERROR}° giữa hai lần khám có thể chỉ là sai số.`}),
@@ -98,7 +99,7 @@ function form(p){
   Object.assign(next,{code:code.value.trim(),since:since.value,joints:joints.map(j=>j.id).filter(j=>which.value.includes(j)),side:side.value,compare:compare.checked})
   save(p?patients():[...patients(),next]);person(next)
  }
- show(el('div',{className:'bar'},button('‹ Quay lại',()=>p?person(p):home()),el('h2',{textContent:p?'Sửa thông tin':'Bệnh nhân mới'})),
+ show(el('div',{className:'bar'},button('‹ Quay lại',()=>p?.joints.length?person(p):home()),el('h2',{textContent:p?'Sửa thông tin':'Bệnh nhân mới'})),
   el('form',{onsubmit:e=>{e.preventDefault();go()}},
    el('label',{className:'field'},el('span',{textContent:'Mã bệnh nhân'}),code,el('small',{textContent:'Nên dùng mã thay cho họ tên, vì ai mở máy này cũng xem được.'})),
    field('Khớp cần theo dõi',which.box),field('Bên bệnh',side.box),
@@ -113,6 +114,8 @@ function person(p){
  // The list may have been read again since.
  p=patients().find(o=>o.id===p.id)
  if(!p)return home()
+ // A patient who came in through the exercises has no joints to follow yet.
+ if(!p.joints.length)return form(p)
  const today=p.visits.find(v=>v.date===day()),plan=steps(p),open=plan.filter(({m,s})=>!today?.results.some(r=>r.m===m.id&&r.s===s))
  const begin=open.length?open:plan,label=!today?.results.length?'Đo hôm nay':open.length?`Đo tiếp (còn ${open.length})`:'Đo lại hôm nay'
  const sick=affected(p),shown=[...new Map(plan.map(o=>[o.m.id,o.m])).values()].sort((a,b)=>a.joint===b.joint?0:joints.findIndex(j=>j.id===a.joint)-joints.findIndex(j=>j.id===b.joint))
@@ -158,22 +161,7 @@ function visits(p){
 const all=['vai-dang','vai-gap','vai-duoi','khuyu-duoi','khuyu-gap','goi-duoi','goi-gap'],order=([m,s])=>2*all.indexOf(m)+(s==='l')
 
 // ---- Measuring
-let run=null,sound=false
-try{sound=localStorage.getItem('range-sound')==='1'}catch{}
-const voice=()=>speechSynthesis?.getVoices?.().find(v=>/^vi/i.test(v.lang))
-function say(text){
- if(!sound||!globalThis.speechSynthesis)return
- const v=voice();if(!v)return
- speechSynthesis.cancel();speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text),{voice:v,lang:'vi-VN'}))
-}
-let audio
-function beep(){
- if(!sound)return
- try{
-  audio??=new AudioContext();const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
-  o.frequency.value=880;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.3)
- }catch(e){console.warn(e)}
-}
+let run=null
 function measure(p,list){
  run={p,list,i:0}
  document.body.classList.add('measuring')
@@ -184,7 +172,7 @@ function stop(){
  run=null;watch.frame=null;setSide('')
  document.body.classList.remove('measuring','low')
  $('#rangeCheck').hidden=true;$('#rangeCheck').replaceChildren();$('#rangeDraw').replaceChildren()
- hideStrip();globalThis.speechSynthesis?.cancel()
+ hideStrip();hush()
 }
 // Leaving the camera ends in range.closed, which shows the patient again.
 function finish(){
@@ -207,7 +195,7 @@ function next(){
  const earlier=series(run.p,m.id,s).filter(r=>r.date<day()).at(-1)
  const ui=run.ui={live:el('strong',{textContent:'–'}),coach:attr(el('p',{textContent:'Đang mở camera…'}),{'aria-live':'polite'}),best:el('span'),fill:el('i')}
  const stand=m.view==='side'?`Đứng nghiêng, bên ${sideName[s]} hướng về camera`:'Đứng quay mặt về camera'
- const loud=attr(button('Âm thanh',()=>{sound=!sound;loud.setAttribute('aria-pressed',sound);try{localStorage.setItem('range-sound',sound?'1':'0')}catch{};if(sound){beep();say(m.how)}}),{'aria-pressed':sound,title:'Tiếng báo khi chụp, đọc to hướng dẫn nếu máy có giọng tiếng Việt'})
+ const loud=soundButton(()=>say(m.how))
  showStrip(el('div',{id:'rangeBar'},el('div',{className:'fill'},ui.fill),
   el('div',{className:'head'},ui.live,el('div',{},el('h2',{},title(m,s),el('small',{textContent:` ${run.i+1}/${run.list.length}`})),ui.coach,el('small',{},earlier&&`Lần trước ${earlier.deg}° `,ui.best))),
   el('p',{className:'todo'},el('b',{textContent:stand+'. '}),m.how+'.'),
@@ -240,7 +228,7 @@ function look(points,picture,screen,time){
 }
 // Lines of a goniometer: for elbow and knee the first arm is carried on, because the bend is counted from straight.
 const NS='http://www.w3.org/2000/svg',node=(tag,o)=>attr(document.createElementNS(NS,tag),o)
-function draw(svg,m,[a,j,b],deg,size=1,number=true){
+export function draw(svg,m,[a,j,b],deg,size=1,number=true){
  const unit=(p,k=1)=>{const x=(p.x-j.x)*k,y=(p.y-j.y)*k,l=Math.hypot(x,y)||1;return {x:x/l,y:y/l,l}}
  const from=unit(a,m.joint==='vai'?1:-1),to=unit(b),R=Math.min(46*size,.6*Math.max(from.l,to.l)),at=(u,r)=>`${(j.x+u.x*r).toFixed(1)} ${(j.y+u.y*r).toFixed(1)}`
  const turn=from.x*to.y-from.y*to.x>0?1:0

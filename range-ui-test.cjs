@@ -40,7 +40,7 @@ const both={id:'t2',code:'BN-020',since:'',side:'both',compare:false,joints:['va
    await p.click('#range td button >> nth=0');assert.equal(await p.locator('#range tbody tr').count(),4);await p.click('#range td button >> nth=0');assert.equal(await p.locator('#range tbody tr').count(),3)
    // A copy comes back complete.
    await p.click('#range .bar button >> nth=0');await p.click('#range details:last-of-type summary')
-   const [file]=await Promise.all([p.waitForEvent('download'),p.click('text=Lưu bản sao >> nth=-1')]),path=await file.path()
+   const [file]=await Promise.all([p.waitForEvent('download'),p.click('#range >> text=Lưu bản sao >> nth=-1')]),path=await file.path()
    await p.evaluate(()=>localStorage.removeItem('range-patients'));await p.reload();await p.click('[data-mode=clinic]');await p.click('#range details:last-of-type summary')
    await p.setInputFiles('#range input[type=file]',path);await p.waitForSelector('#range .person >> nth=1')
    await p.click('#range .person >> nth=1');await p.click('#range .bar button >> nth=0')
