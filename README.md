@@ -324,7 +324,15 @@ Màn hình 13 vùng luôn hiện đầu tiên. Hai tab ở góc trên mở trang
 - Nếu bên được chọn không có trong hình, ứng dụng nhắc đưa bên đó vào camera và không đánh dấu bên còn lại.
 - Máy chỉ nhớ các bệnh vừa mở, không lưu thông tin bệnh nhân.
 
-Giới hạn: lời giải thích do AI soạn, **chưa được bác sĩ duyệt**, bác sĩ cần đọc trước khi dùng. Chỉ phần điều trị của các bệnh sau được so với trang dành cho bệnh nhân hoặc bài y khoa mở được ngày 2026-12-26: rách chóp xoay, ngón tay búa, đứt gân gót, đứt gân nhị đầu ở khuỷu, gãy xương thuyền (AAOS OrthoInfo), khuỷu tay quần vợt (HSS), huyết khối tĩnh mạch sâu (NHS), đau thần kinh tọa (NHS UHCW), hội chứng ống cổ tay khi mang thai (NHS UHS), gãy nền đốt bàn năm (Merck Manual), bong gân gấp sâu ngón tay (AAFP). Các bệnh còn lại viết theo kiến thức giáo khoa phổ biến. Mô hình là giải phẫu chung, không phải hình bên trong người bệnh, không dùng để chẩn đoán.
+Giới hạn: lời giải thích do AI soạn, **chưa được bác sĩ duyệt**, bác sĩ cần đọc trước khi dùng. Phần điều trị của cả 79 bệnh đã được AI so với tài liệu mở được ngày 2026-12-26, việc này không thay cho bác sĩ duyệt. Mô hình là giải phẫu chung, không phải hình bên trong người bệnh, không dùng để chẩn đoán.
+
+Nguồn đã so (ngày 2026-12-26):
+
+- Trang cho bệnh nhân của AAOS OrthoInfo: phần lớn gãy xương, trật khớp, dây chằng, gân, sụn chêm, ống khuỷu, ống Guyon, lối thoát ngực, rễ cổ, liệt Erb, đau rát đùi ngoài, xẹp đốt sống, chèn ép khoang.
+- HSS (khuỷu tay quần vợt), NHS (huyết khối tĩnh mạch sâu, đau thần kinh tọa, ống cổ tay, gãy đầu trên xương cánh tay), AAFP (bong gân cổ chân, bong gân gấp sâu ngón tay), Merck Manual (nền đốt bàn năm, trật xương nguyệt), Cleveland Clinic (Monteggia, dáng đi Trendelenburg).
+- Bài trên PMC và PubMed: thần kinh quay (PMC7736027), thân xương cánh tay (PMC7845564), gian cốt sau (PMC3715629), gian cốt trước (PMC9547755), giữa (PMC8560160), nách (PMC4459412), cơ bì (PMC6973755), ngực dài (PMC3613528), phụ (PMC11486136), trên vai (PMC7465639), đùi (PMC7213680), bịt (PMC10545616), mông trên (16936578), ngồi (10943188), chày (PMC6664834), mác (PMC2684217), ống cổ chân và mác sâu (PMC11971194), Galeazzi trẻ em (PMC2505249), thuyền nguyệt (PMC5644424), Bankart (s40001-023-01160-0), góc sau ngoài gối (19341932), trật gối (PMC535529), Maisonneuve (PMC8461909), Volkmann (PMC8582494). Liệt Klumpke: StatPearls. Chèn ép ở nách: Physiopedia.
+
+Nguồn cho thần kinh cơ bì và thần kinh đùi là báo cáo một ca, nên yếu hơn. Chưa tìm được nguồn cho hai lời khuyên: chống gậy ở tay bên kia khi yếu cơ mông, và giữ lòng bàn chân khỏi trầy xước khi mất cảm giác. Phần Khám ngay khi chỉ được so ở những bệnh mà tài liệu có nêu dấu hiệu nguy hiểm, còn lại viết theo kiến thức giáo khoa phổ biến.
 
 Kiểm tra: `node patient-test.mjs` (đủ bài, câu ngắn, không thuật ngữ), `node patient-ui-test.cjs` (tìm bệnh, bốn bước, bốn cỡ màn hình), `node patient-model-test.cjs` (vòng đỏ nằm đúng bên của người giả lập, cả hai camera; thêm số vùng để chạy từng phần).
 
