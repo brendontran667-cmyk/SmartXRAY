@@ -42,7 +42,7 @@ export function bodyViewer(material,update,head){
  })
  document.querySelector('#all').onclick=()=>{select(inputs.map((_,i)=>i));update()}
  async function load(){
-  const response=await fetch('./trauma-body.bin?v=3')
+  const response=await fetch('./trauma-body.bin?v=4')
   if(!response.ok)throw Error('body.bin')
   const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   let p=0

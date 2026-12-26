@@ -46,11 +46,23 @@ export function volume(T){
  return map
 }
 
-// Long axis of one bone or muscle, and how close each vertex is to its tendons.
-// Stored as signed bytes: xyz = axis, w = 1 in the belly and 0 at the tendon.
-export function grain(T,geometry,muscle=false){
- const a=geometry.attributes.position,n=a.count,c=[0,0,0],m=[0,0,0,0,0,0]
- const p=a.array
+// Fibre direction where it is not the long axis of the shape, left side in atlas axes:
+// x to the side, y up, z to the front.
+const course=[
+ [/serratus anterior/i,[.25,-.3,1]],[/transverse part of trapezius/i,[1,0,0]],[/latissimus/i,[.6,.8,.1]],
+ [/sternocostal head/i,[1,.25,-.2]],[/clavicular head/i,[1,-.6,-.2]],[/external abdominal oblique/i,[-.6,-.75,.3]],
+ [/rhomboid/i,[1,-.65,0]],[/subscapularis|infraspinatus|supraspinatus/i,[1,.3,.3]],[/pronator quadratus|quadratus femoris/i,[1,0,0]],
+ [/supinator/i,[-.5,-.8,.3]],[/gluteus medius|gluteus minimus/i,[.25,-1,0]],[/iliacus/i,[-.2,-1,.25]],[/obturator externus/i,[1,0,-.4]],
+ [/(interossei|lumbrical).*hand/i,[.27,-.87,.41]],[/(interossei|lumbrical).*foot/i,[0,-.25,1]]
+]
+// Straightened coordinates of one bone or muscle: across, across, along (compressed).
+// Noise read at these points runs with the fibres, also where they bend or fan out.
+// w = 256 * shade number + belly (127) or tendon, cartilage (2). marks come from the atlas.
+const BINS=14
+// Shade number of the separately placed finger bones, whose positions are not atlas ones.
+export const FINGER=4
+export function grain(T,geometry,muscle=false,marks=null,name='',shade=0){
+ const p=geometry.attributes.position.array,n=p.length/3,c=[0,0,0],m=[0,0,0,0,0,0]
  for(let i=0;i<n;i++)for(let k=0;k<3;k++)c[k]+=p[3*i+k]/n
  for(let i=0;i<n;i++){
   const x=p[3*i]-c[0],y=p[3*i+1]-c[1],z=p[3*i+2]-c[2]
@@ -64,17 +76,48 @@ export function grain(T,geometry,muscle=false){
   v=w.map(k=>k/length)
  }
  // Share of the spread lying along the axis: near 1 for a strap, low for a flat fan.
- const slender=length/(m[0]+m[3]+m[5]||1),strap=muscle?Math.max(0,Math.min(1,(slender-.72)/.2)):0
+ const slender=length/(m[0]+m[3]+m[5]||1),strap=Math.max(0,Math.min(1,(slender-.72)/.2))
+ const known=muscle&&course.find(([test])=>test.test(name))?.[1]
+ if(known){const l=Math.hypot(...known);v=known.map(k=>k/l)}
+ const axis=new T.Vector3(...v),a=new T.Vector3(0,0,1).cross(axis)
+ if(a.length()<.2)a.set(1,0,0).cross(axis)
+ a.normalize()
+ const b=new T.Vector3().crossVectors(axis,a),frame=[a,b,axis].map(d=>d.toArray())
+ const local=new Float32Array(3*n)
  let lo=Infinity,hi=-Infinity
- const along=i=>(p[3*i]-c[0])*v[0]+(p[3*i+1]-c[1])*v[1]+(p[3*i+2]-c[2])*v[2]
- for(let i=0;i<n;i++){const s=along(i);lo=Math.min(lo,s);hi=Math.max(hi,s)}
- const out=new Int8Array(4*n),axis=v.map(k=>Math.round(127*k))
  for(let i=0;i<n;i++){
-  const end=Math.abs(2*(along(i)-lo)/(hi-lo||1)-1)
-  out.set(axis,4*i)
-  out[4*i+3]=Math.round(127*(1-strap*Math.max(0,Math.min(1,(end-.6)/.4))))
+  for(let k=0;k<3;k++){const f=frame[k];local[3*i+k]=(p[3*i]-c[0])*f[0]+(p[3*i+1]-c[1])*f[1]+(p[3*i+2]-c[2])*f[2]}
+  lo=Math.min(lo,local[3*i+2]);hi=Math.max(hi,local[3*i+2])
  }
- geometry.setAttribute('fibre',new T.BufferAttribute(out,4,true))
+ // Centre and width of the muscle along its course.
+ const path=[]
+ if(muscle){
+  for(let j=0;j<BINS;j++)path.push([0,0,0,0])
+  const bin=i=>Math.min(BINS-1,Math.floor((local[3*i+2]-lo)/(hi-lo||1)*BINS))
+  for(let i=0;i<n;i++){const q=path[bin(i)];q[0]+=local[3*i];q[1]+=local[3*i+1];q[3]++}
+  for(const q of path)if(q[3]){q[0]/=q[3];q[1]/=q[3]}
+  for(let i=0;i<n;i++){const q=path[bin(i)];q[2]+=(local[3*i]-q[0])**2+(local[3*i+1]-q[1])**2}
+  for(const q of path)if(q[3])q[2]=Math.sqrt(q[2]/q[3])
+  path.forEach((q,j)=>{if(!q[3]){const near=path.findIndex((r,k)=>r[3]&&k>j);const r=path[near<0?j-1:near];q[0]=r[0];q[1]=r[1];q[2]=r[2]}})
+  for(let r=0;r<(known?9:2);r++){
+   const old=path.map(q=>q.slice())
+   for(let j=0;j<BINS;j++)for(let k=0;k<3;k++)path[j][k]=.5*old[j][k]+.25*(old[Math.max(0,j-1)][k]+old[Math.min(BINS-1,j+1)][k])
+  }
+ }
+ const wide=Math.max(1,...path.map(q=>q[2])),out=new Int16Array(4*n),marked=marks?.some(k=>k>40)
+ for(let i=0;i<n;i++){
+  let [x,y,z]=local.subarray(3*i,3*i+3)
+  const t=(z-lo)/(hi-lo||1),end=Math.abs(2*t-1)
+  if(muscle){
+   const at=Math.max(0,Math.min(BINS-1.001,t*BINS-.5)),j=Math.floor(at),f=at-j,q=k=>path[j][k]*(1-f)+path[j+1][k]*f
+   const k=wide/Math.max(q(2),.3*wide)
+   x=(x-q(0))*k;y=(y-q(1))*k
+  }
+  out[4*i]=Math.round(32*x);out[4*i+1]=Math.round(32*y);out[4*i+2]=Math.round(32*z*(muscle?.02:.24))
+  const pale=marked?marks[i]/255:muscle?.4*strap*Math.max(0,Math.min(1,(end-.7)/.3)):0
+  out[4*i+3]=256*shade+Math.round(127-125*pale)
+ }
+ geometry.setAttribute('fibre',new T.BufferAttribute(out,4))
 }
 
 // Light around the model in camera space: key direction, key colour, sky, ground.
@@ -92,13 +135,14 @@ export function light(root,room){
 
 export const lighting=`
  uniform vec3 room[5];
- // Mikkelsen's surface gradient: tilt the normal by a slope given in atlas space.
- vec3 tilt(vec3 n,vec3 slope,vec3 p,vec3 view){
-  vec3 px=dFdx(p),py=dFdy(p),vx=dFdx(view),vy=dFdy(view);
-  float unit=length(vx)/max(length(px),1e-6);
+ // Mikkelsen's surface gradient: tilt the normal by the screen derivatives of a height.
+ // p gives the atlas scale.
+ vec3 tilt(vec3 n,vec2 rise,vec3 p,vec3 view){
+  vec3 vx=dFdx(view),vy=dFdy(view);
+  float unit=length(vx)/max(length(dFdx(p)),1e-6);
   vec3 a=cross(vy,n),b=cross(n,vx);
   float det=dot(vx,a);
-  vec3 grad=sign(det)*unit*(dot(slope,px)*a+dot(slope,py)*b);
+  vec3 grad=sign(det)*unit*(rise.x*a+rise.y*b);
   vec3 t=abs(det)*n-grad;
   float len=length(t);
   return len>1e-9?t/len:n;
@@ -143,8 +187,8 @@ export const finish=`
  bool bone=tissueType==0.;
  bool muscle=tissueType==2.;
  bool band=tissueType==3.;
- float belly=clamp(F.w,0.,1.);
- vec3 axis=dot(F.xyz,F.xyz)>.2?normalize(F.xyz):vec3(0.);
+ // Shade number and tendon share are packed together, see grain().
+ float number=floor(F.w/256.+.002),belly=clamp((F.w-256.*number)/127.,0.,1.);
  // The light look needs one fetch per pixel instead of four.
  bool rich=room[4].x>.5;
  vec4 broad=rich?texture(surfaceVolume,P/310.)*2.-1.:vec4(0.);
@@ -152,7 +196,7 @@ export const finish=`
   if(bone){
    // Like a radiograph: dense cortical edges glow, the middle stays dark and shows
    // the fine struts inside. The dark tint keeps it readable on any clothing.
-   vec3 q=P-axis*dot(P,axis)*.72;
+   vec3 q=F.xyz;
    float struts=texture(surfaceVolume,q/24.).a*2.-1.+.6*(texture(surfaceVolume,q/58.).a*2.-1.);
    float nv=abs(dot(n,v)),lit=clamp(.3+.7*dot(n,room[0]),0.,1.);
    float cortex=pow(1.-nv,1.6),glow=clamp(.10+.42*lit*(.45+.55*shade)+.95*cortex+.09*struts,0.,1.35);
@@ -170,47 +214,62 @@ export const finish=`
   gl_FragColor=sRGBTransferOETF(gl_FragColor);
   }
  }else{
-  // Fibres: the same noise, stretched along the muscle or bone.
-  vec3 q=P-axis*dot(P,axis)*(bone?.8:.982);
-  vec4 strand=texture(surfaceVolume,(q+broad.xyz*2.2)/58.)*2.-1.;
-  vec4 fine=rich?texture(surfaceVolume,(q+broad.zxy)/(bone?47.:23.))*2.-1.:vec4(0.);
-  vec3 base=ink,bleed=vec3(.3,.12,.08),slope;
-  float rough=.42,f0=.035,thin=.25;
+  // Fibres: the same noise, read in the straightened coordinates.
+  vec3 q=F.xyz;
+  vec4 strand=texture(surfaceVolume,(q+broad.xyz*1.6)/58.)*2.-1.;
+  vec4 fine=rich?texture(surfaceVolume,(q+broad.zxy)/(bone?47.:21.))*2.-1.:vec4(0.);
+  vec3 base=ink,bleed=vec3(.3,.12,.08),slope,pitted=vec3(0.);
+  float rough=.42,f0=.035,thin=.25,contour=0.;
   if(bone){
    // Dry ivory shaft, warmer and pitted where cancellous bone lies near the surface.
    vec4 pit=rich?texture(surfaceVolume,P/21.)*2.-1.:vec4(0.);
    float pores=smoothstep(.12,.62,pit.a+.35*broad.a);
-   base=mix(base,vec3(.70,.47,.27),clamp(.13*smoothstep(-.3,.8,broad.a+.6*strand.a)+.24*cavity,0.,.6));
-   base*=1.+.05*strand.a+.05*fine.a;
-   base=mix(base,base*vec3(.66,.52,.42),.2*pores);
-   slope=strand.xyz*.06+fine.xyz*.08+pit.xyz*(.05+.09*pores);
-   rough=.5+.12*fine.a;f0=.04;bleed=vec3(.24,.15,.09);thin=.12;
+   base=mix(base,vec3(.60,.38,.21),clamp(.16*smoothstep(-.3,.8,broad.a+.6*strand.a)+.34*cavity,0.,.7));
+   base*=1.+.07*strand.a+.06*fine.a;
+   base=mix(base,base*vec3(.62,.47,.37),.24*pores);
+   slope=strand.xyz*.07+fine.xyz*.09;pitted=pit.xyz*(.05+.10*pores);
+   base*=.88;rough=.5+.12*fine.a;f0=.04;bleed=vec3(.20,.12,.07);thin=.08;contour=.42;
+   // Joint surfaces: smooth, bluish white, wet.
+   float gristle=smoothstep(.35,.75,1.-belly);
+   base=mix(base,vec3(.66,.70,.69)*(1.+.05*broad.a),gristle*.85);
+   slope*=1.-.8*gristle;pitted*=1.-.8*gristle;rough=mix(rough,.24,gristle);
   }else if(muscle){
-   float bundle=smoothstep(-.9,.9,strand.a+.55*fine.a);
-   vec3 flesh=mix(ink*vec3(.44,.21,.19),ink*vec3(.92,.58,.52),bundle);
+   float bundle=smoothstep(-.9,.9,.75*strand.a+.8*fine.a);
+   // Neighbouring muscles differ slightly, so their borders stay readable.
+   vec3 own=ink*(1.+.10*(number-1.5))*vec3(1.,1.+.05*(number-1.5),1.+.04*(number-1.5));
+   vec3 flesh=mix(own*vec3(.50,.36,.35),own*vec3(.92,.76,.70),bundle);
    // Thin pale connective tissue between the bundles.
-   float fascia=smoothstep(.45,1.,fine.a+.35*strand.a+.25*broad.a);
-   flesh=mix(flesh,vec3(.74,.42,.36),.17*fascia);
-   float tendon=smoothstep(.32,.78,1.-belly+.28*strand.a+.12*fine.a);
-   base=mix(flesh,vec3(.80,.70,.57)*(.86+.2*fine.a),tendon);
-   base*=1.-.28*cavity;
-   slope=strand.xyz*.2+fine.xyz*.13;
-   rough=mix(.36,.30,tendon)+.08*fine.a;f0=.04;
-   bleed=mix(vec3(.34,.07,.05),vec3(.3,.2,.14),tendon);thin=.4;
+   float fascia=smoothstep(.40,1.,fine.a+.35*strand.a+.25*broad.a);
+   flesh=mix(flesh,vec3(.70,.47,.40),.24*fascia);
+   // Tendon fibres run into the belly in uneven streaks, never along a ruled line.
+   float tendon=smoothstep(.30,.80,1.-belly+.34*strand.a+.16*fine.a);
+   base=mix(flesh,vec3(.72,.63,.50)*(.88+.16*strand.a+.2*fine.a),tendon);
+   base*=1.-.34*cavity;
+   slope=strand.xyz*.24+fine.xyz*.15;
+   rough=mix(.40,.31,tendon)+.08*fine.a;f0=.04;contour=.5;
+   bleed=mix(vec3(.30,.08,.06),vec3(.3,.2,.14),tendon);thin=.3;
   }else if(band){
    base=mix(ink,vec3(.86,.80,.70),.72)*(.9+.22*strand.a+.1*fine.a);
    slope=strand.xyz*.2+fine.xyz*.2;
-   rough=.3;bleed=vec3(.3,.22,.16);thin=.3;
+   rough=.3;bleed=vec3(.3,.22,.16);thin=.3;contour=.4;
   }else{
    base=mix(ink,ink*vec3(.62,.36,.34),clamp(cavity+.3*broad.a,0.,1.));
    base*=1.+.12*strand.a;
    slope=strand.xyz*.12+fine.xyz*.08;
-   rough=.3;thin=.35;
+   rough=.3;thin=.35;contour=.4;
   }
-  vec3 m=tilt(n,slope,P,-V);
-  gl_FragColor=finishColor(brightness*shadeTissue(base,m,v,rough,f0,bleed,thin,bone?.4+.6*shade:.12+.88*shade),1.);
+  vec2 rise=vec2(dot(slope,dFdx(q))+dot(pitted,dFdx(P)),dot(slope,dFdy(q))+dot(pitted,dFdy(P)));
+  vec3 m=tilt(n,rise,P,-V);
+  vec3 c=shadeTissue(base,m,v,rough,f0,bleed,thin,bone?.18+.82*shade:.15+.85*shade);
+  // A surface turning away sinks into its neighbours, which gives it volume.
+  c*=1.-contour*(1.-smoothstep(0.,.62,dot(n,v)));
+  gl_FragColor=finishColor(brightness*c,1.);
  }
- gl_FragColor.a*=layerAlpha*sideFade;`
+ // Neighbouring bones and tendons leave the region softly instead of ending in mid-air.
+ vec3 inside=smoothstep(vec3(0.),vec3(38.,38.,25.),vec3(P.y-span.x,span.y-P.y,abs(P.x)-span.z));
+ float kept=number>3.5?step(span.x,-1000.):inside.x*inside.y*inside.z;
+ if(kept<.02)discard;
+ gl_FragColor.a*=layerAlpha*sideFade*kept;`
 
 // Vessel walls and nerve sheaths.
 export const cord={
@@ -223,7 +282,7 @@ export const cord={
   if(!gl_FrontFacing)n=-n;
   vec4 wall=texture(surfaceVolume,P/52.)*2.-1.;
   vec3 base=color*(1.+.22*wall.a);
-  vec3 m=tilt(n,wall.xyz*.12,P,-V);
+  vec3 m=tilt(n,.12*vec2(dot(wall.xyz,dFdx(P)),dot(wall.xyz,dFdy(P))),P,-V);
   vec3 c=shadeTissue(base,m,v,mix(.27,.4,nerve),.045,mix(vec3(.3,.1,.1),vec3(.3,.24,.14),nerve),.3,1.);
   // A round cord darkens towards its edges, which separates neighbouring branches.
   c*=.42+.58*smoothstep(0.,.62,dot(n,v));
