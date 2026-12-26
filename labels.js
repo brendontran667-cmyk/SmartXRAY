@@ -236,8 +236,10 @@ function digest(pixels,points,meshes,{w,h,order,depth}){
   if(!seen)continue
   let {name,rank,layer}=mark||t,tint=t.layer
   if(mark)layer=tint=t.layer===MUSCLE?TENDON:t.layer
-  // With the flesh switched off only the edge of the tendon is left there.
-  if(!mark&&t.layer===MUSCLE&&(tendon||!settings.enabled[MUSCLE])&&!/^(Gân|Dải)/.test(name)){name='Gân '+name[0].toLowerCase()+name.slice(1);layer=tint=TENDON;rank++}
+  // With the flesh switched off only the edge of the tendon is left there. A card or a scenario is about the
+  // muscle as a whole and says so.
+  const whole=dimmed()&&roleOf(t.id)>0&&t.key!=='handT'
+  if(!mark&&t.layer===MUSCLE&&!whole&&(tendon||!settings.enabled[MUSCLE])&&!/^(Gân|Dải)/.test(name)){name='Gân '+name[0].toLowerCase()+name.slice(1);layer=tint=TENDON;rank++}
   if(t.key==='cartilage')tint=JOINT
   // A sliver between other parts is no use for learning a name.
   if(!mark&&(t.key?score<(t.layer===MUSCLE?24:8)||size<(t.layer===MUSCLE?40:12):score<3))continue

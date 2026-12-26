@@ -368,7 +368,8 @@ function articulate(mesh,root,points,base,dt){
   geometry.setAttribute('handJoint',new T.BufferAttribute(indices,4))
   geometry.setAttribute('handWeight',new T.BufferAttribute(weights,4))
  }
- const NO_BEND=[0,1,2].map(()=>new T.Vector4()),NO_AXIS=[0,1,2].map(()=>new T.Vector3(1,0,0)),SAME=new T.Matrix3()
+ // A plain new Vector4 has 1 as its last value, which would mean a full bend.
+ const NO_BEND=[0,1,2].map(()=>new T.Vector4(0,0,0,0)),NO_AXIS=[0,1,2].map(()=>new T.Vector3(1,0,0)),SAME=new T.Matrix3()
  export const DRIVES=32
  // Place in the palette of the kneecap or the radius.
  const EXTRA=3
@@ -676,7 +677,7 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
     // Between trunk and limb, at the elbow or knee, at the wrist or ankle.
     if(blade)still.setFromRotationMatrix(base.clone().multiply(new M().setFromMatrix3(blade)).multiply(base.clone().invert()))
     skin.bends=[[still,spins[0],arm?PIVOT.shoulder:PIVOT.hip,0],[segments[0]?.spin,segments[1]?.spin,arm?PIVOT.elbow:PIVOT.knee,1],[spins[1],spins[2],arm?PIVOT.wrist:PIVOT.ankle,2]].map(([a,b,p,i])=>{
-     if(!a||!b||!frames[i]||i&&!frames[i-1])return {at:new T.Vector4(),axis:new V(1,0,0)}
+     if(!a||!b||!frames[i]||i&&!frames[i-1])return {at:new T.Vector4(0,0,0,0),axis:new V(1,0,0)}
      const {axis,loss}=jointBend(a,b),at=side3(p,right).applyMatrix4(matrices[i])
      if(i===2&&arm)at.copy(side3(p,right).applyMatrix4(matrices[2]))
      return {at:new T.Vector4(at.x,at.y,at.z,loss),axis}
