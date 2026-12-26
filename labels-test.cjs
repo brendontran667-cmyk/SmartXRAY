@@ -29,8 +29,9 @@ const expect=[
      image.close()
      const pt=(x,y)=>({x,y,z:0,visibility:1}),pose=Array.from({length:33},()=>pt(.5,.1))
      for(const [k,x,y] of [[11,.63,.21],[13,.71,.34],[15,.77,.48],[19,.81,.54],[23,.57,.52],[25,.57,.72],[27,.56,.9],[29,.53,.91],[31,.64,.95]]){pose[k]=pt(x,y);pose[k+1]=pt(1-x,y)}
-     const hand=[pt(.5,.8)]
-     for(let i=0;i<5;i++)for(let j=0;j<4;j++)hand.push(pt(.29+i*.1,.6-j*.11+i*.008))
+     // A flat right hand with real proportions, palm to the camera.
+     const hand=[.5,.8,.43,.76,.36,.68,.31,.61,.27,.55,.44,.53,.43,.42,.425,.36,.42,.31,.5,.51,.5,.39,.5,.32,.5,.27,.555,.53,.565,.42,.57,.36,.575,.31,.61,.57,.63,.49,.64,.44,.65,.4]
+      .reduce((l,v,i,all)=>i%2?l:[...l,pt(v,all[i+1])],[])
      setTimeout(()=>this.onmessage({data:{landmarks:[this.kind==='hand'?hand:pose]}}),40)
     }
    }
@@ -61,11 +62,17 @@ const expect=[
     for(const n of (all?'':bones).split(',').filter(Boolean))if(!n.split('|').some(m=>s.sight.some(e=>e[0]===m)||names.includes(m)))say(n+' is missing')
     if(all&&muscle&&!s.sight.some(e=>e[0]===muscle))say(muscle+' is missing')
     if(new Set(names).size!==names.length)say('a name is there twice')
+    // The carpal bones are one rigid piece: the trapezium belongs to the thumb, not to the little finger.
+    if(i===4&&!all){
+     const at=n=>s.shown.find(l=>l.name===n)?.ax,thumb=at('Xương đốt bàn tay I'),little=at('Xương đốt bàn tay V'),wrist=at('Xương thang')
+     if(!(Math.abs(wrist-thumb)<Math.abs(wrist-little)))say('the wrist is turned the wrong way round')
+    }
     for(const [k,a] of s.boxes.entries()){
      if(a.left<0||a.right>1000||a.top<60||a.bottom>700)say(a.name+' is off the screen')
      for(const b of s.boxes.slice(k+1))if(a.left<b.right&&b.left<a.right&&a.top<b.bottom-2&&b.top<a.bottom-2)say(a.name+' covers '+b.name)
     }
-    for(const [key,[off,total]] of Object.entries(s.wrong||{}))if(total>300&&off/total>.5)say(`${key}: ${off} of ${total} points lie in front of the picture`)
+    // Of the upper arm the forearm view shows only the elbow end, so most of its points have no picture.
+    for(const [key,[off,total]] of Object.entries(s.wrong||{}))if(total>300&&!(i===3&&key==='arm')&&off/total>.5)say(`${key}: ${off} of ${total} points lie in front of the picture`)
    }
    await p.evaluate(()=>document.querySelector('#home').click())
    await p.waitForFunction(()=>!history.state?.exam&&!document.querySelector('#notes span'))

@@ -158,7 +158,8 @@ export function bodyViewer(material,update,head){
   if(sx.length()<2){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},'hand',null,null,pass);return false}
   sx.normalize();const sz=new T.Vector3().crossVectors(sx,sy).normalize()
   const sign=right?-1:1,a=new T.Vector3(263*sign,-411,17),b=new T.Vector3(305*sign,-544,80)
-  const ly=b.clone().sub(a).normalize(),lx=new T.Vector3(sign,0,0)
+  // The little finger of the hanging arm lies nearer to the body than the index finger.
+  const ly=b.clone().sub(a).normalize(),lx=new T.Vector3(-sign,0,0)
   lx.addScaledVector(ly,-lx.dot(ly)).normalize()
   const lz=new T.Vector3().crossVectors(lx,ly).normalize()
   const scale=.55*point(hand[9]).setZ(0).distanceTo(wrist)/94+.45*index.distanceTo(pinky)/68

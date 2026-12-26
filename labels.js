@@ -338,6 +338,8 @@ export function annotate(r,ar,net,cam,root,joints){
  const narrow=cam.right<620,pitch=narrow?21:26,open=!document.querySelector('#controls').hidden
  const area={rear:document.body.classList.contains('rear'),top:narrow?72:80,bottom:cam.top-(narrow?66:62),right:cam.right-(open&&!narrow?336:0)}
  area.rows=Math.max(3,Math.min(narrow?9:15,Math.floor((area.bottom-area.top)/pitch)))
+ // Of two hands only the one drawn last is looked at, so its wrist is the one to name.
+ if(settings.index===4&&box)joints=joints.filter(([at])=>at.x>box.lo-40&&at.x<box.hi+40)
  for(const s of shown.values())if(s.fixed){const j=joints.filter(j=>j[1]===s.name).sort((a,b)=>a[0].distanceTo(s.fixed)-b[0].distanceTo(s.fixed))[0];if(j)s.fixed=j[0]}
  if(fresh){fresh=false;choose(cam,area,joints)}
  layout(cam,area,pitch,dt)
@@ -414,4 +416,4 @@ function uncross(list,blocks,pitch,side){
 }
 // For tests: names in the last hidden picture, names shown, and how many points of each part
 // lay in front of everything drawn, which means that place() and the shaders disagree.
-window.smartXrayLabels=()=>{const was=check;check={};return {sight:[...sight.values()].map(e=>[e.name,e.rank,e.area]),shown:[...shown.values()].map(s=>({name:s.name,x:s.x,y:s.y,ax:s.ax,ay:s.ay})),wrong:was}}
+globalThis.smartXrayLabels=()=>{const was=check;check={};return {sight:[...sight.values()].map(e=>[e.name,e.rank,e.area]),shown:[...shown.values()].map(s=>({name:s.name,x:s.x,y:s.y,ax:s.ax,ay:s.ay})),wrong:was}}
