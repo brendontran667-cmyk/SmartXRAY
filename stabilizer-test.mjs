@@ -174,6 +174,15 @@ for(const [step,speed] of [[66,1.6],[66,3],[100,2.5]]){
  for(let t=0;t<400;t+=step)h.observe({landmarks:[shape.map(([a,b])=>({x:.55+a,y:.25+b,z:0}))],handednesses:name},t,W,H,two(t))
  assert.equal(h.sample(400).length,0)
 }
+// On a device with 8 detections per second, a calm hand survives five misses in a row.
+{
+ const shape=Array.from({length:21},(_,i)=>({x:.5+(i%4)*.02,y:.6-(i>>2)*.03,z:0})),h=handTracker(),gap=t=>t>=3000&&t<3600
+ for(let t=0;t<5000;t+=20){
+  if(t%120===0)h.observe({landmarks:gap(t)?[]:[shape],handednesses:gap(t)?[]:[[{categoryName:'Left',score:.9}]]},t,W,H)
+  const shown=h.sample(t-160)[0]?.fade
+  if(t>500)assert(shown>.95,'the hand flashes at '+t)
+ }
+}
 // During a quick kick the detector puts both legs on the standing one. The kicked leg
 // fades where it was, and comes back once it is seen again.
 {

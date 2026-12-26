@@ -481,7 +481,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  let shadow=0,busy=false,shownAt=0,latency=0,wobble=0,recent=[],newest=0,spacing=33,behind=2,settled=0
  const MAX_DELAY=170
  budget.settle()
- let wasDeep,waiting=0
+ let wasDeep,waiting=null,eager=true,strain=0,effort=0
  let seen=null,shownPoints=null,cameraFrames=0,cameraMark=0
  const sun=roomLight()
  // What the picture leaves out for the body AI.
@@ -621,7 +621,9 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   // the picture gives way to an AI on the same graphics chip is decided in body3d/share.js.
   if(bodyAI.loading||running?.deep!==wasDeep)budget.settle()
   wasDeep=running?.deep
-  budget.update(fps,running?.deep?0:latency,camera)
+  // Detection without a pause may take the time that drawing needs. The picture comes first.
+  if(!running?.deep&&!bodyAI.loading&&eager){strain=camera>8&&fps<.85*camera?strain+1:0;if(strain>2)eager=false}
+  budget.update(fps,running?.deep?0:effort,camera)
   meter?.facts({density:+density.toFixed(2),rich:net.rich,ease,engine:(running?.pace||'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':'')+(running?.deep||handOnly||!live?'':' · '+bodyAI.idle),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
   const given=live?bodyAI.ease(budget.rich):0
   if(given!==ease){ease=given;budget.settle()}
@@ -629,23 +631,27 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   dress()
   frames=0;mark=performance.now()
  }
- function look(now){
-  busy=true;waiting=0;grab()
+ // An answer that takes 36 ms uses only every second picture of a 33 ms camera and idles for almost half
+ // the time. Slower answers follow better in the even rhythm of starting on a fresh picture.
+ const idles=()=>effort>0&&effort<1.4*spacing
+ // since: when this picture arrived. One that had to wait gives an older answer.
+ function look(now,since=performance.now()){
+  busy=true;waiting=null;grab()
   const started=performance.now()
   detect(now).then(()=>{
-   const took=performance.now()-started
-   if(!latency)latency=took
+   const took=performance.now()-started,age=running?.deep?took:performance.now()-since
+   if(!latency){latency=age;effort=took}
    meter?.detection(now,took,seen)
-   wobble+=(Math.abs(took-latency)-wobble)*.1;latency+=(took-latency)*.1
-  }).catch(fail).finally(()=>{busy=false;if(waiting&&id===session)look(waiting)})
+   wobble+=(Math.abs(age-latency)-wobble)*.1;latency+=(age-latency)*.1;effort+=(took-effort)*.1
+  }).catch(fail).finally(()=>{busy=false;if(waiting&&id===session)look(waiting.now,waiting.at)})
  }
  function liveFrame(now,meta){
   if(id!==session)return
   try{
    if(video.readyState>=2&&video.currentTime!==last){
     last=video.currentTime
-    // The body AI goes on with this picture as soon as it is free, instead of idling until the next one.
-    if(busy)waiting=running?.deep?now:0
+    // Go on with this picture as soon as the detector is free, instead of idling until the next one.
+    if(busy)waiting=running?.deep||eager&&idles()?{now,at:performance.now()}:null
     else look(now)
     cameraFrames=meta?.presentedFrames||0
     const shot=delayed(now),begun=performance.now()
