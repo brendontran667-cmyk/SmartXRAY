@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import fs from 'node:fs'
 import {forearmAngle,forearmNet} from './forearm.js'
-import {forearmPose} from './full.js'
+import {forearmPose,handJointFrames} from './full.js'
+import bones from './bones.js'
 import {handTracker} from './stabilizer.js'
 const deg=a=>a*180/Math.PI
 // A hand of 188 pixels pointing up, with an arm of 60 mm that leaves the wrist at an angle.
@@ -52,6 +53,17 @@ const deg=a=>a*180/Math.PI
  const seen=feed(600,2400,.8,null)
  assert(Math.abs(seen.x-.6)<.02&&Math.abs(seen.y-.9)<.02,'then an elbow in sight')
  assert.equal(feed(2400,4000,.1,null),null)
+}
+// Metacarpals begin at the wrist bones, wherever the detector puts the base of the thumb.
+{
+ const points=Array.from({length:21},(_,i)=>new T.Vector3(i?(i-1>>2)*20-40:0,i?90+(i-1)%4*25:0,0)),carpus=new T.Matrix4().makeTranslation(3,4,5)
+ const rest={joints:bones.map((_,i)=>({A:new T.Vector3(i,20,0)}))}
+ for(const shift of [0,30]){
+  points[1].x=-40-shift
+  const frames=handJointFrames(T,bones,{points},rest,carpus)
+  bones.forEach(([end],i)=>{if(end%4===1&&end>1||end===2)assert(frames[i].A.distanceTo(new T.Vector3(i+3,24,5))<1e-9,'a metacarpal left the wrist')})
+  assert(frames[bones.findIndex(b=>b[0]===2)].B.equals(points[2]),'the thumb still ends at its joint')
+ }
 }
 // The network follows the forearm of a simple drawing.
 {
