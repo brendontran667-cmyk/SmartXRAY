@@ -178,7 +178,7 @@ export function handTracker(limit=2){
  const create=()=>{
   const filter=stabilizer(21,{margin:.3,patience:260,fade:200,fast:30,slow:90,whole:true})
   // Continue the last movement briefly, so crossing hands keep their identity.
-  const slot={filter,joint:stabilizer(1,{margin:3,patience:260,fade:200}),guess:null,memory:{},palm:null,vx:0,vy:0,seen:-Infinity,fed:-Infinity,votes:0,side:null,shape:null,arm:null,odd:false}
+  const slot={filter,joint:stabilizer(1,{margin:3,patience:260,misses:5,fade:200}),guess:null,memory:{},palm:null,vx:0,vy:0,seen:-Infinity,fed:-Infinity,votes:0,side:null,shape:null,arm:null,odd:false}
   slot.at=time=>{
    if(slot.arm&&slot.arm.time>slot.seen)return carried(slot)[9]
    const t=Math.min(200,time-slot.seen);return {x:slot.palm.x+slot.vx*t,y:slot.palm.y+slot.vy*t}
