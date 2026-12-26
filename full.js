@@ -371,6 +371,8 @@ function articulate(mesh,root,points,base,dt){
  export const DRIVES=32
  // Place in the palette of the kneecap or the radius.
  const EXTRA=3
+ // Upper bone and trunk (or shoulder blade) for a muscle that pulls in a straight line, see rope in living-data.mjs.
+ const STRAIGHT=17
  const REST_DRIVE=new Float32Array(4*DRIVES).map((_,i)=>i%4?0:1)
  // Steps for one vertex. skinned in this file does the same in JavaScript for the labels, so change both.
  //  1. pull: the belly of a muscle thickens and slides along its own course (flexA, flexB, drive).
@@ -661,6 +663,8 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
     blade=bladeTurn(segments[0].next.angleTo(new V(0,-1,0).transformDirection(base)),right)
     matrices[19].multiply(aboutShoulder(blade,right))
    }
+   // The same two bones again for what is stretched straight between them: bends leaves these places alone.
+   matrices[STRAIGHT].copy(matrices[0]);matrices[STRAIGHT+1].copy(matrices[19])
    const bend=segments[0]&&segments[1]?segments[0].next.angleTo(segments[1].next):0
    const extra=!moves?new M():arm?radiusTurn(turn,right):patellaTurn(bend,right)
    matrices[EXTRA].copy(matrices[1]).multiply(extra)
@@ -863,7 +867,7 @@ export function wholeBody(head,torso,material,update,warp){
    m.material=m.material.clone()
    if(!m.geometry.attributes.fibre)grain(T,m.geometry,[7,15,16,17].includes(i))
    const key=i===0?'sternum':i===8?'girdle':i===9&&/ L\d|L1$/.test(source.name)?'lumbar':[9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
-   add(m,key,key==='girdle'?side:'',lod(m.geometry),/scapula/i.test(source.name))
+   add(m,key,key==='girdle'?side:'',lod(m.geometry),/^Scapula/.test(source.userData.source))
    m.name=source.name;m.userData.source=source.userData.source
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
   }

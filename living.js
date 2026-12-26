@@ -155,12 +155,14 @@ export function loads(arm,{dirs,down},stance){
 }
 // Strength of an adult at each joint in Nm, flexor side and extensor side, rounded from dynamometer studies.
 const STRONG={e:[70,45],f:[80,80],a:[70,70],h:[130,200],o:[110,110],k:[110,210],d:[40,150],w:[14,9],p:[9,9],c:[12,8]}
+// Moment arm of the main muscles of each joint. One with less leverage takes a smaller part.
+const MAIN={e:26,f:30,a:27,h:42,o:42,k:40,d:36,w:12,p:8,c:9}
 export function effort(arms,load,speed){
  let sum=0
  for(const [joint,arm] of Object.entries(arms)){
   const [flex,extend]=STRONG[joint],sign=Math.sign(arm),need=sign*(load[joint]||0)/(sign>0?flex:extend)
   // Moving takes more than holding: the side that shortens works, the other brakes a little.
-  sum=Math.max(sum,need+.022*Math.max(0,sign*(speed[joint]||0)))
+  sum=Math.max(sum,(need+.022*Math.max(0,sign*(speed[joint]||0)))*Math.min(1,Math.abs(arm)/MAIN[joint])**2)
  }
  return clamp(sum-.015,0,1)
 }

@@ -124,11 +124,23 @@ const twist=p=>{
 }
 const inFore=words('foreM')
 // Trapezius, serratus and rhomboids run from the trunk to the shoulder blade and are carried along by it.
-const blade=cloud(readTrunk())
+const scapula=readTrunk(),blade=cloud(scapula)
+// Serratus passes under the blade and holds it by its inner border only: every 6 mm of height the point
+// nearest to the spine.
+const border=cloud([...scapula.filter(p=>p[1]<125).reduce((m,p)=>{const k=Math.floor(p[1]/6);if(!(m.get(k)?.[0]<p[0]))m.set(k,p);return m},new Map()).values()])
+const carried=(label,q)=>{const [d]=/^Serratus/.test(label)?border(q,110):blade(q,60);return /^Serratus/.test(label)?1-smooth(4,100,d):1-smooth(4,48,d)}
+// Teres major runs free from the lower corner of the blade to the humerus, like a rope. BLADE and ARM are
+// the places in the palette for a straight course, see full.js.
+const BLADE=18,ARM=17
+function rope({xyz}){
+ const c=mean(xyz),axis=longest(xyz),at=xyz.map(p=>V.dot(V.sub(p,c),axis)),lo=Math.min(...at),hi=Math.max(...at)
+ const up=axis[0]>0
+ return {slots:[BLADE,ARM],share:put(Uint8Array.from(at,x=>{const s=(x-lo)/(hi-lo);return Math.round(255*smooth(.04,.96,up?s:1-s))}))}
+}
 for(const p of parts){
  const key=p.set.split('.')[0],info={set:p.set,index:p.index,n:p.xyz.length}
- if(words('armM foreM thighM legM glute pecs lat cuff hipM').includes(key))Object.assign(info,muscle(p))
- else if(words('trap scap').includes(key))info.grip=put(Uint8Array.from(p.xyz,q=>Math.round(255*(1-smooth(4,48,blade(q,60)[0]===60?99:blade(q,60)[0])))))
+ if(words('armM foreM thighM legM glute pecs lat cuff hipM').includes(key))Object.assign(info,muscle(p),/^Teres major/.test(p.label)?rope(p):null)
+ else if(words('trap scap').includes(key))info.grip=put(Uint8Array.from(p.xyz,q=>Math.round(255*carried(p.label,q))))
  else{const h=hold(p);if(!h)continue;Object.assign(info,h)}
  if(inFore.includes(key))info.twist=put(Uint8Array.from(p.xyz,q=>Math.round(127*(1-twist(q)))))
  if(key==='thighM'){

@@ -127,7 +127,8 @@ export function torsoWarp(){
   // The shoulder blade turns with a raised arm. The collarbone and the muscles follow towards it.
   const hold=girdle==='blade'?1:girdle==='shoulder'?smooth(50,145,far):girdle==='ridge'?grip:0
   if(hold){const from=p.clone().sub(new Vector3(x>0?PIVOT.shoulder[0]:-PIVOT.shoulder[0],PIVOT.shoulder[1],PIVOT.shoulder[2]));d.addScaledVector(from.clone().applyMatrix3(x>0?bladeL:bladeR).sub(from),hold)}
-  if(girdle==='blade')girdle='shoulder'
+  // The blade is one bone: a broader shoulder carries it outwards instead of stretching it.
+  if(girdle==='blade'){d.x+=Math.sign(x)*out-(y-113)*k.y;d.y+=lift.w;return p.add(d)}
   if(girdle==='shoulder'||girdle==='pelvis'){
    d.x-=(y-(girdle==='pelvis'?-410:113))*k.y
    if(girdle==='shoulder'){d.x+=x*out/172;d.y+=lift.w*smooth(12,125,far)}
@@ -135,8 +136,9 @@ export function torsoWarp(){
   }
   if(girdle==='ridge'){
    const rise=far<85?mix(lift.x*smooth(42,68,far),lift.y,clamp((far-65)/20,0,1)):mix(mix(lift.y,lift.z,clamp((far-85)/30,0,1)),lift.w,clamp((far-115)/30,0,1))
-   d.y+=rise*smooth(20,110,y)*(1-smooth(190,240,y))
-   d.x+=x*out/172*smooth(80,130,far)
+   // What holds on to the blade goes with it.
+   d.y+=rise*smooth(20,110,y)*(1-smooth(190,240,y))+lift.w*grip*(1-smooth(20,110,y))
+   d.x+=mix(x*out/172*smooth(80,130,far),Math.sign(x)*out,grip)
   }
   d.x+=x*(girth-1)*(girdle==='ridge'?.35:1)*smooth(150,200,y)*(1-smooth(60,130,far))
   const t=clamp((y+410)/523,0,1),u=clamp(y/C1,0,1.1),near=1-smooth(60,150,far)
@@ -174,10 +176,10 @@ export function torsoWarp(){
     vec3 d=p.x*k;d.x-=p.z*k.z;
     ${{blade:'float hold=1.;',shoulder:'float hold=smoothstep(50.,145.,abs(p.x));',ridge:'float hold=grip;'}[part]||''}
     ${['blade','shoulder','ridge'].includes(part)?`vec3 from=p-vec3(p.x>0.?${PIVOT.shoulder[0]}.:-${PIVOT.shoulder[0]}.,${PIVOT.shoulder[1]}.,${PIVOT.shoulder[2]}.);d+=hold*((p.x>0.?bladeL:bladeR)*from-from);`:''}
-    ${girdle==='shoulder'||girdle==='pelvis'?`d.x-=(p.y-${girdle==='pelvis'?'(-410.)':'113.'})*k.y;${girdle==='shoulder'?`d.x+=p.x*(p.x>0.?wide.x:wide.y)/172.;d.y+=(p.x>0.?liftL.w:liftR.w)*smoothstep(12.,125.,abs(p.x));`:''}`:`
+    ${girdle==='shoulder'||girdle==='pelvis'?`d.x-=(p.y-${girdle==='pelvis'?'(-410.)':'113.'})*k.y;${part==='blade'?'d.x+=p.x>0.?wide.x:-wide.y;d.y+=p.x>0.?liftL.w:liftR.w;':girdle==='shoulder'?`d.x+=p.x*(p.x>0.?wide.x:wide.y)/172.;d.y+=(p.x>0.?liftL.w:liftR.w)*smoothstep(12.,125.,abs(p.x));`:''}`:`
     ${girdle==='ridge'?`vec4 up=p.x>0.?liftL:liftR;float far=abs(p.x);
-    d.y+=(far<85.?mix(up.x*smoothstep(42.,68.,far),up.y,clamp((far-65.)/20.,0.,1.)):mix(mix(up.y,up.z,clamp((far-85.)/30.,0.,1.)),up.w,clamp((far-115.)/30.,0.,1.)))*smoothstep(20.,110.,p.y)*(1.-smoothstep(190.,240.,p.y));
-    d.x+=p.x*(p.x>0.?wide.x:wide.y)/172.*smoothstep(80.,130.,far);`:''}
+    d.y+=(far<85.?mix(up.x*smoothstep(42.,68.,far),up.y,clamp((far-65.)/20.,0.,1.)):mix(mix(up.y,up.z,clamp((far-85.)/30.,0.,1.)),up.w,clamp((far-115.)/30.,0.,1.)))*smoothstep(20.,110.,p.y)*(1.-smoothstep(190.,240.,p.y))+up.w*grip*(1.-smoothstep(20.,110.,p.y));
+    d.x+=mix(p.x*(p.x>0.?wide.x:wide.y)/172.*smoothstep(80.,130.,far),p.x>0.?wide.x:-wide.y,grip);`:''}
     d.x+=p.x*(neckGirth-1.)*${girdle==='ridge'?'.35*':''}smoothstep(150.,200.,p.y)*(1.-smoothstep(60.,130.,abs(p.x)));
     float t=clamp((p.y+410.)/523.,0.,1.),u=clamp(p.y/${C1}.,0.,1.1);
     float near=1.-smoothstep(60.,150.,abs(p.x));
