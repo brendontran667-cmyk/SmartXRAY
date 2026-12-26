@@ -5,7 +5,7 @@ import catalog from './catalog.js'
 import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
 import {reanchor,SHOULDER_OUT} from './torso.js'
-import {grain,FINGER} from './surface.js'
+import {grain,FINGER,SHEET,isSheet,outline} from './surface.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -66,8 +66,10 @@ async function limbs(){
   g.setIndex(new T.BufferAttribute(new Uint16Array(read(f*2)),1))
   g.setAttribute('ao',new T.BufferAttribute(new Uint8Array(read(n)),1,true))
   if(!sets.has(name))sets.set(name,[])
-  const parts=sets.get(name)
-  g.computeVertexNormals();grain(T,g,muscular(name.split('.')[0]),new Uint8Array(read(n)),catalog[name][parts.length],parts.length*3%4)
+  const parts=sets.get(name),label=catalog[name][parts.length]
+  g.computeVertexNormals()
+  const key=name.split('.')[0],marks=new Uint8Array(read(n)),sheet=among(ligaments,key)&&isSheet(label)
+  grain(T,g,muscular(key),sheet?outline(g):marks,label,sheet?SHEET:among(ligaments,key)?0:parts.length*3%4)
   parts.push(g)
  }
  return sets
@@ -590,6 +592,7 @@ export function wholeBody(head,torso,material,update,warp){
     // With part of it missing, one looks into the open end.
     m.material.side=shown.every(Boolean)?T.FrontSide:T.DoubleSide
    }
+   if(band)u.parts.value.x=strength(0)
    u.span.value.fromArray(!picked&&views[menu.value]?.[2]||everywhere)
    if(!['core','organs'].includes(key)&&!/đĩa|intervertebral/i.test(m.name))u.ink.value.set(isBone?(x?'#b6e5ff':'#f3e6ce'):isMuscle?'#a9483d':'#ef91a6')
    if(/đĩa/i.test(m.name))u.ink.value.set(x?'#91b4bf':'#b9c6c4')
