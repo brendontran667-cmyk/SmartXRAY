@@ -26,7 +26,7 @@ export function launch(){
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
- <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p></div></div>
+ <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div></div>
  <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
@@ -67,16 +67,24 @@ export function launch(){
  const deep=$('#bodyAI input')
  deep.checked=bodyAI.chosen
  deep.oninput=()=>bodyAI.choose(deep.checked)
- bodyAI.watch(({state,note})=>{
-  $('#bodyAI p').textContent=note||(state==='ready'?'Đang dùng cho xương và cơ, trừ bàn tay.':'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.')
- })
  $('#annotate').oninput=e=>settings.labels=e.target.checked
  $('#adjustments').onclick=e=>{panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',!panel.hidden)}
  let hide
- function tell(text){
+ function tell(text,time=3000){
   $('#saved').textContent=text
-  clearTimeout(hide);hide=setTimeout(()=>$('#saved').textContent='',3000)
+  clearTimeout(hide);hide=setTimeout(()=>$('#saved').textContent='',time)
  }
+ const first=[...$('#first').children]
+ first.forEach((b,i)=>b.onclick=()=>bodyAI.prefer(!!i))
+ let before
+ bodyAI.watch(({state,note,choice,lookFirst})=>{
+  $('#bodyAI p').textContent=note||'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.'
+  $('#first').hidden=!choice
+  first.forEach((b,i)=>{b.classList.toggle('selected',!!i===lookFirst);b.setAttribute('aria-pressed',!!i===lookFirst)})
+  // The panel may be closed while the AI stops by itself.
+  if(before==='ready'&&state==='failed')tell(note,9000)
+  before=state
+ })
  $('#shoot').onclick=async()=>{
   const button=$('#shoot'),id=epoch
   button.disabled=true

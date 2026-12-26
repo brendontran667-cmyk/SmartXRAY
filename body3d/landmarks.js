@@ -1,9 +1,10 @@
 // Turns the 70 body points of InstantHMR into the 33 landmarks the app fits its bones to, and
+// two more, the small toes: a foot seen from above cannot be told from one seen from the side without them. Also
 // checks them against the 17 joints of the app's own detector.
 const COCO=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28]
 // Landmark: body point. Mouth corners have no counterpart.
 const POINTS={0:0,1:1,2:1,3:1,4:2,5:2,6:2,7:3,8:4,11:5,12:6,13:7,14:8,15:62,16:41,17:61,18:40,19:49,20:28,21:44,22:23,
- 23:9,24:10,25:11,26:12,27:13,28:14,29:17,30:20,31:15,32:18}
+ 23:9,24:10,25:11,26:12,27:13,28:14,29:17,30:20,31:15,32:18,33:16,34:19}
 // The hip joints of the body model are 157 mm apart on a trunk of 563 mm (with the shoulders raised as
 // below), those of the anatomy atlas 196 mm on 523 mm. Closer together they stick out of the pelvis.
 const HIPS=196/523*563/157
@@ -17,7 +18,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 // picture widths and zero at the hips. scale is the length of a metre at the hips, in widths.
 export function landmarks({flat,deep,focal,w,h}){
  const hip=(deep[9*3+2]+deep[10*3+2])/2,scale=focal/hip/w
- const lm=Array.from({length:33},()=>({x:0,y:0,z:0,visibility:0}))
+ const lm=Array.from({length:35},()=>({x:0,y:0,z:0,visibility:0}))
  for(const [i,j] of Object.entries(POINTS))lm[i]={x:flat[2*j]/w,y:flat[2*j+1]/h,z:(deep[3*j+2]-hip)*scale}
  const [a,b,l,r]=[11,12,23,24].map(i=>lm[i])
  for(const k of ['x','y','z']){
