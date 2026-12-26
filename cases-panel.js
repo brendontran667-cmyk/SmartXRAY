@@ -20,12 +20,30 @@ export const casesPanel=`<style>
  .case .answers .right{background:#1f8a5b;border-color:#7be8bf}.case .answers .wrong{background:#8c2f38;border-color:#ff9a9a}
  .case .more{padding:0;color:#8be6f4;text-decoration:underline}.case .small{font-size:12px;opacity:.75;margin-top:14px}.case a{color:#8be6f4}
  </style>
- <input type="search" id="caseFind" placeholder="Tìm: rủ, gối, C6, gãy…" aria-label="Tìm tình huống">
+ <input type="search" id="caseFind" aria-label="Tìm tình huống">
  <button id="mystery">Ca bí ẩn: đoán chẩn đoán</button>
  <div id="caseGroups">${groups.map(([id,name])=>{const list=cases.filter(c=>c.group===id);return `<details class="cases" data-group="${id}"><summary>${name} <i>${list.length}</i></summary>${list.map(c=>`<button data-case="${c.id}">${c.title}${c.aka?`<i>${c.aka}</i>`:''}</button>`).join('')}</details>`}).join('')}</div>
- <p class="cases" id="caseNone" hidden>Không có tình huống nào khớp.</p>`
+ <p class="cases" id="caseNone" hidden>Vùng này không có tình huống nào khớp.</p>`
 
 let running=null
+// A scenario belongs to the region that shows its effect and to the one with the injury.
+const belongs=(c,i=settings.index)=>c.region===i||c.at===i
+// The list holds only the scenarios of the region in view, narrowed by the search. Called when the region changes.
+let index=[]
+export function listCases(){
+ const wanted=fold($('#caseFind').value.trim()).split(/\s+/).filter(Boolean)
+ const found=new Set(index.filter(([c,t])=>belongs(c)&&wanted.every(w=>t.includes(w))).map(([c])=>c.id))
+ for(const d of document.querySelectorAll('#caseGroups details')){
+  let n=0
+  for(const b of d.querySelectorAll('button')){b.hidden=!found.has(b.dataset.case);if(!b.hidden)n++}
+  d.hidden=!n;d.open=true;d.querySelector('i').textContent=n
+ }
+ $('#caseNone').hidden=found.size>0
+}
+export function casesOf(i){
+ $('#caseFind').value='';$('#caseFind').placeholder='Tìm trong vùng '+regionName(i)
+ listCases()
+}
 export const words=c=>fold([c.title,c.aka,c.story,c.numb,...c.signs,...c.test,...[...c.hurt,...c.weak].map(vi)].join(' '))
 export const vi=n=>named(n)?.[0]||n
 // Which structures to light and how, for focus.js.
@@ -35,21 +53,12 @@ export function focusOf(c,side){
  return list
 }
 export function wireCases(){
- const index=cases.map(c=>[c.id,words(c)])
+ index=cases.map(c=>[c,words(c)])
  for(const b of document.querySelectorAll('[data-case]'))b.onclick=()=>start(byId.get(b.dataset.case))
- $('#caseFind').oninput=e=>{
-  e.stopPropagation()
-  const wanted=fold(e.target.value.trim()).split(/\s+/).filter(Boolean),found=new Set(index.filter(([,t])=>wanted.every(w=>t.includes(w))).map(i=>i[0]))
-  for(const d of document.querySelectorAll('#caseGroups details')){
-   let n=0
-   for(const b of d.querySelectorAll('button')){b.hidden=!found.has(b.dataset.case);if(!b.hidden)n++}
-   d.hidden=!n;d.open=!!wanted.length;d.querySelector('i').textContent=n
-  }
-  $('#caseNone').hidden=found.size>0
- }
+ $('#caseFind').oninput=e=>{e.stopPropagation();listCases()}
  $('#mystery').onclick=()=>{
-  // Best where the camera already looks; no scenario twice in a row.
-  const here=cases.filter(c=>c.region===settings.index&&c!==running?.c),pool=here.length>1?here:cases
+  // Only from the region in view; no scenario twice in a row.
+  const pool=cases.filter(c=>belongs(c)&&c!==running?.c)
   start(pool[Math.floor(Math.random()*pool.length)],true)
  }
  // A tap on the model shows the card of that structure in the same place. Afterwards the scenario returns.
@@ -62,11 +71,15 @@ export function wireCases(){
 function start(c,secret=false){
  const layers=running?.layers||settings.enabled.map((on,i)=>on?i:-1).filter(i=>i>=0)
  running={c,secret,side:'',layers,order:shuffle(c.ask.slice(1,5))}
- if(secret)running.guess=shuffle([c,...shuffle(cases.filter(o=>o!==c&&o.region===c.region&&o.group===c.group).concat(shuffle(cases.filter(o=>o!==c&&(o.region===c.region)!==(o.group===c.group))))).slice(0,3)])
+ if(secret){
+  // The other answers come from the same region too, those of the same kind first.
+  const others=shuffle(cases.filter(o=>o!==c&&belongs(o)))
+  running.guess=shuffle([c,...others.filter(o=>o.group===c.group),...others.filter(o=>o.group!==c.group)].slice(0,4))
+ }
  // Only bones as a base: focus.js brings in what the scenario is about, and flesh would hide it.
  setLayers([0])
  closeTool()
- if(settings.index!==c.region)openRegion(c.region)
+ if(!belongs(c))openRegion(c.region)
  show()
 }
 function shuffle(list){

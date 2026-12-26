@@ -247,7 +247,7 @@ Kiểm tra: `node knowledge-test.mjs`, `node movement-test.mjs`, `node cards-tes
 
 ## Tình huống lâm sàng
 
-Công cụ Tình huống có 79 ca giả định cho sinh viên và giảng viên: thần kinh 22, đám rối và rễ thần kinh 8, dây chằng và sụn 11, gân và cơ 11, gãy xương và trật khớp 23, mạch máu và chèn ép khoang 4. Mở một ca thì ứng dụng chuyển tới vùng liên quan, tô đỏ cấu trúc bị tổn thương, tô xám các cơ mất chức năng, đặt vòng đỏ ở chỗ tổn thương và vẽ đường gãy nếu là gãy xương. Thẻ của ca ghi diễn biến, động tác làm thử trước camera, dấu hiệu, cách khám, một câu hỏi và bài đọc thêm. "Ca bí ẩn" chỉ cho biết triệu chứng, người học chọn một trong bốn chẩn đoán rồi mới thấy mô hình.
+Công cụ Tình huống có 79 ca giả định cho sinh viên và giảng viên: thần kinh 22, đám rối và rễ thần kinh 8, dây chằng và sụn 11, gân và cơ 11, gãy xương và trật khớp 23, mạch máu và chèn ép khoang 4. Danh sách, ô tìm và "Ca bí ẩn" chỉ dùng các ca của vùng đang xem: vùng có chỗ tổn thương (`at`) hoặc vùng thấy ảnh hưởng (`region`). Mở một ca thì ứng dụng tô đỏ cấu trúc bị tổn thương, tô xám các cơ mất chức năng, đặt vòng đỏ ở chỗ tổn thương và vẽ đường gãy nếu là gãy xương. Thẻ của ca ghi diễn biến, động tác làm thử trước camera, dấu hiệu, cách khám, một câu hỏi và bài đọc thêm. "Ca bí ẩn" chỉ cho biết triệu chứng, người học chọn một trong tối đa bốn chẩn đoán rồi mới thấy mô hình.
 
 - cases.js: dữ liệu của mọi ca, thêm ca mới ở đây. Đầu tệp giải thích từng trường. Tên cấu trúc là tên trong atlas, tọa độ là mm của bên trái.
 - cases-panel.js: danh sách và thẻ. wound.js: vòng đỏ bám theo mô hình. Màu và đường gãy: focus.js và surface.js.

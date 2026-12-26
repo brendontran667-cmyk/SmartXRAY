@@ -1,6 +1,7 @@
 // Clinical scenarios on the page: the list, search, a running scenario, questions and the unknown case. No model is needed.
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
 ;(async()=>{
+ const {cases}=await import('./cases.js')
  const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
  try{
   for(const viewport of [{width:1280,height:760},{width:390,height:760},{width:320,height:568}]){
@@ -16,14 +17,17 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    const total=await p.locator('[data-case]').count()
    assert(total>=70,'Only '+total+' scenarios')
    const wide=()=>p.evaluate(()=>['#controls','#card'].filter(s=>{const e=document.querySelector(s);return e.scrollWidth>e.clientWidth}))
-   await p.click('[data-group=nerve] summary');await picture('list')
+   await picture('list')
+   const visible=()=>p.locator('[data-case]:visible').evaluateAll(l=>l.map(b=>b.dataset.case).sort())
+   const related=i=>cases.filter(c=>c.region===i||c.at===i).map(c=>c.id).sort()
+   assert.deepEqual(await visible(),related(3))
    assert.deepEqual(await wide(),[])
    // Vietnamese is found with and without its accents.
-   for(const [text,id] of [['ban tay ru','liet-quay'],['xương thuyền','thuyen'],['acl',null],['mác chung','mac-chung']]){
+   for(const [text,id] of [['ban tay ru','liet-quay'],['gãy','galeazzi'],['xương thuyền',null],['mác chung',null]]){
     await p.fill('#caseFind',text)
     const shown=await p.locator('[data-case]:visible').evaluateAll(l=>l.map(b=>b.dataset.case))
     if(id)assert(shown.includes(id)&&shown.length<30,text+' finds '+shown)
-    else assert(!shown.length&&await p.isVisible('#caseNone'))
+    else assert(!shown.length,text+' finds '+shown);if(!id)assert(await p.isVisible('#caseNone'))
    }
    await p.fill('#caseFind','tối thứ bảy')
    await p.click('[data-case=liet-quay]')
@@ -55,6 +59,24 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
     assert.deepEqual(await wide(),[],id)
    }
    await p.click('#home');assert(!await p.isVisible('#card'))
+   // Every region lists its own scenarios only, opens them without leaving, and asks only about them.
+   for(let i=0;i<13;i++){
+    await p.click(`#cards [data-i="${i}"]`)
+    const name=await where()
+    await tool();assert.deepEqual(await visible(),related(i),name)
+    for(const id of related(i)){
+     await p.evaluate(id=>document.querySelector(`[data-case="${id}"]`).click(),id)
+     assert.equal(await where(),name,id)
+    }
+    const titles=cases.filter(c=>c.region===i||c.at===i).map(c=>c.title)
+    for(let k=0;k<4;k++){
+     await p.evaluate(()=>document.querySelector('#mystery').click())
+     const asked=await p.locator('.answers button').allTextContents()
+     assert.equal(asked.length,Math.min(4,titles.length));assert(asked.every(t=>titles.includes(t)),name+': '+asked)
+     assert.equal(await where(),name)
+    }
+    await p.click('#home')
+   }
    assert.deepEqual(errors,[])
    await p.close()
   }
