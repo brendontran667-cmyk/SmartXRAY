@@ -30,6 +30,8 @@ export function load(){
 export const bodyAI={
  watch(f){listener=f;f({state,note})},
  get chosen(){return wanted()},
+ // Why the other detectors are in charge, for the measuring panel.
+ get idle(){return state==='failed'?(note||'AI 3D dừng'):state==='loading'?'AI 3D đang tải':state==='ready'?'AI 3D tạm nghỉ':'AI 3D tắt'},
  choose(on){
   try{on?localStorage.setItem(KEY,'1'):localStorage.removeItem(KEY)}catch{}
   end('off')

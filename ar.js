@@ -1,3 +1,4 @@
+import {frameShown} from './snapshot.js'
 import {stabilizer,handTracker,inFrame} from './stabilizer.js'
 import {response} from './motion.js'
 import {scanner} from './scan.js'
@@ -7,6 +8,7 @@ import {measuring} from './measure.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,adaptive,smoothHands} from './tracking.js'
 import {handSkeleton,skeleton} from './skeleton.js'
+import {bodyAI} from './body3d/source.js'
 import {rig,trace} from './expression.js'
 import bones from './bones.js'
 
@@ -602,7 +604,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   const camera=cameraFrames&&cameraMark?(cameraFrames-cameraMark)*1000/elapsed:0
   cameraMark=cameraFrames
   budget.update(fps,latency,camera)
-  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.deep?'AI 3D · ':'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':''),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
+  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.deep?'AI 3D · ':'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':'')+(running?.deep||handOnly||!live?'':' · '+bodyAI.idle),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
   if(budget.density!==density)pendingRatio=budget.density
   net.rich=budget.rich
   frames=0;mark=performance.now()
@@ -624,7 +626,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
     }
     cameraFrames=meta?.presentedFrames||0
     const shot=delayed(now),begun=performance.now()
-    present(shot);adapt()
+    present(shot);frameShown((body.full?Math.min:Math.max)(canvas.clientWidth/shot.w,canvas.clientHeight/shot.h));adapt()
     meter?.picture(now,shot.time,cameraFrames,behind,performance.now()-begun,shownPoints)
    }
    schedule()

@@ -1,4 +1,5 @@
 import {bodyAI} from './body3d/source.js'
+import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
 const regions=[
  ['Vai',19,'arm core'],['Cánh tay',16,'arm'],['Khuỷu tay',18,'arm fore'],['Cẳng tay',17,'fore'],['Bàn tay và cổ tay',13,'hand'],
@@ -16,6 +17,7 @@ export function launch(){
  <div id="welcome"><div class="intro"><small>Chào mừng đến với</small><h1>Khoa Ngoại Chấn Thương</h1></div>
  <div id="cards">${regions.map(([name],i)=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${name}${arrow}</span></button>`).join('')}</div></div>
  <div id="actions"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button>
+ <button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
  <button id="adjustments" aria-label="Điều khiển" aria-expanded="true">${icon('M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z')}</button></div>
  <div id="controls"><div id="looks"><button>X-ray</button><button class="selected">Chân thật</button></div>
@@ -24,7 +26,7 @@ export function launch(){
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
  <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p></div></div>
- <div id="trackState" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
+ <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
  const shown=[...panel.querySelectorAll('.layer')],rows=layers.map((_,i)=>shown[order.indexOf(i)])
@@ -69,8 +71,27 @@ export function launch(){
  })
  $('#annotate').oninput=e=>settings.labels=e.target.checked
  $('#adjustments').onclick=e=>{panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',!panel.hidden)}
+ let hide
+ function tell(text){
+  $('#saved').textContent=text
+  clearTimeout(hide);hide=setTimeout(()=>$('#saved').textContent='',3000)
+ }
+ $('#shoot').onclick=async()=>{
+  const button=$('#shoot'),id=epoch
+  button.disabled=true
+  try{
+   const result=await takeSnapshot(regions[settings.index][0],()=>{
+    $('#flash').hidden=false;setTimeout(()=>$('#flash').hidden=true,260)
+   })
+   if(id!==epoch)return
+   if(result==='saved')tell('Đã lưu ảnh vào thiết bị')
+   else if(result==='empty')tell('Chưa có hình để chụp. Hãy thử lại khi camera đang chạy.')
+  }catch(e){console.error(e);if(id===epoch)tell('Không lưu được ảnh. Hãy thử lại.')}
+  finally{button.disabled=false}
+ }
  function close(){
   epoch++
+  cancelSnapshot();tell('')
   pending?.then(s=>s.getTracks().forEach(t=>t.stop())).catch(()=>{})
   pending=null
   window.endTrauma?.()
@@ -159,7 +180,7 @@ const parts={0:[['Xương đòn',80,150,0],['Xương bả vai',100,40,-95]],5:[[
 export function frameUI(points,hands,cam,root,trunks={}){
  const i=settings.index,notes=$('#notes'),canvas=$('#model')
  if(i<0||!notes)return
- const masks=[],items=[],unit=root?.elements?Math.max(Math.hypot(...root.elements.slice(0,3)),Math.hypot(...root.elements.slice(4,7))):0
+ const masks=[],circles=[],items=[],unit=root?.elements?Math.max(Math.hypot(...root.elements.slice(0,3)),Math.hypot(...root.elements.slice(4,7))):0
  let shown=0,held=true
  // The more reliable side decides the status; each side fades on its own.
  function use(...joints){
@@ -199,10 +220,12 @@ export function frameUI(points,hands,cam,root,trunks={}){
  }
  function mask(a,b,r,f,least=0){
   const radius=Math.max(16,least,a.distanceTo(b)*r)
+  circles.push({x:a.x,y:cam.top-a.y,radius,fade:f})
   masks.push(`radial-gradient(circle ${radius}px at ${a.x}px ${cam.top-a.y}px,rgba(0,0,0,${f.toFixed(3)}) 78%,transparent)`)
  }
  const flat=i===10||anchors[i]?.[2]?0:shown
  canvas.style.maskImage=masks.join(',')||(flat>=1?'none':`linear-gradient(rgba(0,0,0,${flat.toFixed(3)}),rgba(0,0,0,${flat.toFixed(3)}))`)
+ cover.circles=circles;cover.alpha=Math.min(1,flat)
  notes.style.opacity=shown
  report(!shown&&held?'searching':held?'recovering':'tracking',hands?.length)
  while(notes.children.length>items.length)notes.lastChild.remove()

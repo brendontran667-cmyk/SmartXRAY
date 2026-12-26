@@ -193,6 +193,11 @@ Khi hai hông nằm trong khung hình, cột sống đi theo đường nối gi�
 Khớp vai do bộ nhận diện trả về thường thấp hơn vai thật. docs/outline.js đọc mép trên của cơ thể và mép ngoài của vai từ mặt nạ người. sizing.js đổi chúng thành độ nâng tại bốn vị trí từ cổ ra mỏm cùng vai và bề rộng của từng vai, rồi torso.js nâng xương đòn, xương bả vai và cơ thang theo. Số đo chỉ được học khi người dùng quay mặt về camera và được giữ lại khi xoay ngang. Tóc dài, cổ áo hoặc áo rộng có thể làm số đo sai.
 
 Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu bám vào xương cánh tay quay theo tay. upright trong sizing.js loại bỏ kết quả có vai thấp hơn hông hoặc đầu thấp hơn vai, giữ tư thế đúng gần nhất tối đa 0,7 giây rồi ẩn mô hình. Các vùng chân không áp dụng điều kiện này. Kiểm tra bằng node outline-test.mjs.
+
+## Chụp ảnh
+
+Nút máy ảnh ở góc trên bên phải lưu hình camera cùng mô hình và chú thích, không kèm các nút. snapshot.js ghép ảnh ngay trong khung hình vừa vẽ, vì sau đó trình duyệt xóa vùng vẽ WebGL. frameUI trong trauma.js ghi lại phần mô hình bị che vào cover để ảnh lưu giống trên màn hình; khi đổi cách che bằng CSS thì phải đổi cả cover. Máy tính và Android tải ảnh JPEG về máy. iPhone và iPad mở bảng chia sẻ để chọn Lưu hình ảnh. Ảnh không được gửi đi đâu. Kiểm tra bằng node snapshot-test.cjs.
+
 ## Đồ họa chân thật
 
 surface.js tạo bề mặt xương, cơ, gân, mạch máu và thần kinh bằng công thức, không dùng ảnh chụp hay mô hình bên ngoài. Vị trí gân và sụn khớp lấy từ dữ liệu nguồn, còn vân thớ cơ là ước tính từ hình dạng (xem phần Cơ, gân và sụn khớp). Ánh sáng dùng mô hình GGX, ánh sáng tán xạ trong mô mềm và bóng ở khe hẹp có màu.
