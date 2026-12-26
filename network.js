@@ -3,6 +3,7 @@ import {structures} from './labels.js'
 import {fold,indexName} from './lookup.js'
 import {applyHandDeformation,sideFade} from './full.js'
 import {cord,light as illuminate} from './surface.js'
+import {shaped} from './shape.js'
 import {contact} from './post.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -73,6 +74,7 @@ async function load(area,surfaceVolume){
   if(i<4)structures(mesh,names.map(n=>n.name),names.map(n=>n.points),i+2)
  }
  scene.matrixAutoUpdate=false
+ if(area==='full')shaped(scene)
  return scene
 }
 export function networks(body,update,surfaceVolume){

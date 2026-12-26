@@ -5,6 +5,7 @@ import {settings,HAND,WRIST,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
 import {named} from './names.js'
 import marks from './landmarks.js'
 import {cover} from './snapshot.js'
+import {placed,apart} from './shape.js'
 import * as T from 'three'
 const V=T.Vector3
 // Line colour by layer, in the order of the layers in trauma.js. The last one is for joints.
@@ -64,12 +65,19 @@ function sample(t){
  const right=/\.r$/.test(t.source),normal=t.mesh.geometry.attributes.normal
  t.marks=(marks[t.source.replace(/\.r$/,'.l')]||[]).map(([name,rank,x,y,z,hole])=>{
   const at=new V(right?-x:x,y,z),out=new V()
+  // The landmarks are points of the male atlas.
+  if(!apart(t.key))placed(at)
   // Which way the bone faces there: flat bones are so thin that depth cannot tell their two sides apart.
   for(let i=t.first;i<t.first+t.count;i++)if((p.getX(i)-at.x)**2+(p.getY(i)-at.y)**2+(p.getZ(i)-at.z)**2<9)out.add(b.fromBufferAttribute(normal,i))
   return {name,rank,at,hole,off:out.length()>1e-3?at.clone().addScaledVector(out.normalize(),3):null}
  })
 }
 const KNEECAP=-805
+// After a change between the male and the female shape every point is looked up again.
+export function resample(){
+ for(const t of things)if(t)t.samples=null
+ clearLabels()
+}
 
 // ---- The hidden picture: number of the structure and its depth, for every spot.
 const mode={value:0},covers=new WeakMap()

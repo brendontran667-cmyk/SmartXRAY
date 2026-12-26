@@ -1,5 +1,6 @@
 import {adaptive} from './tracking.js'
 import {outline} from './outline.js'
+import {bodySex} from './sex.js'
 import {bodySource} from './body3d/source.js'
 // Joins the two body detectors. MoveNet places the joints. MediaPipe adds what MoveNet does
 // not know: depth, hands, feet and the person mask, as long as it sees the same body.
@@ -100,16 +101,18 @@ export function fusion(){
   }
  }
 }
-function second(){
+function second(look){
  let worker,ready=false,failed=false,finish=null
  const times=[]
- try{worker=new Worker('./movenet/worker.js?v=1')}catch{return null}
+ try{worker=new Worker('./movenet/worker.js?v=2')}catch{return null}
  const fail=()=>{failed=true;finish?.(null);worker.terminate()}
  worker.onerror=fail
  worker.onmessage=({data})=>{
   if(data.error)return fail()
   if(data.ready){ready=true;return}
+  if(data.male!==undefined){if(data.broken)bodySex.fail();else bodySex.hear(data.male,performance.now());return}
   if(!data.points)return fail()
+  if(look)bodySex.person(data.points.filter(p=>p.score>.4).length>3,performance.now())
   finish?.(data);finish=null
   if(times.push(data.ms)>9)times.shift()
  }
@@ -122,12 +125,12 @@ function second(){
   async run(frame){
    if(!ready||failed||finish)return null
    const image=await createImageBitmap(frame)
-   return new Promise(resolve=>{finish=resolve;worker.postMessage({image},[image])})
+   return new Promise(resolve=>{finish=resolve;worker.postMessage({image,look:!!look&&bodySex.due(performance.now())},[image])})
   }
  }
 }
 export async function skeleton(video,gl){
- const main=await adaptive('pose',video,gl),helper=second(),merge=fusion(),body=helper&&bodySource()
+ const main=await adaptive('pose',video,gl),helper=second(true),merge=fusion(),body=helper&&bodySource()
  // With the body AI in charge the others no longer hold up a picture. Every CHECK ms MoveNet confirms
  // the body, and every MASK ms MediaPipe adds the outline of the person.
  const CHECK=160,MASK=500
