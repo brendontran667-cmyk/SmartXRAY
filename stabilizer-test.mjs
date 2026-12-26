@@ -147,4 +147,49 @@ for(const [step,speed] of [[66,1.6],[66,3],[100,2.5]]){
   if(t>300)assert(Math.hypot(shown.x-true_.x,shown.y-true_.y)<.07,'arm left behind at '+t)
  }
 }
+// A swung hand is a blur to the hand detector. Its bones go with the wrist that the body
+// detector still sees, instead of staying where the hand was seen last.
+{
+ const shape=Array.from({length:21},(_,i)=>[(i%4)*.02,-(i>>2)*.03]),step=33,name=[[{categoryName:'Left',score:.9}]]
+ const where=t=>.3+.4*Math.min(1,Math.max(0,(t-1000)/300))
+ const joints=t=>{const l=Array.from({length:17},()=>({x:0,y:0,score:0}));l[9]={x:where(t),y:.62,score:.8};l[7]={x:where(t),y:.85,score:.8};return l}
+ const seen=t=>({landmarks:[shape.map(([a,b])=>({x:where(t)+a,y:.6+b,z:0}))],handednesses:name}),none={landmarks:[],handednesses:[]}
+ const run=guided=>{
+  const h=handTracker();let worst=0,gone=0
+  for(let t=0;t<2600;t+=step){
+   h.observe(t>1000&&t<1800?none:seen(t),t,W,H,guided?joints(t):undefined)
+   const v=t-4*step,shown=v<0?[]:h.sample(v).filter(q=>q.fade>.3)
+   if(v<300)continue
+   assert(shown.length<2,'a second hand appears');if(!shown.length)gone++
+   for(const {hand} of shown)worst=Math.max(worst,Math.abs(hand[0].x-where(v)))
+  }
+  return {worst,gone}
+ }
+ const led=run(true),alone=run(false)
+ assert(led.gone===0&&led.worst<.05,'the hand is left behind by '+led.worst)
+ // Without a wrist to go by it disappears soon, rather than hanging in the air.
+ assert(alone.gone>8,'a lost hand stays in the air')
+ // A hand seen in a face, away from both wrists, is not a hand.
+ const h=handTracker(),two=t=>{const l=joints(t);l[10]={x:.8,y:.8,score:.8};l[8]={x:.8,y:.95,score:.8};return l}
+ for(let t=0;t<400;t+=step)h.observe({landmarks:[shape.map(([a,b])=>({x:.55+a,y:.25+b,z:0}))],handednesses:name},t,W,H,two(t))
+ assert.equal(h.sample(400).length,0)
+}
+// During a quick kick the detector puts both legs on the standing one. The kicked leg
+// fades where it was, and comes back once it is seen again.
+{
+ const s=stabilizer(33,{sides:true,patience:800}),step=33,leg=(x,y)=>[p(x,.6),p(x,y)]
+ let far=0,fade=1
+ for(let t=0;t<3000;t+=step){
+  const kick=t>1000&&t<1500,up=t>=900
+  const [k1,a1]=leg(.42,.9),[k2,a2]=kick?[p(.425,.6),p(.42,.89)]:up?[p(.62,.45),p(.75,.5)]:leg(.58,.9)
+  s.observe(body({23:p(.45,.4),24:p(.55,.4),25:k1,27:a1,26:k2,28:a2}),t,W,H)
+  const v=t-4*step;if(v<0)continue
+  const q=s.sample(v)
+  if(v>1100&&v<1450){if(q[28]?.fade>.3)far=Math.max(far,.75-q[28].x);fade=Math.min(fade,q[28]?.fade??0)}
+  if(v>1450)assert(!q[28]||q[28].fade<.3||q[28].x>.6,'the ankle flies across from the other leg')
+  if(v>1900)assert(q[28]?.fade===1)
+  if(v>300)assert(q[27].fade===1&&Math.abs(q[27].x-.42)<.02)
+ }
+ assert(far<.12,'the kicked leg jumps onto the other one by '+far);assert(fade<.05)
+}
 console.log('Stabilizer OK')

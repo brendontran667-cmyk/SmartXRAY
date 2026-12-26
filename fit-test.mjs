@@ -125,3 +125,26 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
  assert(worst<12,'the spine jumps '+worst.toFixed(1)+' px in one frame');assert(off<45,'the spine is '+off.toFixed(1)+' px off')
  console.log('Spine while turning OK, largest step',worst.toFixed(1),'px, largest error',off.toFixed(1),'px')
 }
+
+// Near profile the measured angle shakes. The trunk may not shake with it, nor fall behind
+// a steady turn.
+{
+ const {trunkGlide}=await import('./torso.js'),{easeSides}=await import('./full.js'),glide=trunkGlide()
+ let seed=3;const noise=()=>(seed=seed*16807%2147483647)/2147483647-.5
+ const turn=a=>new M().makeRotationY(a).multiply(new M().makeScale(-1,1,1))
+ let before=[],after=[],lag=0
+ for(let t=0;t<1500;t+=33){
+  const a=2.6*t/1500-1.3,raw=a+.3*noise(),m=turn(raw)
+  glide.apply(m,113,33)
+  const got=Math.atan2(-m.elements[2],-m.elements[0]),clean=turn(raw),want=Math.atan2(-clean.elements[2],-clean.elements[0])
+  before.push(want);after.push(got);if(t>500)lag=Math.max(lag,Math.abs(got-Math.atan2(-turn(a).elements[2],-turn(a).elements[0])))
+ }
+ const shake=l=>Math.sqrt(l.slice(2).reduce((s,v,i)=>s+(v-2*l[i+1]+l[i])**2,0)/(l.length-2))
+ assert(shake(after)<.6*shake(before),'the trunk shakes: '+shake(after)+' of '+shake(before));assert(lag<.2,'the trunk lags by '+lag)
+ // The far arm comes into view over several pictures.
+ const sides=v=>({l:{trunk:1,arm:1,thigh:1},r:{trunk:v,arm:v,thigh:v}})
+ let shown=sides(.1),step=0,n=0
+ for(;shown.r.arm<.95&&n<60;n++){const next=easeSides(shown,sides(1),33);step=Math.max(step,next.r.arm-shown.r.arm);shown=next}
+ assert(step<.25&&n<20,'the far arm pops up');assert.equal(easeSides(null,sides(1),33).r.arm,1)
+ console.log('Steady turning OK')
+}
