@@ -1,3 +1,4 @@
+import {focusUniforms,focusVertex,focusFragment,isWeak} from './focus.js'
 // Tileable noise volume in atlas coordinates: rgb = slope, a = height. No UV seams or
 // per-frame uploads, and one fetch gives both the bump direction and the colour variation.
 export function volume(T){
@@ -206,6 +207,7 @@ export const lighting=`
  }`
 
 export const finish=`
+ float pull=${isWeak}?0.:live.x;
  // Occlusion was measured with the flesh around the tendon in place.
  float open=tissueType==2.&&parts.x<.02?max(shade,.55+.45*shade):shade;
  float cavity=1.-smoothstep(.05,.94,open);
@@ -250,7 +252,7 @@ export const finish=`
   if(muscle){
    gristly=smoothstep(.35,.65,1.-belly);
    gl_FragColor.rgb=mix(gl_FragColor.rgb,dot(gl_FragColor.rgb,vec3(.45,.35,.2))*vec3(2.3,2.2,1.9),gristly);
-   gl_FragColor.rgb+=vec3(.55,.20,.04)*live.x*live.x*(1.-gristly)*room[4].y;
+   gl_FragColor.rgb+=vec3(.55,.20,.04)*pull*pull*(1.-gristly)*room[4].y;
   }
   gl_FragColor.a*=mix(.52,.98,max(edge,density))*(.88+.12*wrap+.05*broad.a);
   gl_FragColor=sRGBTransferOETF(gl_FragColor);
@@ -290,7 +292,7 @@ export const finish=`
    base=mix(flesh,vec3(.72,.63,.50)*(.88+.16*strand.a+.2*fine.a),tendon);
    base*=1.-.34*cavity;
    // A working muscle takes up more blood. room[4].y adds a glow that marks it clearly.
-   float work=live.x*(1.-tendon);
+   float work=pull*(1.-tendon);
    base=mix(base,base*vec3(1.22,.80,.74),work);
    base+=vec3(.55,.13,.02)*work*work*room[4].y;
    slope=strand.xyz*.24+fine.xyz*.15;
@@ -326,26 +328,30 @@ export const finish=`
  // Flesh and tendon of one muscle belong to different layers.
  kept*=muscle?mix(parts.x,parts.y,gristly):layerAlpha;
  if(kept<.02)discard;
- gl_FragColor.a*=sideFade*kept;`
+ gl_FragColor.a*=sideFade*kept;
+ gl_FragColor=stress(gl_FragColor);`
 
 // Vessel walls and nerve sheaths.
 export const cord={
+ uniforms:focusUniforms,
  // far: distance from the heart or spinal cord in 1/16 mm, bore: radius of the tube in 1/30 mm.
- vertexShader:`attribute float far,bore;uniform float kind;uniform vec4 beat,nerveBeat;varying vec3 N,V,P;varying float way,push;
+ vertexShader:`${focusVertex}attribute float far,bore;uniform float kind;uniform vec4 beat,nerveBeat;varying vec3 N,V,P;varying float way,push;
  // Time the pulse takes from the heart. It runs about 6 m/s in the aorta and faster in the limbs.
  float swellAt(float s){
   float t=beat.x-min(s,500.)/6000.-max(s-500.,0.)/9000.;
   if(t<0.)t+=beat.y;
   return smoothstep(0.,.11,t)*exp(-max(0.,t-.11)*4.2)+.16*exp(-pow((t-.40)/.055,2.));
  }
- void main(){P=position;way=far/16.;push=0.;
+ void main(){role=roleOf();P=position;way=far/16.;push=0.;
   vec4 p=modelViewMatrix*vec4(position,1.);
   // The real wall gives by 2 to 10 percent, here by a quarter so that it can be seen.
   if(nerveBeat.w>.5&&far>0.&&kind<.5){push=swellAt(way);p.xyz+=normalize(normalMatrix*normal)*length(modelViewMatrix[1].xyz)*bore/30.*.26*push;}
  N=normalMatrix*normal;V=-p.xyz;gl_Position=projectionMatrix*p;}`,
  fragmentShader:`varying vec3 N,V,P;varying float way,push;uniform float kind;uniform vec4 beat,nerveBeat;uniform vec3 color;uniform float opacityLevel,sideFade,light,nerve;uniform highp sampler3D surfaceVolume;
  ${lighting}
+ ${focusFragment}
  void main(){
+  if(elsewhere())discard;
   vec3 n=normalize(N),v=isOrthographic?vec3(0.,0.,1.):normalize(V);
   if(!gl_FrontFacing)n=-n;
   vec4 wall=texture(surfaceVolume,P/52.)*2.-1.;
@@ -372,5 +378,5 @@ export const cord={
   // A round cord darkens towards its edges, which separates neighbouring branches.
   c*=.42+.58*smoothstep(0.,.62,dot(n,v));
   c+=vec3(1.,.9,.5)*glow*.35;
-  gl_FragColor=finishColor(light*c,opacityLevel*sideFade);
+  gl_FragColor=stress(finishColor(light*c,opacityLevel*sideFade));
  }`}

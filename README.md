@@ -214,7 +214,7 @@ Màn hình camera chỉ có tên vùng cùng nút quay lại ở góc trái, ba 
 - Lớp: bốn tab Xương (xương, dây chằng), Cơ (cơ, gân), Mạch máu (động mạch, tĩnh mạch, mao mạch), Thần kinh. Chấm xanh cho biết tab có lớp đang bật.
 - Hiển thị: X-ray hoặc Chân thật, độ sáng, độ đậm, chú thích.
 - Cơ thể: dáng xương, AI 3D.
-- Cử động: cơ thể hoạt động theo cử động.
+- Cử động: giải thích cử động, cơ thể hoạt động theo cử động.
 
 toolbar.js giữ mọi vị trí trên màn hình. Phần mới không tự đặt vị trí mà dùng:
 
@@ -225,6 +225,24 @@ toolbar.js giữ mọi vị trí trên màn hình. Phần mới không tự đ�
 - `setLayers(danh sách số lớp)` và `openRegion(số vùng)` trong trauma.js: đổi lớp và vùng từ phần khác.
 
 Kiểm tra bằng node panel-test.cjs.
+
+## Thẻ kiến thức và giải thích cử động
+
+**Chạm** (hoặc bấm chuột) vào một cơ để mở thẻ: nguyên ủy, bám tận, động tác, thần kinh, mạch nuôi. Cơ đó, xương có nguyên ủy (cam), xương bám tận (xanh), thần kinh và mạch của nó sáng lên, phần còn lại mờ đi, chỉ các tên liên quan hiện ra. Chạm vào xương, mạch hoặc thần kinh thì thẻ liệt kê các cơ liên quan, bấm vào tên cơ để đi tiếp. Đóng thẻ hoặc chạm ra ngoài để trở lại. Các lớp đang bật không bị thay đổi.
+
+- `knowledge.js`: dữ liệu của 122 cơ, soạn theo giáo trình giải phẫu và đối chiếu với bảng cơ của Texas Tech University HSC (anatomy.ttuhscep.edu/anatomytables). `knowledge-test.mjs` kiểm tra mọi cơ của atlas đều có mục và mọi xương, mạch, thần kinh được nhắc tới đều có thật trong atlas.
+- `cards.js`: nội dung thẻ. `labels.js` (`pick`) tìm cấu trúc dưới ngón tay.
+- `focus.js`: làm sáng và làm mờ. `setFocus([{name,side,role}])` bật, `setFocus(null)` tắt, `onFocusEnd(fn)` báo khi thẻ đóng. `setTint` chỉ tô màu, không làm mờ. Vai trò và màu ở `roles`, `colors`.
+
+**Giải thích cử động** hiện một dòng phía trên màn hình: tên động tác, góc khớp so với tầm bình thường, cơ chủ vận. Thẻ công cụ Cử động có thêm cơ đối vận, kiểu co cơ, nút tắt và nút tô màu hai nhóm cơ.
+
+- `movements.js`: tên động tác, tầm bình thường (AAOS) và các nhóm cơ. `movement.js`: chọn động tác đang diễn ra.
+- Góc khớp là số đo từ camera, làm tròn 5°. Việc nhóm cơ nào đang chống lại trọng lực là ước tính từ mô hình tải ở `living.js`, không phải đo điện cơ.
+- Động tác chỉ được gọi tên khi khớp đã đổi đủ nhiều (10 đến 35° tùy khớp), và một tên được giữ ít nhất 1,5 giây để kịp đọc. Các ngưỡng này chọn trên đoạn quay thật.
+
+Giới hạn: chưa có nhà giải phẫu duyệt nội dung. Không giải thích cử động của đầu, cổ và cột sống. Tay đưa ra trước hoặc sau dưới 30°, cổ chân nhìn từ phía trước và cử động nhỏ của ngón tay không được gọi tên vì camera đo không đủ chính xác. Atlas không có thần kinh mông dưới, nên thẻ cơ mông lớn chỉ ghi tên thần kinh này mà không làm sáng được. Chưa thử trên camera, MacBook hay iPhone thật.
+
+Kiểm tra: `node knowledge-test.mjs`, `node movement-test.mjs`, `node cards-test.cjs`.
 
 ## Chú thích chi tiết
 

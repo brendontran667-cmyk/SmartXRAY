@@ -1,10 +1,11 @@
 import {settings} from './trauma.js'
-import {structures} from './labels.js'
+import {structures,number} from './labels.js'
 import {fold,indexName} from './lookup.js'
 import {applyHandDeformation,sideFade} from './full.js'
 import {cord,light as illuminate} from './surface.js'
 import {shaped} from './shape.js'
 import {contact} from './post.js'
+import {prepare,drawFocus,dimmed} from './focus.js'
 import {readLiving,dressCord,holdCords,flow,motion} from './living.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -72,7 +73,7 @@ async function load(area,surfaceVolume){
   if(!list.length)continue
   const material=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,forceSinglePass:true,
-   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},sideFade:{value:1},light:{value:1},nerve:{value:i===2||i===3?1:0},room:{value:null},surfaceVolume:{value:surfaceVolume},kind:{value:i===4?3:Math.min(i,2)},beat:flow.beat,nerveBeat:flow.nerve},...cord
+   uniforms:{color:{value:new T.Color(colors[i])},opacityLevel:{value:1},sideFade:{value:1},light:{value:1},nerve:{value:i===2||i===3?1:0},room:{value:null},surfaceVolume:{value:surfaceVolume},kind:{value:i===4?3:Math.min(i,2)},beat:flow.beat,nerveBeat:flow.nerve,...cord.uniforms()},vertexShader:cord.vertexShader,fragmentShader:cord.fragmentShader
   })
   const mesh=new T.Mesh(mergeGeometries(list),material)
   if(living&&i<4&&/^(arm|thigh)\./.test(zone))mesh.userData.hold=holdCords(mesh.geometry.attributes.grip)
@@ -193,6 +194,13 @@ export function networks(body,update,surfaceVolume){
   const deep=rich&&contacts&&visible&&cam.isOrthographicCamera,cords=!!current&&visible,merge=solidLook()&&!solo.checked
   if(room){room[4].x=rich?1:0;room[4].y=motion.on&&motion.glow?1:0;illuminate(base,room);if(cords)illuminate(current,room)}
   if(cords)place(anchor)
+  prepare([base,cords&&current],number)
+  if(dimmed()){
+   if(!keep){r.setRenderTarget(null);r.clear()}
+   r.autoClear=false
+   if(visible)drawFocus(r,base,cords?current:null,cam)
+   return
+  }
   if(!deep){
    if(!solo.checked||!cords)r.render(base,cam)
    else if(!keep)r.clear()
