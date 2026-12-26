@@ -169,6 +169,9 @@ const bones=new Map()
  }
 }
 const marks=JSON.parse(fs.readFileSync('/tmp/marks.json')),out={}
+// Two marks of the source are misplaced: the hiatus at the upper end of the sacral canal, the apex on a sacral horn.
+marks['Sacrum|Sacral hiatus']=[0,-397,-84]
+marks['Sacrum|Apex of sacrum']=[0,-404,-76]
 for(const [bone,list] of Object.entries(chosen))for(const line of list.split('\n')){
  const [source,rest]=line.split('='),[name,rank]=rest.split('|'),pair=bones.has(bone+'.l')
  const mark=marks[bone+(pair?'.r|':'|')+source],p=bones.get(pair?bone+'.l':bone)

@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import catalog from './catalog.js'
 import {muscles,muscleOf,plain} from './knowledge.js'
 import {named} from './names.js'
+import marks from './landmarks.js'
 const atlas=new Set(Object.values(catalog).flat().map(plain)),nerves=new Set(),arteries=new Set()
 {
  const d=gunzipSync(readFileSync('docs/full-net.bin'))
@@ -29,4 +30,7 @@ const muscular='abs armM cuff deep foreM glute hipM lat legM pecs neckM scap thi
 for(const [set,names] of Object.entries(catalog))if(muscular.includes(set.split('.')[0]))for(const n of names)if(!muscleOf(n))wrong.push('no entry: '+n)
 assert.deepEqual(wrong,[])
 assert.equal(new Set(muscles.map(m=>m.id)).size,muscles.length)
+// The sacral canal opens downwards, above the apex and in the midline.
+const sacral=name=>marks.Sacrum.find(m=>m[0]===name).slice(2),hiatus=sacral('Khe cùng'),apex=sacral('Đỉnh xương cùng'),horn=sacral('Sừng cùng')
+assert(Math.abs(hiatus[0])<3&&Math.abs(hiatus[1]-horn[1])<8&&hiatus[1]>apex[1]&&Math.abs(apex[0])<3)
 console.log('OK',muscles.length,'muscles')

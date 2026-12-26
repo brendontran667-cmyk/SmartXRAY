@@ -168,6 +168,6 @@ function draw(){
  box.append(h('Đọc thêm (tiếng Anh)'))
  const links=el('ul')
  for(const [title,url] of c.read){const li=el('li'),a=el('a',title);a.href=url;a.target='_blank';a.rel='noopener';li.append(a);links.append(li)}
- box.append(links,el('p','Tình huống giả định để dạy và học, chưa được bác sĩ duyệt. Không dùng để chẩn đoán hay điều trị.','small'))
+ box.append(links,el('p','Tình huống giả định để dạy và học. Nội dung đã được AI đối chiếu với tài liệu y khoa, chưa được bác sĩ duyệt. Không dùng để chẩn đoán hay điều trị.','small'))
  return box
 }

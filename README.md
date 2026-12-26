@@ -241,7 +241,7 @@ Kiểm tra bằng node panel-test.cjs.
 - Góc khớp là số đo từ camera, làm tròn 5°. Việc nhóm cơ nào đang chống lại trọng lực là ước tính từ mô hình tải ở `living.js`, không phải đo điện cơ.
 - Động tác chỉ được gọi tên khi khớp đã đổi đủ nhiều (10 đến 35° tùy khớp), và một tên được giữ ít nhất 1,5 giây để kịp đọc. Các ngưỡng này chọn trên đoạn quay thật.
 
-Giới hạn: chưa có nhà giải phẫu duyệt nội dung. Không giải thích cử động của đầu, cổ và cột sống. Tay đưa ra trước hoặc sau dưới 30°, cổ chân nhìn từ phía trước và cử động nhỏ của ngón tay không được gọi tên vì camera đo không đủ chính xác. Atlas không có thần kinh mông dưới, nên thẻ cơ mông lớn chỉ ghi tên thần kinh này mà không làm sáng được. Chưa thử trên camera, MacBook hay iPhone thật.
+Giới hạn: nội dung đã được AI rà soát (xem Rà soát nội dung y khoa), chưa có nhà giải phẫu duyệt. Không giải thích cử động của đầu, cổ và cột sống. Tay đưa ra trước hoặc sau dưới 30°, cổ chân nhìn từ phía trước và cử động nhỏ của ngón tay không được gọi tên vì camera đo không đủ chính xác. Atlas không có thần kinh mông dưới, nên thẻ cơ mông lớn chỉ ghi tên thần kinh này mà không làm sáng được. Chưa thử trên camera, MacBook hay iPhone thật.
 
 Kiểm tra: `node knowledge-test.mjs`, `node movement-test.mjs`, `node cards-test.cjs`.
 
@@ -251,8 +251,17 @@ Công cụ Tình huống có 79 ca giả định cho sinh viên và giảng viê
 
 - cases.js: dữ liệu của mọi ca, thêm ca mới ở đây. Đầu tệp giải thích từng trường. Tên cấu trúc là tên trong atlas, tọa độ là mm của bên trái.
 - cases-panel.js: danh sách và thẻ. wound.js: vòng đỏ bám theo mô hình. Màu và đường gãy: focus.js và surface.js.
-- Giới hạn: nội dung là kiến thức giáo khoa phổ biến, chưa được bác sĩ duyệt. Mô hình không biến dạng theo bệnh: xương gãy không di lệch, bàn tay không tự rủ, vùng mất cảm giác chỉ ghi bằng chữ. Atlas không có rễ thắt lưng cùng, nên các ca L4, L5, S1 đánh dấu ở đĩa đệm.
+- Giới hạn: nội dung là kiến thức giáo khoa phổ biến, đã được AI rà soát, chưa được bác sĩ duyệt. Mô hình không biến dạng theo bệnh: xương gãy không di lệch, bàn tay không tự rủ, vùng mất cảm giác chỉ ghi bằng chữ. Atlas không có rễ thắt lưng cùng, nên các ca L4, L5, S1 đánh dấu ở đĩa đệm.
 - Kiểm tra: `node cases-test.mjs` đối chiếu với atlas và với thần kinh chi phối trong knowledge.js. `node cases-ui-test.cjs` thử danh sách, thẻ, câu hỏi. `node cases-model-test.cjs` mở từng ca trên mô hình với người giả lập; thêm số vùng, như 4,5, để chỉ chạy các vùng đó, và PICTURES=thư_mục để lưu ảnh.
+
+## Rà soát nội dung y khoa
+
+Ngày 2026-12-26, AI (Claude) đọc soát toàn bộ 122 thẻ cơ, 11 cặp cử động, 79 tình huống, tên cấu trúc và mốc xương. Đây không phải là sự phê duyệt của bác sĩ.
+
+- Thẻ cơ chi trên, chi dưới, cổ và bụng được so với bảng của Texas Tech University HSC. Bảng cơ lưng không mở được lần này, nên cơ lưng chỉ được đọc soát.
+- Tầm vận động khớp khớp với bảng AAOS trên Physiopedia. Tầm gấp ngón tay (100°) không có trong bảng đó.
+- 83 mã sách NCBI Bookshelf được xác nhận đúng tên bài qua kết quả tìm kiếm, nội dung bài không mở được vì NCBI chặn máy chủ. 6 bài PMC đã mở được.
+- Mốc xương được kiểm tra bằng vị trí trên lưới xương. Khe cùng và đỉnh xương cùng của nguồn đặt sai chỗ, pack_marks.mjs đặt lại.
 
 ## Chú thích chi tiết
 
