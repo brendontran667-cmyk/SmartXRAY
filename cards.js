@@ -64,6 +64,8 @@ export function wireCards(canvas){
  addEventListener('pointerup',e=>{
   touches.delete(e.pointerId)
   const start=down;down=null
+  // A patient who touches the picture must not lose the explanation.
+  if(document.body.classList.contains('clinic'))return
   if(!start||e.target!==canvas||settings.index<0||Math.hypot(e.clientX-start.x,e.clientY-start.y)>9||performance.now()-start.at>700)return
   const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,meant=tapLens(x,y)
   if(meant===true)return

@@ -7,6 +7,8 @@ import {settings,setLayers,openRegion,regionName} from './trauma.js'
 import {fold} from './lookup.js'
 import {setWound} from './wound.js'
 import {closeLens} from './lens-view.js'
+import {drawPatient,patientFocus,patientClosed} from './explain.js'
+import {patient as told} from './patient.js'
 const $=s=>document.querySelector(s)
 const byId=new Map(cases.map(c=>[c.id,c]))
 export const casesPanel=`<style>
@@ -69,9 +71,12 @@ export function wireCases(){
   running.covered=false;show()
  })
 }
-function start(c,secret=false){
+// The same scenario for a patient: one side, the place of the injury first, everyday words. See explain.js.
+export function startPatient(id,side){start(byId.get(id),false,side)}
+export const runningPatient=()=>running?.patient?running:null
+function start(c,secret=false,patientSide){
  const layers=running?.layers||settings.enabled.map((on,i)=>on?i:-1).filter(i=>i>=0)
- running={c,secret,side:'',layers,order:shuffle(c.ask.slice(1,5))}
+ running={c,secret,side:patientSide||'',patient:patientSide!==undefined,step:0,healthy:false,layers,order:shuffle(c.ask.slice(1,5))}
  if(secret){
   // The other answers come from the same region too, those of the same kind first.
   const others=shuffle(cases.filter(o=>o!==c&&belongs(o)))
@@ -82,7 +87,8 @@ function start(c,secret=false){
  // Only bones as a base: focus.js brings in what the scenario is about, and flesh would hide it.
  setLayers([0])
  closeTool()
- if(!belongs(c))openRegion(c.region)
+ const place=c.at??c.region
+ if(running.patient?settings.index!==place:!belongs(c))openRegion(running.patient?place:c.region)
  show()
 }
 function shuffle(list){
@@ -91,28 +97,29 @@ function shuffle(list){
  return list
 }
 function light(){
- const {c,side,secret}=running
- setFocus(secret?null:focusOf(c,side))
+ const {c,side,patient,healthy}=running,secret=running.secret||healthy
+ setFocus(patient?patientFocus(running):secret?null:focusOf(c,side))
  setCrack(secret?null:c.own||c.spot.slice(1),c.cut,c.reach)
  // The card moves over when it would lie on every place of the injury.
  setWound(secret?null:{spot:c.spot,own:c.own,side,placed:list=>moveCard(list.every(p=>innerWidth>660?p.x<350:p.y>innerHeight*.64-90))})
 }
 function show(){
- const mine=running,body=draw()
- showCard(mine.secret?'Ca bí ẩn':mine.c.title,body,()=>{
+ const mine=running,body=mine.patient?drawPatient(mine,redraw):draw()
+ showCard(mine.secret?'Ca bí ẩn':mine.patient?told[mine.c.id][0]:mine.c.title,body,()=>{
   if(running!==mine)return
   // Still open: another card took the place.
   if(!$('#card').hidden){if(mine.redraw)return;mine.covered=true;setCrack(null);setWound(null);return}
   running=null
   setFocus(null);setCrack(null);setWound(null)
   if(settings.index>=0)setLayers(mine.layers)
+  if(mine.patient)patientClosed()
  })
  light()
 }
 function redraw(){running.redraw=true;const top=$('#card').scrollTop;show();$('#card').scrollTop=top;running.redraw=false}
-const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+export const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 const bullets=list=>{const u=el('ul');u.append(...list.map(t=>el('li',t)));return u}
-function choice(label,options,current,pick){
+export function choice(label,options,current,pick){
  const box=el('div','','pick');box.setAttribute('role','group');box.setAttribute('aria-label',label)
  for(const [value,name] of options){
   const b=el('button',name);b.classList.toggle('selected',value===current);b.setAttribute('aria-pressed',value===current)
@@ -121,7 +128,7 @@ function choice(label,options,current,pick){
  return box
 }
 // Names of the structures of one colour. Long lists are cut until asked for.
-function key(color,title,names){
+export function key(color,title,names){
  const row=el('p','','key'),dot=el('i'),text=el('span'),all=[...new Set(names.map(vi))]
  dot.style.setProperty('--c',color)
  const write=n=>{
