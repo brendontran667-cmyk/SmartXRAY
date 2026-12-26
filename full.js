@@ -1,4 +1,6 @@
 import {settings,frameUI,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
+import {structures,annotate} from './labels.js'
+import {fingerName} from './names.js'
 import {faceFit,matchHands} from './detail-fit.js'
 import {inFrame} from './stabilizer.js'
 import catalog from './catalog.js'
@@ -167,6 +169,7 @@ function articulate(mesh,root,points,base,dt){
    geo.setAttribute('ao',new T.Float32BufferAttribute(new Float32Array(pos.length/3).fill(1),1))
    geo.setIndex(indices);geo.computeVertexNormals();grain(T,geo,false,null,'',FINGER)
    const mesh=new T.Mesh(geo);mesh.visible=false;mesh.renderOrder=2
+   structures(mesh,[fingerName(end)],[pos.length/3],0,'hand')
    group.add(mesh)
    return {mesh,end,start,length}
   })
@@ -491,6 +494,8 @@ export function wholeBody(head,torso,material,update,warp){
  function register(mesh,labels,parts,low){
   if(mesh.userData.key==='hand')handRest[mesh.userData.side]=buildHandRest(T,fingerBones,mesh.userData.side,labels,parts)
   if(mesh.userData.key==='foot'){const i=labels.findIndex(n=>/calcaneus/i.test(n));if(i>=0){parts[i].computeBoundingBox();heelRest[mesh.userData.side]=parts[i].boundingBox.getCenter(new V())}}
+  const {key}=mesh.userData,layer=muscular(key)?MUSCLE:among(ligaments,key)?LIGAMENT:0
+  structures(ar.children.at(-1),mesh.userData.source?[mesh.userData.source]:labels,parts.map(p=>p.attributes.position.count),layer,key)
   let start=0,offset=0
   labels.forEach((name,i)=>{
    const count=parts[i].index.count,small=low[i].index.count
@@ -563,7 +568,7 @@ export function wholeBody(head,torso,material,update,warp){
    if(!m.geometry.attributes.fibre)grain(T,m.geometry,[7,15,16,17].includes(i))
    const key=i===0?'sternum':i===8?'girdle':i===9&&/ L\d|L1$/.test(source.name)?'lumbar':[9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
    add(m,key,key==='girdle'?side:'',lod(m.geometry))
-   m.name=source.name
+   m.name=source.name;m.userData.source=source.userData.source
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
   }
  }
@@ -749,8 +754,9 @@ export function wholeBody(head,torso,material,update,warp){
   if(details)details.fitted=(face?' · Mặt':'')+(Object.keys(hands).length?' · Bàn tay':'')
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
   if(handData)pass?.drawn.push(handData.points)
-  if(!pass||pass.last)frameUI(points,pass?.drawn,cam,pass?pass.drawn.length:root,trunks)
+  const titles=!pass||pass.last?frameUI(points,pass?.drawn,cam,pass?pass.drawn.length:root,trunks):null
   net.render(r,ar,cam,anchor,!!root,pass?.keep)
+  if(!pass||pass.last)annotate(r,ar,net,cam,root,titles)
   return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }
  let ready

@@ -113,6 +113,29 @@ export function torsoWarp(){
  const cut=new Vector3(1e3,0,0),liftL=new Vector4(),liftR=new Vector4(),wide=new Vector3(SHOULDER_OUT,SHOULDER_OUT,0)
  let initialized=false,chin=null
  const materials=[]
+ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t
+ // The same as torsoShift in the shader below, for labels. Change both together.
+ function shift(p,girdle,girth){
+  const {x,y,z}=p,far=Math.abs(x),lift=x>0?liftL:liftR,out=x>0?wide.x:wide.y
+  const k=pelvis.clone().lerp(shoulders,smooth(-410,113,y)).multiplyScalar(1-smooth(125,242,y))
+  const d=k.clone().multiplyScalar(x);d.x-=z*k.z
+  if(girdle==='shoulder'||girdle==='pelvis'){
+   d.x-=(y-(girdle==='pelvis'?-410:113))*k.y
+   if(girdle==='shoulder'){d.x+=x*out/172;d.y+=lift.w*smooth(12,125,far)}
+   return p.add(d)
+  }
+  if(girdle==='ridge'){
+   const rise=far<85?mix(lift.x*smooth(42,68,far),lift.y,clamp((far-65)/20,0,1)):mix(mix(lift.y,lift.z,clamp((far-85)/30,0,1)),lift.w,clamp((far-115)/30,0,1))
+   d.y+=rise*smooth(20,110,y)*(1-smooth(190,240,y))
+   d.x+=x*out/172*smooth(80,130,far)
+  }
+  d.x+=x*(girth-1)*(girdle==='ridge'?.35:1)*smooth(150,200,y)*(1-smooth(60,130,far))
+  const t=clamp((y+410)/523,0,1),u=clamp(y/C1,0,1.1),near=1-smooth(60,150,far)
+  d.x+=near*(523*(bend.y*(t**3-2*t*t+t)+bend.x*(t**3-t*t))+bend.y*Math.min(y+410,0)+bend.x*Math.max(y-113,0))
+  d.addScaledVector(neck,near*u*u*(2-u))
+  d.y-=near*x*neck.x*(4*u-3*u*u)/C1
+  return p.add(d)
+ }
  return {
   set neckGirth(v){for(const m of materials)m.uniforms.neckGirth.value=v},
   // Seen from the front, the face covers the muscles that climb to the base of the skull.
@@ -122,6 +145,7 @@ export function torsoWarp(){
   set shoulder({l,r}){liftL.fromArray(l.lift);liftR.fromArray(r.lift);wide.set(l.out,r.out,0)},
   attach(mesh,girdle=''){
    if(mesh.userData.torsoWarpActive)return
+   mesh.userData.bend=p=>shift(p,girdle,mesh.material.uniforms.neckGirth.value)
    const source=mesh.material,m=source.clone(),active={value:1}
    mesh.userData.torsoWarpActive=active
    m.uniforms={...source.uniforms,shoulders:{value:shoulders},pelvis:{value:pelvis},spineBend:{value:bend},spineNeck:{value:neck},neckGirth:{value:1},liftL:{value:liftL},liftR:{value:liftR},wide:{value:wide},cut:{value:cut},torsoWarpActive:active}

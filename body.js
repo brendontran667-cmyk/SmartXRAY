@@ -60,7 +60,7 @@ export function bodyViewer(material,update,head){
    m.uniforms.ink.value.set(/renal vein|vena cava|pulmonary artery|Pulmonary trunk/.test(name)?'#547cb8':/Intervertebral/.test(name)?'#91b4bf':/Suprarenal/.test(name)?'#f8bc63':/Ureter|Renal pelvis|Pancreatic duct/.test(name)?'#efd7ab':name==='Gallbladder'?'#719c75':/bronchus|Trachea/.test(name)?'#dec1a7':colors[i])
    const mesh=new T.Mesh(g,m)
    mesh.renderOrder=[9,2,5,6,4,1,3,7,9,0,9,3,5,6,2,10,11,11,7][i]
-   mesh.userData.layer=i;mesh.userData.side=name.match(/\.([lr])$/)?.[1]||'';mesh.name=label(name)
+   mesh.userData.source=name;mesh.userData.layer=i;mesh.userData.side=name.match(/\.([lr])$/)?.[1]||'';mesh.name=label(name)
    sections[i].append(new Option(mesh.name,String(group.children.length)))
    group.add(mesh)
   }
