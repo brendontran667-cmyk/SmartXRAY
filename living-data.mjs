@@ -63,6 +63,12 @@ const HELD=[
 const byte=x=>Math.max(-127,Math.min(127,Math.round(x))),head=[],blobs=[];let size=0
 const put=a=>{const b=Buffer.from(a.buffer,a.byteOffset,a.byteLength);blobs.push(b);size+=b.length;return size-b.length}
 const mean=list=>[0,1,2].map(k=>list.reduce((s,p)=>s+p[k],0)/list.length)
+function longest(xyz){
+ const c=mean(xyz),m=[[0,0,0],[0,0,0],[0,0,0]]
+ for(const p of xyz){const d=V.sub(p,c);for(let i=0;i<3;i++)for(let j=0;j<3;j++)m[i][j]+=d[i]*d[j]}
+ let axis=[.1,-.9,.1];for(let i=0;i<40;i++)axis=V.unit(m.map(r=>V.dot(r,axis)))
+ return axis
+}
 function hold({label,set,xyz}){
  const key=set.split('.')[0],row=HELD.find(([test,where])=>where===key&&test.test(label))
  if(!row)return null
@@ -70,6 +76,14 @@ function hold({label,set,xyz}){
  if(!b)return {slots:[a[0],a[0]]}
  const da=xyz.map(p=>a[1](p)[0]),db=xyz.map(p=>b[1](p)[0]),share=new Uint8Array(xyz.length)
  const touching=(own,other)=>{const m=xyz.map((_,i)=>own[i]-Math.min(other[i],8)*.5),low=[...m].sort((p,q)=>p-q)[Math.floor(m.length*.12)];return xyz.filter((_,i)=>m[i]<=low+.01)}
+ if(!/Interosseous|Menisco/.test(label)){
+  // A band turns from one bone to the other along its length, so that every cross-section stays whole.
+  let axis=longest(xyz);const c=mean(xyz),at=xyz.map(p=>V.dot(V.sub(p,c),axis)),lo=Math.min(...at),hi=Math.max(...at)
+  let s=at.map(x=>(x-lo)/(hi-lo||1));const pull=(f)=>xyz.reduce((n,_,i)=>n+(f(s[i])?da[i]-db[i]:0),0)
+  if(pull(x=>x<.25)>pull(x=>x>.75))s=s.map(x=>1-x)
+  s.forEach((x,i)=>share[i]=Math.round(255*smooth(.12,.88,x)))
+  return {slots:[a[0],b[0]],share:put(share),ends:[mean(xyz.filter((_,i)=>s[i]<.12)),mean(xyz.filter((_,i)=>s[i]>.88))].map(p=>p.map(x=>+x.toFixed(1)))}
+ }
  const A=touching(da,db),B=touching(db,da),na=cloud(A),nb=cloud(B)
  xyz.forEach((p,i)=>{const u=na(p,200)[0],v=nb(p,200)[0];share[i]=Math.round(255*(u+v?u/(u+v):.5))})
  return {slots:[a[0],b[0]],share:put(share),ends:[mean(A),mean(B)].map(p=>p.map(x=>+x.toFixed(1)))}
@@ -78,9 +92,7 @@ function hold({label,set,xyz}){
 const course=[[/latissimus/i,[-.6,-.8,-.1]],[/sternocostal head|Abdominal part of pec/i,[1,.25,-.2]],[/clavicular head/i,[1,-.6,-.2]],[/Pectoralis minor/i,[.5,.8,-.3]],[/subscapularis|infraspinatus|supraspinatus/i,[1,.3,.3]],[/teres/i,[1,.6,.2]],[/pronator quadratus|quadratus femoris/i,[1,0,0]],[/supinator/i,[-.5,-.8,.3]],[/gluteus maximus/i,[.7,-.7,.1]],[/gluteus medius|gluteus minimus/i,[.25,-1,0]],[/iliacus/i,[-.2,-1,.25]],[/obturator|piriformis|gemellus/i,[1,-.2,-.2]]]
 const BINS=20
 function muscle({label,xyz,marks}){
- const c=mean(xyz),m=[[0,0,0],[0,0,0],[0,0,0]]
- for(const p of xyz){const d=V.sub(p,c);for(let i=0;i<3;i++)for(let j=0;j<3;j++)m[i][j]+=d[i]*d[j]}
- let axis=[.1,-.9,.1];for(let i=0;i<40;i++)axis=V.unit(m.map(r=>V.dot(r,axis)))
+ const c=mean(xyz);let axis=longest(xyz)
  const known=course.find(([t])=>t.test(label));if(known)axis=V.unit(known[1])
  // From the origin near the trunk to the insertion away from it.
  else if(axis[1]>0)axis=axis.map(x=>-x)

@@ -57,7 +57,7 @@ const ARMS=[
  [/^Flexor carpi radialis/,{w:15,e:5}],[/^Palmaris/,{w:16,e:5}],[/flexor carpi ulnaris/i,{w:16,e:4}],
  [/flexor digitorum superficialis/,{w:12,c:11}],[/^Flexor digitorum profundus/,{w:11,c:13}],[/^Flexor pollicis/,{w:10,c:8}],
  [/^Extensor carpi radialis longus/,{w:-12,e:32}],[/^Extensor carpi radialis brevis/,{w:-15,e:12}],[/extensor carpi ulnaris/i,{w:-7}],
- [/^Extensor (digitorum|indicis|digiti)$|^Extensor (indicis|digiti minimi)/,{w:-13,c:-9}],[/^(Extensor|Abductor) pollicis/,{w:-5,c:-5}],
+ [/^Extensor (digitorum\.|indicis|digiti minimi)/,{w:-13,c:-9}],[/^(Extensor|Abductor) pollicis/,{w:-5,c:-5}],
  [/^Clavicular part of deltoid/,{f:32,a:10}],[/^Acromial part of deltoid/,{a:27,f:8}],[/spinal part of deltoid/,{f:-30,a:5}],
  [/^Supraspinatus/,{a:20}],[/^(Subscap|Infrasp)/,{a:6}],[/^Teres major/,{f:-30,a:-28}],[/^Teres minor/,{a:-8}],
  [/^Clavicular head of pec/,{f:32,a:-4}],[/^Sternocostal head|^\(Abdominal/,{f:14,a:-34}],[/^Latissimus/,{f:-34,a:-34}],
@@ -148,7 +148,9 @@ export function loads(arm,{dirs,down},stance){
  const push=down.clone().multiplyScalar(-stance*G),foot=(c||new V(0,0,1)).clone().multiplyScalar(.055)
  const need=r=>new V().crossVectors(r,push).multiplyScalar(-1)
  const low=b.clone().multiplyScalar(LONG.leg).add(foot),all=a.clone().multiplyScalar(LONG.thigh).add(low)
- out.k=need(low).dot(hinge);out.h=need(all).dot(X);out.o=stance>.8?55:0;out.d=need(foot).dot(X)
+ // On straight legs the body hangs on its ligaments and needs hardly any muscle.
+ const bow=smooth(10,32,a.angleTo(b)/RAD)
+ out.k=bow*need(low).dot(hinge);out.h=bow*need(all).dot(X);out.o=stance>.8?40:0;out.d=need(foot).dot(X)
  return out
 }
 // Strength of an adult at each joint in Nm, flexor side and extensor side, rounded from dynamometer studies.
@@ -160,7 +162,7 @@ export function effort(arms,load,speed){
   // Moving takes more than holding: the side that shortens works, the other brakes a little.
   sum=Math.max(sum,need+.022*Math.max(0,sign*(speed[joint]||0)))
  }
- return clamp(sum,0,1)
+ return clamp(sum-.015,0,1)
 }
 
 // Pressure in an artery over one beat: steep rise, slow fall and the small second wave of the closing valve.
