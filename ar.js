@@ -1,4 +1,5 @@
 import {frameShown} from './snapshot.js'
+import {watch} from './frames.js'
 import {stabilizer,handTracker,inFrame} from './stabilizer.js'
 import {response} from './motion.js'
 import {scanner} from './scan.js'
@@ -603,6 +604,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
    return
   }
   const points=shownPoints=tracker.sample(now)
+  const rear=document.body.classList.contains('rear')
+  watch.frame?.(points,shot.canvas,p=>({x:w/2+(rear?p.x-.5:.5-p.x)*vw*k,y:H/2+(p.y-.5)*vh*k}),now)
   const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint&&(!wholePose||localJoint.manual),outline,closeness:closeness(now)}
   const seen=body.track(result,cam,point,r,dt,net)
   localJoint?.draw(ctx,w,H,vw,vh,k)
