@@ -110,6 +110,25 @@ for(const [a,b] of [[11,12],[23,24],[13,15],[26,28],[7,8],[27,31]]){
  console.log('Turning to profile OK')
 }
 
+// Without real depth the two shoulders still show a profile, and with only one arm in
+// sight the trunk stays turned instead of opening towards the camera.
+{
+ const {partialFit,acrossTrunk}=await import('./torso.js'),point=p=>new V((.5-p.x)*1000,(.5-p.y)*1000,-p.z*1000)
+ for(const sign of [1,-1]){
+  const lm=[],set=(i,x,y,z)=>lm[i]={x:.5+x/1000,y:.5+y/1000,z:z/1000,visibility:.9}
+  set(11,2,-3,sign*60);set(12,-2,3,-sign*60);set(13,2,280,sign*60)
+  const memory={age:0},side=partialFit(lm,point,defaults,true,'Vai',true,'',1,memory)
+  assert.equal(side?.pair,'11-12','the shoulders were dropped in profile')
+  memory.across=acrossTrunk(side.matrix);assert(memory.across.z*sign>.9,'turned to the wrong side')
+  lm[11].z=lm[12].z=0
+  assert(acrossTrunk(partialFit(lm,point,defaults,true,'Vai',true,'',1,memory).matrix).z*sign>.9,'flat shoulders forgot the turn')
+  lm[12].visibility=.2
+  const arm=partialFit(lm,point,defaults,true,'Vai',true,'',1,memory)
+  assert.equal(arm.partial,'local');assert(acrossTrunk(arm.matrix).z*sign>.9,'one arm turned the trunk to the camera')
+ }
+ console.log('Profile without depth OK')
+}
+
 // Turning back and forth: neither hips at the edge of the picture nor a detector that
 // briefly swaps front and back may make the spine jump.
 {
