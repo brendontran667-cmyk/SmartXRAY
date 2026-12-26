@@ -207,7 +207,8 @@ function articulate(mesh,root,points,base,dt){
 
 
  // One joint frame is used by the bone render and by the soft-tissue palette.
- function handJointFrames(T,bones,data){
+ // rest and carpus, the atlas hand and the place of its wrist bones, tell where the metacarpals begin.
+ export function handJointFrames(T,bones,data,rest,carpus){
   const V=T.Vector3,pts=data.points,wrist=pts[0],middle=pts[9]
   const lateral=pts[17].clone().sub(pts[5]),up=middle.clone().sub(wrist)
   const width=lateral.length(),height=up.length()
@@ -216,9 +217,12 @@ function articulate(mesh,root,points,base,dt){
   const normal=new V().crossVectors(lateral,up).normalize()
   if(normal.lengthSq()<.5)return null
   const unit=.55*height/94+.45*width/68
-  return bones.map(([end,start,,,length])=>{
+  return bones.map(([end,start,,,length],i)=>{
    const A=pts[start].clone(),B=pts[end].clone()
-   if(start===0)A.lerp(B,.16).addScaledVector(B.clone().sub(middle),.23)
+   // The detector marks the base of the thumb at the skin, away from the trapezium that carries it, and
+   // knows no base of the others. A metacarpal hardly moves at its base, so it stays on the wrist bones.
+   if(rest&&carpus&&METACARPALS.has(end))A.copy(rest.joints[i].A).applyMatrix4(carpus)
+   else if(start===0)A.lerp(B,.16).addScaledVector(B.clone().sub(middle),.23)
    if([4,8,12,16,20].includes(end))B.lerp(A,.09)
    const d=B.clone().sub(A),len=d.length()
    if(!Number.isFinite(len)||len<1)return null
@@ -722,7 +726,7 @@ export function wholeBody(head,torso,material,update,warp){
   handRig?.hide()
   const picked=matches.value?entries[+matches.value]:null
   let rigVisible=false
-  const frames=partial==='hand'&&root&&handData?handJointFrames(T,fingerBones,handData):null
+  const frames=partial==='hand'&&root&&handData?handJointFrames(T,fingerBones,handData,handRest[handData.side],root):null
   if(frames)handData.frames=frames
   const rest=frames&&handRest[handData.side]
   const matrices=rest?handPalette(T,rest,frames,root,handMatrices[handData.side]):null
@@ -769,8 +773,8 @@ export function wholeBody(head,torso,material,update,warp){
   anchor.userData.torsoWarp=root&&partial!=='local'&&partial!=='hand'?warp:null
   const headPose=face||(root&&points[7]&&points[8]?headTransform(root,points[7],points[8],points[0]):null)
   for(const [side,data] of Object.entries(hands)){
-   data.frames=handJointFrames(T,fingerBones,data)
    const rest=handRest[side],zone='hand.'+side,base=poses.get(zone)
+   data.frames=handJointFrames(T,fingerBones,data,rest,base)
    if(!data.frames||!base){delete hands[side];continue}
    const palette=handPalette(T,rest,data.frames,root,handMatrices[side])
    if(palette){
