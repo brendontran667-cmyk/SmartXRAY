@@ -177,7 +177,7 @@ export function handTracker(limit=2){
   return d<.2+(time-slot.seen)*.0006?d:Infinity
  }
  const create=()=>{
-  const filter=stabilizer(21,{margin:.3,patience:260,misses:5,fade:200,fast:30,slow:90,whole:true})
+  const filter=stabilizer(21,{margin:.3,patience:340,misses:5,fade:200,fast:30,slow:90,whole:true})
   // Continue the last movement briefly, so crossing hands keep their identity.
   const slot={filter,palm:null,vx:0,vy:0,seen:-Infinity,fed:-Infinity,votes:0,side:null,shape:null,arm:null,odd:false}
   slot.at=time=>{
@@ -308,7 +308,7 @@ export function handTracker(limit=2){
     const {filter,side}=slot,hand=filter.sample(time)
     if(!hand.every(Boolean))return null
     // Without a wrist to follow, a hand lost in the middle of a movement is somewhere else.
-    const quick=ramp(1000*Math.hypot(slot.vx*ax,slot.vy*ay),.25,.7),age=time-slot.fed-Math.max(120,2.6*interval)
+    const quick=ramp(1000*Math.hypot(slot.vx*ax,slot.vy*ay),.25,.7),age=time-slot.fed-Math.max(170,2.6*interval)
     const fade=age>0?1-quick*clamp(age/90):1
     return {hand,side,fade:fade*Math.min(...hand.map(p=>p.fade)),held:hand[9].held}
    }).filter(h=>h?.fade>.01)

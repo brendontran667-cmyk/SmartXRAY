@@ -70,33 +70,40 @@ const latency=+(process.env.LATENCY||120),check=!process.env.REPORT
      if(!window.start||!document.querySelector('#back')?.width)return
      const mask=document.querySelector('#model')?.style.maskImage||'',alpha=[...mask.matchAll(/rgba?\([^)]*?(?:,\s*([\d.]+))?\)/g)].map(m=>/^rgb\(/.test(m[0])?1:+(m[1]??1))
      const opacity=!mask||mask==='none'?1:Math.max(0,...alpha)
-     const note=document.querySelector('#notes span'),shift=note?parseFloat(note.style.left)+note.offsetWidth/2:NaN
+     // The text of a label rests. The tip of its line stays on one point of the model.
+     const tips=(window.smartXrayLabels?.().shown||[]).filter(s=>Number.isFinite(s.ax)).map(s=>[s.name+' '+s.point,s.ax])
      const shown=stampOf(document.querySelector('#back'))-window.start
-     samples.push({t:performance.now()-window.start,shown,opacity:calls?opacity:0,x:shift})
+     samples.push({t:performance.now()-window.start,shown,opacity:calls?opacity:0,tips})
     }
     sample()
    },latency)
    await p.goto(process.env.URL||'http://localhost:3100/')
    await p.evaluate(i=>document.querySelectorAll('#cards button')[i].click(),region)
-   await p.evaluate(()=>document.querySelector('#annotate').click())
+   await p.evaluate(()=>{const b=document.querySelector('#annotate');if(!b.checked)b.click()})
    await p.waitForFunction(()=>window.samples?.at(-1)?.t>12500,null,{timeout:120000})
    const result=await p.evaluate(()=>{
     const list=samples.filter(s=>s.t>1200),visible=list.filter(s=>s.opacity>.5)
     let flashes=0
     for(let i=1;i<list.length;i++)if(list[i-1].opacity>.5&&list[i].opacity<=.5)flashes++
-    const still=visible.filter(s=>s.t<5900&&Number.isFinite(s.x)).map(s=>s.x),mean=still.reduce((a,b)=>a+b,0)/still.length
-    const jitter=Math.sqrt(still.reduce((a,b)=>a+(b-mean)**2,0)/still.length)
-    const moving=visible.filter(s=>s.t>6500&&Number.isFinite(s.x)).map(s=>s.x-(mean-640*truth(s.shown)))
+    // Where a point is, less where the body was in the shown picture. Taken for the point that is
+    // labelled the longest, because a label may move to another one.
+    const spread=part=>{
+     const tracks={}
+     for(const s of part)for(const [key,x] of s.tips)(tracks[key]??=[]).push(x+640*truth(s.shown))
+     const list=Object.values(tracks).sort((a,b)=>b.length-a.length)[0]||[],mean=list.reduce((a,b)=>a+b,0)/list.length
+     return {points:list.length,error:Math.sqrt(list.reduce((a,b)=>a+(b-mean)**2,0)/list.length)}
+    }
+    const still=spread(visible.filter(s=>s.t>2500&&s.t<5900)),moving=spread(visible.filter(s=>s.t>6500))
     const age=list.reduce((a,s)=>a+s.t-s.shown,0)/list.length
-    const lag=Math.sqrt(moving.reduce((a,b)=>a+b*b,0)/moving.length)
     const shots=pictures.filter(t=>t-start>1200)
-    return {flashes,visible:+(100*visible.length/list.length).toFixed(1),jitterPx:+jitter.toFixed(2),movingErrorPx:+lag.toFixed(1),pictureAgeMs:Math.round(age),videoFps:+(1000*(shots.length-1)/(shots.at(-1)-shots[0])).toFixed(1)}
+    return {flashes,visible:+(100*visible.length/list.length).toFixed(1),jitterPx:+still.error.toFixed(2),movingErrorPx:+moving.error.toFixed(1),points:[still.points,moving.points],pictureAgeMs:Math.round(age),videoFps:+(1000*(shots.length-1)/(shots.at(-1)-shots[0])).toFixed(1)}
    })
    console.log(title.padEnd(8),JSON.stringify(result))
    assert.deepEqual(errors,[])
    if(check){
     assert(result.flashes<=1,'model flashes')
     assert(result.visible>97,'model hidden while the subject is present')
+    assert(Math.min(...result.points)>30,'nothing to measure')
     assert(result.jitterPx<1.5,'jitter while still')
    }
   }finally{await browser.close()}

@@ -416,4 +416,4 @@ function uncross(list,blocks,pitch,side){
 }
 // For tests: names in the last hidden picture, names shown, and how many points of each part
 // lay in front of everything drawn, which means that place() and the shaders disagree.
-globalThis.smartXrayLabels=()=>{const was=check;check={};return {sight:[...sight.values()].map(e=>[e.name,e.rank,e.area]),shown:[...shown.values()].map(s=>({name:s.name,x:s.x,y:s.y,ax:s.ax,ay:s.ay})),wrong:was}}
+globalThis.smartXrayLabels=()=>{const was=check;check={};return {sight:[...sight.values()].map(e=>[e.name,e.rank,e.area]),shown:[...shown.values()].map(s=>({name:s.name,x:s.x,y:s.y,ax:s.ax,ay:s.ay,point:s.fixed?'joint':s.t.mesh.id+':'+(s.spot.vertex??-1)})),wrong:was}}
