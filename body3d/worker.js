@@ -1,18 +1,20 @@
 // Runs InstantHMR (one crop, with its kinematic fit) and hands each pose to the mesh worker, so the next
-// picture can start while the previous body is still being built.
+// picture can start while the previous body is still being built. Started without a mesh worker, it answers
+// with the 70 body points instead: that is what the app uses.
 import * as ort from 'onnxruntime-web/webgpu'
 import {crop,follow,PoseFilter} from './geometry.js'
 import {download} from './download.js'
 
 const SIZE=288
 const canvas=new OffscreenCanvas(SIZE,SIZE),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
-let network,meshes,box=null,filter=new PoseFilter()
+let network,meshes,skeleton,box=null,filter=new PoseFilter()
 
 async function graphicsCard(){
  const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}).catch(()=>null)
  if(!adapter)return {ok:false,why:'trình duyệt không có WebGPU'}
  const {vendor='',architecture='',description=''}=adapter.info||{}
  const name=[vendor,architecture,description].filter(Boolean).join(' ')
+ if(adapter.info?.isFallbackAdapter||/swiftshader|llvmpipe/i.test(name))return {ok:false,name,why:'máy không có card đồ họa'}
  if(!adapter.features.has('shader-f16'))return {ok:false,name,why:'card đồ họa không hỗ trợ số 16 bit'}
  return {ok:true,name}
 }
@@ -23,6 +25,8 @@ async function start({model,device},port){
  // More threads need headers that GitHub Pages does not send.
  ort.env.wasm.numThreads=1
  const card=await graphicsCard()
+ // The app has other detectors for devices without a usable card.
+ if(device==='gpu'&&!card.ok)throw Error('AI 3D không chạy được: '+card.why)
  let gpu=device!=='cpu'&&card.ok,why=device==='cpu'?'':card.why||''
  const load=async name=>download(`instanthmr-${name}-fit1.onnx`,(done,total)=>postMessage({progress:{name,done,total}}))
  const open=async(name,backend)=>{
@@ -38,11 +42,12 @@ async function start({model,device},port){
  if(gpu)try{
   model=model==='auto'?'medium':model
   network=await open(model,'webgpu')
- }catch(e){gpu=false;why='card đồ họa báo lỗi: '+String(e.message||e).slice(0,200);model='nano'}
+ }catch(e){if(device==='gpu')throw e;gpu=false;why='card đồ họa báo lỗi: '+String(e.message||e).slice(0,200);model='nano'}
  if(!gpu){
   model=model==='auto'?'nano':model
   network=await open(model,'wasm')
  }
+ if(!meshes)skeleton=await ort.InferenceSession.create(new Uint8Array(await (await fetch(new URL('joints.onnx',location.href))).arrayBuffer()),{executionProviders:['wasm']})
  postMessage({ready:{model,backend:gpu?'webgpu':'cpu',card:card.name||'',why}})
 }
 
@@ -69,6 +74,12 @@ async function estimate({image,time,person,sent}){
  for(let i=0,j=0;i<rgba.length;i+=4){pixels[j++]=rgba[i];pixels[j++]=rgba[i+1];pixels[j++]=rgba[i+2]}
  const prepared=performance.now(),out=await infer(network,pixels,cut,{f,w,h}),inferred=performance.now()
  box=follow(out.joints_2d,w,h)
+ if(skeleton){
+  image.close()
+  const T=ort.Tensor,{joints_3d}=await skeleton.run({mhr_params:new T('float32',out.mhr_params,[1,204]),shape_params:new T('float32',out.shape_params,[1,45])})
+  const deep=Float32Array.from(joints_3d.data,(v,i)=>v+out.cam_trans[i%3])
+  return postMessage({flat:out.joints_2d,deep,focal:f,w,h,ms:performance.now()-prepared})
+ }
  const pose=filter.next(Float32Array.from(out.mhr_params),time)
  meshes.postMessage({image,pose,shape:out.shape_params,shift:out.cam_trans,focal:f,sent,ai:inferred-prepared},[image])
  postMessage({free:true,box})

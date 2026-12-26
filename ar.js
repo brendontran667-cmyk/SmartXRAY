@@ -602,7 +602,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   const camera=cameraFrames&&cameraMark?(cameraFrames-cameraMark)*1000/elapsed:0
   cameraMark=cameraFrames
   budget.update(fps,latency,camera)
-  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':''),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
+  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.deep?'AI 3D · ':'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':''),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
   if(budget.density!==density)pendingRatio=budget.density
   net.rich=budget.rich
   frames=0;mark=performance.now()
