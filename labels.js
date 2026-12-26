@@ -8,6 +8,7 @@ import marks from './landmarks.js'
 import {skinned} from './full.js'
 import {cover} from './snapshot.js'
 import {placed,apart} from './shape.js'
+import {drawWound} from './wound.js'
 import * as T from 'three'
 const V=T.Vector3
 // Line colour by layer, in the order of the layers in trauma.js. The last one is for joints.
@@ -333,7 +334,37 @@ function choose(cam,area,joints){
  }
 }
 // Called after every drawn frame. joints: names with a place on the screen, from frameUI.
+// The vertex of a structure closest to a place in the left atlas, in every mesh that has this structure.
+export function pointNear(name,side,x,y,z){
+ const both=[name+'.'+side,...side==='l'?[name]:[]],list=[]
+ if(side==='r')x=-x
+ for(const t of things){
+  if(!t||!both.includes(t.source))continue
+  const p=t.mesh.geometry.attributes.position
+  let best=Infinity,vertex=-1
+  for(let i=t.first;i<t.first+t.count;i++){
+   const d=(p.getX(i)-x)**2+(p.getY(i)-y)**2+(p.getZ(i)-z)**2
+   if(d<best){best=d;vertex=i}
+  }
+  if(vertex>=0)list.push({mesh:t.mesh,vertex,far:best})
+ }
+ return list.length?list.sort((a,b)=>a.far-b.far):null
+}
+// Where such a point is on the screen now, or null while nothing is drawn there.
+export function follow(points,cam,rear){
+ // A nerve comes in pieces, one for each part of a limb. Only the piece that holds the place counts.
+ const at=points.find(q=>q.far<=points[0].far+400&&shownNow(q.mesh))
+ if(!at)return null
+ place(at.mesh,p,at.vertex)
+ const y=cam.top-p.y
+ return p.x<0||p.x>cam.right||y<0||y>cam.top||!inside(p.x,y)?null:{x:rear?cam.right-p.x:p.x,y}
+}
+function shownNow(mesh){
+ for(let m=mesh;m;m=m.parent)if(!m.visible)return false
+ return (mesh.material.uniforms?.sideFade?.value??1)>.5
+}
 export function annotate(r,ar,net,cam,root,joints){
+ drawWound(cam,document.body.classList.contains('rear'),root)
  if(!settings.labels||settings.index<0){if(shown.size||sight.size)clearLabels();return}
  const now=performance.now(),dt=Math.min(200,now-before);before=now
  if(!root)return
