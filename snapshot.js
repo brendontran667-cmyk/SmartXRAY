@@ -1,6 +1,8 @@
+import {lens,opening} from './lens.js'
 // Saves the camera picture together with the model, exactly as it is shown.
 // What hides part of the model on screen, filled in by frameUI. CSS masks are not part of the canvas.
-export const cover={circles:[],alpha:1}
+// middle: where the region in view is and how large, without the mirroring of the rear camera.
+export const cover={circles:[],alpha:1,middle:null}
 let waiting=null
 const $=s=>document.querySelector(s)
 // The drawing buffer is only readable in the frame that filled it, so the next frame answers.
@@ -45,9 +47,14 @@ function compose(k){
  // The front camera is shown like a mirror; with the rear camera the model is turned instead.
  const mirrored=(on,draw)=>{ctx.save();screen();if(on){ctx.translate(w,0);ctx.scale(-1,1)}draw();ctx.restore()}
  mirrored(!rear,()=>ctx.drawImage(back,(w-vw)/2,(h-vh)/2,vw,vh))
+ const round=(radius,draw)=>{ctx.save();screen();ctx.beginPath();ctx.arc(lens.x,lens.y,Math.max(0,radius),0,7);draw();ctx.restore()}
+ // Like #lensBack and #lens in trauma.css.
+ if(lens.on&&lens.seen)round(opening(),()=>{ctx.fillStyle='#07060cb3';ctx.fill()})
  const shape=masked(model,w,h)
  mirrored(rear,()=>{ctx.globalAlpha=+(model.style.opacity||1);ctx.drawImage(shape,0,0,w,h)})
+ if(lens.on)round(lens.radius,()=>{ctx.lineWidth=3;ctx.strokeStyle='#e9fbff';ctx.stroke()})
  screen()
+ if(lens.on)caption(ctx,$('#lens span'))
  ctx.globalAlpha=+($('#notes').style.opacity||1)
  for(const el of labels)label(ctx,el)
  return picture
@@ -65,6 +72,15 @@ function masked(model,w,h){
  ctx.globalCompositeOperation='destination-in'
  ctx.drawImage(mask,0,0)
  return copy
+}
+// The name below the lens.
+function caption(ctx,el){
+ if(!el.textContent)return
+ const b=el.getBoundingClientRect()
+ ctx.fillStyle='#051526e6';ctx.beginPath();ctx.roundRect(b.left,b.top,b.width,b.height,b.height/2);ctx.fill()
+ ctx.fillStyle='#f1faff';ctx.font=getComputedStyle(el).font;ctx.textBaseline='middle';ctx.textAlign='center'
+ ctx.fillText(el.textContent,b.left+b.width/2,b.top+b.height/2)
+ ctx.textAlign='start'
 }
 // Draws one label with its line, following #notes in trauma.css.
 function label(ctx,el){

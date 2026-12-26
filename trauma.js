@@ -8,6 +8,8 @@ import {motionPanel,wireMotion} from './motion-panel.js'
 import {casesPanel,wireCases,casesOf} from './cases-panel.js'
 import {toolbar,wireToolbar,closeTool,toolOpen,hideCard,readout,lean} from './toolbar.js'
 import {clearLabels} from './labels.js'
+import {lens} from './lens.js'
+import {wireLens,closeLens,freshLens} from './lens-view.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
 const regions=[
@@ -58,7 +60,8 @@ export function launch(){
  <div id="welcome"><div class="intro"><small>Chào mừng đến với</small><h1>Khoa Ngoại Chấn Thương</h1></div>
  <div id="cards">${cards.map(i=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${regions[i][0]}${arrow}</span></button>`).join('')}</div></div>
  <div id="where"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button><strong></strong></div>
- <div id="actions"><button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
+ <div id="actions"><button id="lensToggle" aria-pressed="false" aria-label="Kính lúp X-ray" title="Kính lúp X-ray">${icon('M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15.2 15.2 21 21M6.5 9.5q3.5-3 7 0M6.5 12q3.5-3 7 0')}</button>
+ <button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
  <button id="adjustments">${icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button></div>
  ${toolbar(tools)}
@@ -98,7 +101,7 @@ export function launch(){
    else tabButtons[i].removeAttribute('aria-label')
   })
   if(!document.body.classList.contains('whole'))return
-  document.querySelectorAll('#networks input').forEach((el,i)=>el.checked=settings.enabled[i+2]||needs.has(i+2))
+  document.querySelectorAll('#networks input').forEach((el,i)=>el.checked=settings.enabled[i+2]||needs.has(i+2)||lens.on&&i!==4)
   document.oninput?.({target:panel})
  }
  // Muscles come with their tendons, which can then be switched off on their own.
@@ -143,6 +146,7 @@ export function launch(){
   $('#saved').textContent=text
   clearTimeout(hide);hide=setTimeout(()=>$('#saved').textContent='',time)
  }
+ wireLens($('#model'),{change:sync,tell})
  const first=[...$('#first').children]
  first.forEach((b,i)=>b.onclick=()=>bodyAI.prefer(!!i))
  let before
@@ -183,10 +187,10 @@ export function launch(){
   settings.index=-1
  }
  // Back to the regions. Turning the camera or changing region keeps the open tool and card.
- function leave(){close();closeTool();hideCard()}
+ function leave(){close();closeLens();closeTool();hideCard()}
  window.traumaError=message=>{if(settings.index>=0){document.body.classList.remove('waiting');lean(false);$('#issue').textContent=message;$('#issue').hidden=false}}
  async function open(i){
-  close()
+  close();freshLens()
   const id=epoch,[name,view,zones]=regions[i]
   settings.index=i
   casesOf(i)
@@ -269,7 +273,8 @@ export function frameUI(points,hands,cam,root,trunks={}){
  const i=settings.index,notes=$('#notes'),canvas=$('#model')
  if(i<0||!notes)return []
  const masks=[],circles=[],items=[],unit=root?.elements?Math.max(Math.hypot(...root.elements.slice(0,3)),Math.hypot(...root.elements.slice(4,7))):0
- let shown=0,held=true
+ let shown=0,held=true,best=0
+ cover.middle=null
  // The more reliable side decides the status; each side fades on its own.
  function use(...joints){
   const f=Math.min(...joints.map(p=>p.fade??1))
@@ -277,6 +282,8 @@ export function frameUI(points,hands,cam,root,trunks={}){
   if(!joints.some(p=>p.held))held=false
   return f
  }
+ // Where the lens starts: in the middle of the side that is seen best.
+ function middle(p,f,reach){if(f>best){best=f;cover.middle={x:p.x,y:cam.top-p.y,reach}}}
  function note(p,title){
   if(p)items.push([p,title])
  }
@@ -286,6 +293,7 @@ export function frameUI(points,hands,cam,root,trunks={}){
   const at=y=>trunks.midline(y).applyMatrix4(root)
   // Wide enough for the muscles of the back, or it cuts them into a strip.
   for(let y=-400;y<=320;y+=80)mask(at(y),at(y+100),1.08,f,(y<120?205:130)*unit)
+  middle(at(20),f,220*unit)
   note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng')
  }else if(root){
   const [a,b,r,title]=anchors[i]
@@ -293,6 +301,7 @@ export function frameUI(points,hands,cam,root,trunks={}){
    const p=set[a+j],q=set[b+j]
    if(!p||!q)continue
    const f=use(p,q)
+   middle(p.clone().lerp(q,r?.1:.5),f,1.2*p.distanceTo(q))
    // Wide enough for the whole shoulder blade, collarbone or half pelvis.
    if(r)mask(p,q,r,f,i===0?250*unit:i===5?225*unit:r*unit*({2:248,7:363,9:122,11:111}[i]||0))
    else if(hands?.length>1&&hands.some(h=>h[0].fade<1)){

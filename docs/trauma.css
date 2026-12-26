@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 body{margin:0;font:15px Arial,sans-serif;color:#f1faff;background:radial-gradient(ellipse at 8% 15%,#16546988,transparent 50%),radial-gradient(ellipse at 95% 90%,#283c7f88,transparent 55%),linear-gradient(120deg,#03121f,#0a223c 51%,#081120);min-height:100dvh}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(#92dbff09 1px,transparent 1px),linear-gradient(90deg,#92dbff09 1px,transparent 1px);background-size:56px 56px;mask-image:linear-gradient(120deg,#000,transparent 54%,#000)}
-[hidden],body>header>:not(.brand),aside,article>:not(#back,#model,video),main>:not(article),body:not(.exam) :is(.wound,#controls,#actions,#notes,#issue,#where,#dock,#card,#readout),.lean :is(#controls,#where,#dock,#card,#readout,#shoot,#reverse,header),.exam #welcome{display:none!important}
+[hidden],body>header>:not(.brand),aside,article>:not(#back,#lensBack,#model,video),main>:not(article),body:not(.exam) :is(.wound,#controls,#actions,#notes,#issue,#where,#dock,#card,#readout),.lean :is(#controls,#where,#dock,#card,#readout,#shoot,#reverse,header),.exam #welcome{display:none!important}
 body>header{position:relative;z-index:4;height:82px;display:flex;align-items:center;padding:0 4%;border-bottom:1px solid #c4e9ff1a;background:#04111d33}
 .brand{display:flex;align-items:center;gap:18px;font-size:22px;letter-spacing:-1px}
 .brand img{width:155px;display:block}
@@ -47,7 +47,7 @@ article,canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
 #card h2{margin:0;font-size:16px;line-height:1.3}
 #card header button{padding:7px}
 #cardBody{padding:12px 16px 16px}#cardBody p{margin:0 0 10px}#cardBody>:last-child{margin-bottom:0}
-#readout{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:4;pointer-events:none;width:max-content;max-width:min(420px,92vw);padding:7px 14px;border-radius:14px;background:#051526cc;font-size:14px;line-height:1.4;text-align:center;white-space:pre-line}
+#readout{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:4;pointer-events:none;width:max-content;max-width:min(430px,92vw);padding:7px 14px;border-radius:14px;background:#051526cc;font-size:14px;line-height:1.4;text-align:center;white-space:pre-line}
 #controls,#issue{position:fixed;right:94px;top:66px;width:min(310px,93vw);background:#071c30cc;padding:16px;max-height:calc(100dvh - 80px);overflow:auto;z-index:5;font-size:14px}
 #tabs{display:flex;position:sticky;top:-16px;z-index:1;margin:-16px -16px 14px;padding:8px 6px 0;background:#0a2136;border-bottom:1px solid #c6efff30}
 #tabs button{flex:1 1 auto;min-width:40px;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px 9px;font-size:11px;white-space:nowrap;color:#a9c4d4;border-bottom:2px solid transparent}
@@ -131,3 +131,38 @@ article.live #model{cursor:pointer}
 @media(max-width:660px){#card{max-height:36dvh;font-size:13px;line-height:1.4}#card header{padding:6px 6px 6px 14px}#cardBody{padding:9px 14px 12px}
 #card .facts{display:grid;grid-template-columns:82px 1fr;gap:6px 8px}#card .facts dt{margin:0;padding-top:1px}#card .facts p,#card .links{grid-column:1/3;margin:0}#card .facts dt:has(+.links){grid-column:1/3}}
 @media(max-width:660px){#card.aside{top:62px;bottom:auto}body:not(.open) #card.aside:not([hidden])~#readout{top:auto;bottom:calc(74px + env(safe-area-inset-bottom))}}
+
+#actions #lensToggle[aria-pressed=true]{background:#8be6f4}
+body:not(.exam) :is(#strip,#lens),body:not(.lens) :is(#lens,#lensBack),.lean :is(#strip,#lensToggle){display:none!important}
+.waiting #lensToggle{opacity:.45;pointer-events:none}
+.lens #model{touch-action:none;cursor:none!important}
+#lens,#lensBack{--r:100px;position:fixed;left:0;top:0;width:0;height:0;pointer-events:none}
+#lens{z-index:3}
+#lens i,#lensBack:before{content:"";position:absolute;left:calc(-1*var(--r));top:calc(-1*var(--r));width:calc(2*var(--r));height:calc(2*var(--r));border-radius:50%}
+#lens i{border:3px solid #e9fbff;box-shadow:0 0 0 1px #04121f88,0 6px 26px #000a,inset 0 0 0 1px #04121f88,inset 0 0 22px #000b}
+#lensBack{transition:opacity .3s}
+#lensBack:before{background:#07060cb3}
+#lens b{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #04121fb0}
+#lens span{position:absolute;width:max-content;max-width:min(320px,94vw);padding:4px 12px;border-radius:14px;background:#051526e6;font-size:14px;line-height:18px;text-align:center}
+#lens span:empty{display:none}
+#strip{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;width:min(430px,calc(100vw - 200px));padding:10px 12px;border:1px solid #c6efff40;border-radius:18px;background:#071c30e6}
+#strip input{display:block;width:80%;height:22px;margin:0 10%;touch-action:none}
+#lensSteps,#lensSwitches{display:flex;gap:4px}
+#lensSteps button{flex:1 1 0;min-width:0;padding:4px 0 7px;font-size:12px;line-height:14px;color:#a9c4d4;display:flex;justify-content:center;text-align:center}
+#lensSteps [aria-pressed=true]{color:#8be6f4;font-weight:bold}
+#lensSwitches{gap:6px;margin-top:3px}
+#lensSwitches button{flex:1;padding:8px 2px;border:1px solid #bdefff45;border-radius:10px;font-size:13px;white-space:nowrap}
+#lensSwitches [aria-pressed=true]{color:#052230;background:#8be6f4}
+.exam #trackState{bottom:calc(18px + var(--strip,0px) + env(safe-area-inset-bottom))}.exam #saved{bottom:calc(68px + var(--strip,0px) + env(safe-area-inset-bottom))}
+@media(min-width:661px){#card{max-height:calc(100dvh - 130px - var(--strip,0px))}#controls{max-height:calc(100dvh - 80px - var(--strip,0px))}}
+@media(min-width:661px) and (max-height:480px){#card{max-height:calc(100dvh - 76px - var(--strip,0px))}}
+@media(max-width:660px){
+#strip{left:8px;right:8px;width:auto;transform:none;bottom:calc(74px + env(safe-area-inset-bottom))}
+.open #strip{display:none}
+#card:not(.aside){bottom:calc(74px + var(--strip,0px) + env(safe-area-inset-bottom))}
+.exam #trackState{bottom:calc(78px + var(--strip,0px) + env(safe-area-inset-bottom))}.exam #saved{bottom:calc(126px + var(--strip,0px) + env(safe-area-inset-bottom))}
+.lean #trackState{bottom:calc(18px + env(safe-area-inset-bottom))}
+body:not(.open) #card.aside:not([hidden])~#readout{bottom:calc(74px + var(--strip,0px) + env(safe-area-inset-bottom))!important}
+#lensSteps button{font-size:11px}
+}
+@media(max-width:360px){#actions button{padding:8px}#where strong{font-size:14px;padding-right:10px}}

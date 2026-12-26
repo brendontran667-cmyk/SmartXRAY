@@ -16,7 +16,7 @@ const places=require('esbuild').buildSync({entryPoints:[__dirname+'/toolbar.js']
    // Nothing on the screen may cover anything else or leave the screen.
    const apart=async what=>{
     const wrong=await p.evaluate(()=>{
-     const list=['#where','#actions','#dock','#controls','#card','#readout'].map(s=>[s,document.querySelector(s).getBoundingClientRect()]).filter(([,r])=>r.width),bad=[]
+     const list=['#where','#actions','#dock','#controls','#card','#readout','#strip'].map(s=>[s,document.querySelector(s).getBoundingClientRect()]).filter(([,r])=>r.width),bad=[]
      for(const [s,r] of list)if(r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight)bad.push(s+' leaves the screen')
      list.forEach(([s,a],i)=>{for(const [t,b] of list.slice(i+1))if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)bad.push(s+' covers '+t)})
      return bad
@@ -35,6 +35,15 @@ const places=require('esbuild').buildSync({entryPoints:[__dirname+'/toolbar.js']
    await apart('card')
    if(viewport.width>1000){await tool('layers');await apart('card and panel');await tool('layers')}
    if(viewport.width<660){await tool('layers');assert(!await p.isVisible('#card'));await tool('layers');assert(await p.isVisible('#card'),'The card comes back')}
+   // The bar of the lens finds its place next to all of them.
+   await p.evaluate(()=>document.querySelector('#lensToggle').click());await p.waitForTimeout(100)
+   assert(await p.isVisible('#strip'))
+   await apart('lens');await tool('layers')
+   if(viewport.width>1000||viewport.width<660)await apart('lens and panel')
+   await tool('layers')
+   await p.evaluate(()=>places.moveCard(true));await p.waitForTimeout(100);await apart('lens and the card at its other place');await p.evaluate(()=>places.moveCard(false))
+   await p.evaluate(()=>document.querySelector('#lensToggle').click())
+   assert(!await p.isVisible('#strip'))
    await p.evaluate(()=>places.showCard('Thẻ khác',document.createElement('p')))
    assert.equal(await p.evaluate(()=>shut),1)
    await p.evaluate(()=>places.hideCard())

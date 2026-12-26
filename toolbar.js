@@ -8,16 +8,19 @@ export const toolbar=tools=>{
  return `<div id="dock" role="group" aria-label="Công cụ">${list.map(([id,name,d])=>`<button data-tool="${id}" aria-expanded="false" aria-controls="tool-${id}">${icon(d)}<span>${name}</span></button>`).join('')}</div>
  <div id="controls" hidden>${list.map(([id,name,,html])=>`<section class="tool" id="tool-${id}" aria-label="${name}" hidden>${html}</section>`).join('')}</div>
  <section id="card" aria-labelledby="cardTitle" hidden><header><h2 id="cardTitle"></h2><button id="closeCard" aria-label="Đóng thẻ">${icon('M6 6l12 12M18 6 6 18')}</button></header><div id="cardBody"></div></section>
- <div id="readout" hidden></div>`
+ <div id="strip" hidden></div><div id="readout" hidden></div>`
 }
 // Free part of the screen in pixels from each edge, for the names drawn by labels.js.
 export const free={left:0,right:0,top:0,bottom:0}
 let onCardClose=null
 function measure(){
  const box=s=>{const r=$(s)?.getBoundingClientRect();return r?.width?r:null}
- const w=innerWidth,h=innerHeight,panels=[box('#dock'),box('#controls'),box('#card')].filter(Boolean),line=box('#readout')
+ const w=innerWidth,h=innerHeight,panels=[box('#dock'),box('#controls'),box('#card')].filter(Boolean),line=box('#readout'),strip=box('#strip')
  const low=line&&line.top>h/2
  Object.assign(free,{left:0,right:0,top:line&&!low?line.bottom+6:0,bottom:low?h-line.top:0})
+ if(strip)free.bottom=Math.max(free.bottom,h-strip.top)
+ // Whatever else sits at the bottom moves up by this much.
+ document.body.style.setProperty('--strip',strip?strip.height+8+'px':'0px')
  for(const r of panels){
   // Wide ones along the bottom on a phone, the others at a side.
   if(r.width>w*.6&&r.top<h/4)free.top=Math.max(free.top,r.bottom+6)
@@ -66,6 +69,9 @@ export function hideCard(){
  $('#cardBody').replaceChildren()
  measure();last?.()
 }
+// A low bar at the bottom for something that is used while looking at the picture. body is an element.
+export function showStrip(body){$('#strip').replaceChildren(body);$('#strip').hidden=false;measure()}
+export function hideStrip(){$('#strip').hidden=true;$('#strip').replaceChildren();measure()}
 // One or two short lines at the top. An empty text hides them.
 export function readout(text){
  const el=$('#readout')
@@ -79,7 +85,7 @@ export function wireToolbar(){
  $('#closeCard').onclick=hideCard
  $('#adjustments').onclick=()=>lean(!document.body.classList.contains('lean'))
  const watch=new ResizeObserver(measure)
- for(const s of ['#dock','#controls','#card'])watch.observe($(s))
+ for(const s of ['#dock','#controls','#card','#strip'])watch.observe($(s))
  addEventListener('resize',measure)
  lean(false)
 }

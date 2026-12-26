@@ -209,7 +209,7 @@ Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu b�
 
 ## Thanh công cụ
 
-Màn hình camera chỉ có tên vùng cùng nút quay lại ở góc trái, ba nút (chụp, đổi camera, ẩn công cụ) ở góc phải và một thanh công cụ: mép phải trên máy tính, dưới cùng trên điện thoại cầm dọc. Bấm một công cụ để mở bảng của nó, bấm lần nữa để đóng. Mỗi lúc chỉ mở một bảng.
+Màn hình camera chỉ có tên vùng cùng nút quay lại ở góc trái, bốn nút (kính lúp, chụp, đổi camera, ẩn công cụ) ở góc phải và một thanh công cụ: mép phải trên máy tính, dưới cùng trên điện thoại cầm dọc. Bấm một công cụ để mở bảng của nó, bấm lần nữa để đóng. Mỗi lúc chỉ mở một bảng.
 
 - Lớp: bốn tab Xương (xương, dây chằng), Cơ (cơ, gân), Mạch máu (động mạch, tĩnh mạch, mao mạch), Thần kinh. Chấm xanh cho biết tab có lớp đang bật.
 - Hiển thị: X-ray hoặc Chân thật, độ sáng, độ đậm, chú thích.
@@ -221,6 +221,7 @@ toolbar.js giữ mọi vị trí trên màn hình. Phần mới không tự đ�
 
 - `pages` trong trauma.js: nội dung từng công cụ. Công cụ chưa có nội dung (`cases`) không hiện.
 - `showCard(tên, phần tử, khiĐóng)` và `hideCard()`: một thẻ nội dung, bên trái trên máy tính, phía trên thanh công cụ trên điện thoại.
+- `showStrip(phần tử)` và `hideStrip()`: một thanh thấp ở cạnh dưới, dành cho kính lúp.
 - `readout(chữ)`: một hoặc hai dòng ngắn ở giữa phía trên.
 - `free`: khoảng đã bị chiếm ở mỗi mép, labels.js dùng để đặt chú thích.
 - `setLayers(danh sách số lớp)` và `openRegion(số vùng)` trong trauma.js: đổi lớp và vùng từ phần khác.
@@ -244,6 +245,25 @@ Kiểm tra bằng node panel-test.cjs.
 Giới hạn: nội dung đã được AI rà soát (xem Rà soát nội dung y khoa), chưa có nhà giải phẫu duyệt. Không giải thích cử động của đầu, cổ và cột sống. Tay đưa ra trước hoặc sau dưới 30°, cổ chân nhìn từ phía trước và cử động nhỏ của ngón tay không được gọi tên vì camera đo không đủ chính xác. Atlas không có thần kinh mông dưới, nên thẻ cơ mông lớn chỉ ghi tên thần kinh này mà không làm sáng được. Chưa thử trên camera, MacBook hay iPhone thật.
 
 Kiểm tra: `node knowledge-test.mjs`, `node movement-test.mjs`, `node cards-test.cjs`.
+
+## Kính lúp X-ray
+
+Nút kính lúp ở góc trên bên phải bật một vòng tròn di chuyển được trên người. Ngoài vòng là hình camera, trong vòng là giải phẫu tại chỗ đó. Kính dùng được ở cả 13 vùng.
+
+- Di chuyển: rê chuột, hoặc kéo một ngón. Chạm ngoài vòng thì kính tới chỗ đó. Khi chuột rời đi để bấm nút, kính trở lại chỗ chuột vừa dừng.
+- Đổi cỡ: lăn chuột hoặc chụm hai ngón. Shift và lăn chuột đổi độ sâu.
+- Độ sâu: Da, Cơ nông, Cơ sâu, Mạch và thần kinh, Xương. Giữa hai nấc, lớp phía trên tan dần.
+- Hiện tên: tên cấu trúc ở chấm giữa. Chạm vào giữa hoặc vào tên để mở thẻ kiến thức. Tắt đi để đặt câu hỏi.
+- Ghim kính: kính bám vào điểm gần tâm nhất trên mô hình, đi theo cơ thể và lớn nhỏ theo khoảng cách. Kéo kính đang ghim thì nó ghim lại ở chỗ mới.
+- So sánh lớp: ngoài kính hiện các lớp đang bật trong công cụ Lớp, ví dụ cơ ở ngoài và xương ở trong.
+
+Kính không đổi các lớp đang bật. Mở một tình huống lâm sàng thì kính tắt.
+
+- `lens.js`: trạng thái, danh sách cơ nông, phần chung cho shader. `focus.js` ghi độ sâu của từng cấu trúc vào cùng ảnh nhỏ với vai trò (vai trò + 16 lần độ sâu) và bỏ các điểm ảnh ngoài vòng. Khi không so sánh, chỉ ô vuông quanh kính được vẽ.
+- `lens-view.js`: vòng, cử chỉ, ghim, tên. Thanh điều khiển nằm ở `showStrip` của toolbar.js.
+- Nông và sâu theo nhóm cơ quen dùng trong giáo trình. Đó là quy ước: cơ gấp các ngón nông được xếp vào lớp nông để thấy cơ gấp các ngón sâu, và mọi cơ không có trong danh sách là cơ sâu.
+- Giới hạn: ngoài phần cơ thể của vùng đang chọn thì trong kính không có gì. Khi thấy hai bàn tay, tên và ghim chỉ dùng được với một bàn tay. Chưa điều khiển được bằng bàn tay thật trước camera. Chưa thử trên camera, MacBook hay iPhone thật.
+- Kiểm tra: `node lens-test.mjs`, `node lens-test.cjs`.
 
 ## Tình huống lâm sàng
 

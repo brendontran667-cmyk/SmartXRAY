@@ -327,6 +327,7 @@ export const finish=`
  float kept=number>3.5?step(span.x,-480.):inside.x*inside.y*inside.z;
  // Flesh and tendon of one muscle belong to different layers.
  kept*=muscle?mix(parts.x,parts.y,gristly):layerAlpha;
+ if(muscle&&!within(gl_FragCoord.xy))kept*=mix(outside.x,outside.y,gristly);
  if(kept<.02)discard;
  gl_FragColor.a*=sideFade*kept;
  // A fracture: an uneven dark gap with a pale edge.
