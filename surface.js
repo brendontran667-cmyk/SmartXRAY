@@ -183,10 +183,13 @@ export const lighting=`
  }`
 
 export const finish=`
- float cavity=1.-smoothstep(.05,.94,shade);
+ // Occlusion was measured with the flesh around the tendon in place.
+ float open=tissueType==2.&&parts.x<.02?max(shade,.55+.45*shade):shade;
+ float cavity=1.-smoothstep(.05,.94,open);
  bool bone=tissueType==0.;
  bool muscle=tissueType==2.;
  bool band=tissueType==3.;
+ float gristly=0.;
  // Shade number and tendon share are packed together, see grain().
  float number=floor(F.w/256.+.002),belly=clamp((F.w-256.*number)/127.,0.,1.);
  // The light look needs one fetch per pixel instead of four.
@@ -210,6 +213,10 @@ export const finish=`
   vec3 edgeTint=mix(ink,vec3(.82,.95,1.),.36);
   vec3 radiance=gl_FragColor.rgb*(.63+.37*density)+brightness*edgeTint*edge*.24;
   gl_FragColor.rgb=radiance/(1.+.42*radiance);
+  if(muscle){
+   gristly=smoothstep(.35,.65,1.-belly);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,dot(gl_FragColor.rgb,vec3(.45,.35,.2))*vec3(2.3,2.2,1.9),gristly);
+  }
   gl_FragColor.a*=mix(.52,.98,max(edge,density))*(.88+.12*wrap+.05*broad.a);
   gl_FragColor=sRGBTransferOETF(gl_FragColor);
   }
@@ -243,13 +250,15 @@ export const finish=`
    flesh=mix(flesh,vec3(.70,.47,.40),.24*fascia);
    // Tendon fibres run into the belly in uneven streaks, never along a ruled line.
    float tendon=smoothstep(.30,.80,1.-belly+.34*strand.a+.16*fine.a);
+   gristly=smoothstep(.35,.65,tendon);
    base=mix(flesh,vec3(.72,.63,.50)*(.88+.16*strand.a+.2*fine.a),tendon);
    base*=1.-.34*cavity;
    slope=strand.xyz*.24+fine.xyz*.15;
    rough=mix(.40,.31,tendon)+.08*fine.a;f0=.04;contour=.5;
    bleed=mix(vec3(.30,.08,.06),vec3(.3,.2,.14),tendon);thin=.3;
   }else if(band){
-   base=mix(ink,vec3(.86,.80,.70),.72)*(.9+.22*strand.a+.1*fine.a);
+   // Warmer than bone and tendon, so that ligaments can be told apart on both.
+   base=mix(ink*vec3(.80,.74,.62),vec3(.80,.70,.50),.38)*(.88+.30*strand.a+.14*fine.a);
    slope=strand.xyz*.2+fine.xyz*.2;
    rough=.3;bleed=vec3(.3,.22,.16);thin=.3;contour=.4;
   }else{
@@ -260,7 +269,7 @@ export const finish=`
   }
   vec2 rise=vec2(dot(slope,dFdx(q))+dot(pitted,dFdx(P)),dot(slope,dFdy(q))+dot(pitted,dFdy(P)));
   vec3 m=tilt(n,rise,P,-V);
-  vec3 c=shadeTissue(base,m,v,rough,f0,bleed,thin,bone?.18+.82*shade:.15+.85*shade);
+  vec3 c=shadeTissue(base,m,v,rough,f0,bleed,thin,bone?.18+.82*shade:.15+.85*open);
   // A surface turning away sinks into its neighbours, which gives it volume.
   c*=1.-contour*(1.-smoothstep(0.,.62,dot(n,v)));
   gl_FragColor=finishColor(brightness*c,1.);
@@ -268,8 +277,10 @@ export const finish=`
  // Neighbouring bones and tendons leave the region softly instead of ending in mid-air.
  vec3 inside=smoothstep(vec3(0.),vec3(38.,38.,25.),vec3(P.y-span.x,span.y-P.y,abs(P.x)-span.z));
  float kept=number>3.5?step(span.x,-1000.):inside.x*inside.y*inside.z;
+ // Flesh and tendon of one muscle belong to different layers.
+ kept*=muscle?mix(parts.x,parts.y,gristly):layerAlpha;
  if(kept<.02)discard;
- gl_FragColor.a*=layerAlpha*sideFade*kept;`
+ gl_FragColor.a*=sideFade*kept;`
 
 // Vessel walls and nerve sheaths.
 export const cord={
