@@ -412,6 +412,16 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
     turn=new M().makeBasis(v,next,new V().crossVectors(v,next).normalize()).multiply(new M().makeBasis(u,y,new V().crossVectors(u,y).normalize()).invert())
    }
   }
+  // Somebody looking down at a foot sees the shin upside down. The shortest turn from the resting pose is
+  // undefined there, but the shin faces the viewer and the way the toes point, about halfway if they differ.
+  const ankle=points[27+offset],tip=points[31+offset],outer=points[33+offset]
+  if(start===25&&!parent&&next.y>.2&&ankle&&tip&&outer){
+   const u=rest(BIG_TOE).add(rest(SMALL_TOE)).multiplyScalar(.5).sub(rest(b)).applyMatrix4(base),v=tip.clone().add(outer).multiplyScalar(.5).sub(ankle)
+   v.z/=DEPTH;u.addScaledVector(y,-u.dot(y)).normalize();v.addScaledVector(next,-v.dot(next)).normalize()
+   const facing=new V(0,0,1).addScaledVector(next,-next.z)
+   if(facing.length()>.3)v.add(facing.normalize()).normalize()
+   turn=new M().makeBasis(v,next,new V().crossVectors(v,next)).multiply(new M().makeBasis(u,y,new V().crossVectors(u,y)).invert())
+  }
   // Same thickness on every side of the bone; only the length follows the joints.
   const place=thick=>{
    const size=new M().makeScale(thick,thick,thick)

@@ -1,6 +1,7 @@
 import {adaptive} from './tracking.js'
 import {outline} from './outline.js'
 import {bodySex} from './sex.js'
+import {footReader,onlyHanging} from './foot.js'
 import {bodySource} from './body3d/source.js'
 // Joins the two body detectors. MoveNet places the joints. MediaPipe adds what MoveNet does
 // not know: depth, hands, feet and the person mask, as long as it sees the same body.
@@ -102,7 +103,7 @@ export function fusion(){
  }
 }
 function second(look){
- let worker,ready=false,failed=false,finish=null
+ let worker,ready=false,failed=false,finish=null,flipped=null
  const times=[]
  try{worker=new Worker('./movenet/worker.js?v=2')}catch{return null}
  const fail=()=>{failed=true;finish?.(null);worker.terminate()}
@@ -122,15 +123,26 @@ function second(look){
   get ms(){return times.length<9?0:times.slice().sort((a,b)=>a-b)[4]},
   close(){finish?.(null);worker.terminate()},
   // Null when this picture has to do without: not loaded, broken or still on an older one.
-  async run(frame){
+  // turned: look at the picture upside down. The joints come back for the picture as it is.
+  async run(frame,turned=false){
    if(!ready||failed||finish)return null
+   if(turned){
+    const w=frame.width||frame.videoWidth,h=frame.height||frame.videoHeight,ctx=(flipped??=document.createElement('canvas')).getContext('2d',{alpha:false})
+    flipped.width=w;flipped.height=h
+    ctx.translate(w,h);ctx.rotate(Math.PI);ctx.drawImage(frame,0,0,w,h)
+    const answer=await this.ask(flipped,false)
+    return answer&&{...answer,points:answer.points.map(p=>({...p,x:1-p.x,y:1-p.y}))}
+   }
+   return this.ask(frame,!!look)
+  },
+  async ask(frame,look){
    const image=await createImageBitmap(frame)
-   return new Promise(resolve=>{finish=resolve;worker.postMessage({image,look:!!look&&bodySex.due(performance.now())},[image])})
+   return new Promise(resolve=>{finish=resolve;worker.postMessage({image,look:look&&bodySex.due(performance.now())},[image])})
   }
  }
 }
 export async function skeleton(video,gl){
- const main=await adaptive('pose',video,gl),helper=second(true),merge=fusion(),body=helper&&bodySource()
+ const main=await adaptive('pose',video,gl),helper=second(true),merge=fusion(),body=helper&&bodySource(),above=ownFeet(helper)
  // With the body AI in charge the others no longer hold up a picture. Every CHECK ms MoveNet confirms
  // the body, and every MASK ms MediaPipe adds the outline of the person.
  const CHECK=160,MASK=500
@@ -158,6 +170,8 @@ export async function skeleton(video,gl){
   get light(){return main.light},
   async run(frame,time){
    const w=frame.width||frame.videoWidth,h=frame.height||frame.videoHeight,steady=!!helper?.ready
+   const feet=await above?.run(frame,time)
+   if(feet){deep=false;return [feet]}
    deep=steady&&body.active(time)
    if(deep){
     const estimate=body.estimate(frame)
@@ -166,6 +180,7 @@ export async function skeleton(video,gl){
     edge=null
     // Without a body there is nothing to wait for but MoveNet.
     if(!data)await checking
+    above?.upright(lm,w,h)
     return [{landmarks:lm?[lm]:[],skeleton:true,ms:body.ms,outline:drawn,scale:data?.scale}]
    }
    const [[result],own]=await Promise.all([main.run(frame,time),helper?.run(frame)])
@@ -173,8 +188,30 @@ export async function skeleton(video,gl){
    // Swapping detectors moves every joint a little, so a missed answer is not filled in.
    if(steady&&!points&&helper.ready)return [{landmarks:[],ms:result.ms}]
    const {landmarks,agrees}=merge(points,result.landmarks?.[0],time,w,h),mask=result.mask
+   above?.upright(landmarks,w,h)
    return [{...result,mask:undefined,landmarks:landmarks?[landmarks]:[],skeleton:!!points,model:own?.model,
     outline:mask&&agrees?outline(mask.data,mask.width,mask.height,landmarks):null}]
+  }
+ }
+}
+// Somebody who films their own feet sees them upside down: toes up, knees at the lower edge. The detectors
+// know people the right way up and find nothing or a wrong leg there, but MoveNet finds the legs once the
+// picture is turned. Returns null as long as nothing speaks for this view.
+const LOST=700,ASK=200
+function ownFeet(helper){
+ if(!helper||!/^(cổ|bàn) chân$/i.test(window.smartXrayRegionLabel||''))return null
+ const read=footReader()
+ let found=-Infinity,asked=-Infinity,doubt=false
+ return {
+  // Whether the usual view showed a leg. Clears lm of feet it cannot have seen.
+  upright(lm,w,h){doubt=!lm||!onlyHanging(lm,h/w);return lm},
+  async run(frame,time){
+   const sure=time-found<LOST
+   if(!helper.ready||!sure&&(!doubt||time-asked<ASK))return null
+   asked=time
+   const answer=await helper.run(frame,true),lm=answer&&read(answer.points,frame,time)
+   if(lm)found=time
+   return lm||sure?{landmarks:lm?[lm]:[],skeleton:true,ms:answer?.ms,model:answer?.model}:null
   }
  }
 }

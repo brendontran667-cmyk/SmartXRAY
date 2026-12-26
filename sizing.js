@@ -75,6 +75,9 @@ export function bodySizing(){
   for(const k of ['fore','leg'])for(const s of [0,1])spare.push(.93*span(at(JOINTS[k][0]+s),at(JOINTS[k][1]+s))/LENGTH[k])
   const top=a=>a.filter(v=>v>.01).sort((p,q)=>q-p).slice(0,2)
   let best=top(list)
+  // Feet seen from above: the shin points at the camera, but the toes show the size of the foot.
+  const toes=best.length?[]:[0,1].map(s=>at(33+s)&&Math.max(span(at(27+s),at(31+s))/184,span(at(31+s),at(33+s))/79))
+  if(!best.length)best=top(toes)
   if(!best.length)best=top(spare)
   return best.length?best.reduce((s,v)=>s+v,0)/best.length:0
  }
