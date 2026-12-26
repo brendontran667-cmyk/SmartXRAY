@@ -65,6 +65,7 @@ export function fusion(){
 }
 function second(){
  let worker,ready=false,failed=false,finish=null
+ const times=[]
  try{worker=new Worker('./movenet/worker.js?v=1')}catch{return null}
  const fail=()=>{failed=true;finish?.(null);worker.terminate()}
  worker.onerror=fail
@@ -73,10 +74,12 @@ function second(){
   if(data.ready){ready=true;return}
   if(!data.points)return fail()
   finish?.(data);finish=null
+  if(times.push(data.ms)>9)times.shift()
  }
  worker.postMessage({kind:'body',only:window.smartXrayPoseModel})
  return {
   get ready(){return ready&&!failed},
+  get ms(){return times.length<9?0:times.slice().sort((a,b)=>a-b)[4]},
   close(){finish?.(null);worker.terminate()},
   // Null when this picture has to do without: not loaded, broken or still on an older one.
   async run(frame){
@@ -101,6 +104,23 @@ export async function skeleton(video,gl){
    const {landmarks,agrees}=merge(points,result.landmarks?.[0],time,w,h),mask=result.mask
    return [{...result,mask:undefined,landmarks:landmarks?[landmarks]:[],skeleton:!!points,model:own?.model,
     outline:mask&&agrees?outline(mask.data,mask.width,mask.height,landmarks):null}]
+  }
+ }
+}
+// Hand detector with the body detector beside it, which only tells where the wrists are.
+const GUIDE_MS=90
+export async function handSkeleton(video,gl){
+ const main=await adaptive('hand',video,gl)
+ let helper=second()
+ return {
+  close(){main.close();helper?.close()},
+  get gpu(){return main.gpu},
+  get light(){return main.light},
+  async run(frame,time){
+   // The wrists are a help, not a need: on a slow device the hands matter more.
+   if(helper?.ms>GUIDE_MS){helper.close();helper=null}
+   const [[result],own]=await Promise.all([main.run(frame,time),helper?.run(frame)])
+   return [{...result,body:own?.points}]
   }
  }
 }

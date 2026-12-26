@@ -142,6 +142,9 @@ Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc đ
 - Bàn tay được nhận hoặc bỏ cả bàn, không xét từng ngón, nên ngón tay không bị kéo dài khi vẫy nhanh.
 - Khi mất dấu, giữ mô hình từ 0,45 đến 0,85 giây tùy tốc độ AI, sau đó mờ dần trong 0,35 giây rồi ẩn. Dòng trạng thái báo Đang tìm, Đang bám hoặc Tạm mất dấu.
 - Bỏ qua một mốc nhảy bất thường, và giữ đúng bên trái phải khi AI đổi nhầm trong thời gian ngắn.
+- Khi vung nhanh, bàn tay bị nhòe và bộ nhận diện bàn tay mất dấu. MoveNet vẫn thấy cổ tay, nên hình dạng bàn tay thấy lần cuối đi theo cổ tay tối đa 1,2 giây (handTracker trong stabilizer.js, handSkeleton trong skeleton.js). Khi thấy đủ hai cổ tay, bàn tay ở xa cả hai bị bỏ qua. Máy cần hơn 90 ms cho MoveNet thì tắt phần này, và bàn tay mất dấu giữa lúc di chuyển sẽ mờ đi nhanh.
+- Khi đá hoặc vung nhanh, AI có thể đặt cả hai chân hoặc hai tay lên cùng một bên. Bên bị nhảy sang được ẩn cả đoạn cho tới khi thấy lại, thay vì bay ngang qua người.
+- Góc xoay của thân đi theo tốc độ xoay đo được (turnFollower trong torso.js), và phần ở phía xa hiện dần (easeSides trong full.js).
 
 - AI bắt đầu bằng bộ xử lý thường. Nếu máy có card đồ họa, ứng dụng thử thêm trên card trong worker thứ hai với cùng khung hình, và chỉ chuyển sang khi kết quả khớp và nhanh hơn ít nhất 25%.
 - Tư thế dùng MediaPipe Pose Landmarker Full (docs/pose-full.task) vì bản Lite rung mạnh khi chỉ thấy nửa người trên. Máy cần hơn 130 ms cho mỗi khung sẽ tự chuyển về bản Lite (docs/pose.task). Nguồn: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
@@ -192,7 +195,7 @@ Khớp vai do bộ nhận diện trả về thường thấp hơn vai thật. do
 Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu bám vào xương cánh tay quay theo tay. upright trong sizing.js loại bỏ kết quả có vai thấp hơn hông hoặc đầu thấp hơn vai, giữ tư thế đúng gần nhất tối đa 0,7 giây rồi ẩn mô hình. Các vùng chân không áp dụng điều kiện này. Kiểm tra bằng node outline-test.mjs.
 ## Đồ họa chân thật
 
-surface.js tạo bề mặt xương, cơ, gân, mạch máu và thần kinh bằng công thức, không dùng ảnh chụp hay mô hình bên ngoài. Thớ cơ chạy theo trục dài của từng cơ, gần hai đầu chuyển dần sang màu gân. Đây là ước tính từ hình dạng, không phải hướng thớ đo được. Ánh sáng dùng mô hình GGX, ánh sáng tán xạ trong mô mềm và bóng ở khe hẹp có màu.
+surface.js tạo bề mặt xương, cơ, gân, mạch máu và thần kinh bằng công thức, không dùng ảnh chụp hay mô hình bên ngoài. Vị trí gân và sụn khớp lấy từ dữ liệu nguồn, còn vân thớ cơ là ước tính từ hình dạng (xem phần Cơ, gân và sụn khớp). Ánh sáng dùng mô hình GGX, ánh sáng tán xạ trong mô mềm và bóng ở khe hẹp có màu.
 
 post.js vẽ mô hình kèm độ sâu, tính bóng tiếp xúc ở nửa độ phân giải rồi phủ lên video cùng một lớp bóng mềm trên da. roomlight.js lấy màu, độ sáng và hướng sáng gần đúng từ ảnh camera 32 x 24 điểm, chỉ xử lý trên thiết bị.
 

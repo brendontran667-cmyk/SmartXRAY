@@ -6,7 +6,7 @@ import {roomLight} from './roomlight.js'
 import {measuring} from './measure.js'
 import {jawProfile,sculptJaw,solveOpening} from './jaw.js'
 import {optimize,parallel,adaptive,smoothHands} from './tracking.js'
-import {skeleton} from './skeleton.js'
+import {handSkeleton,skeleton} from './skeleton.js'
 import {rig,trace} from './expression.js'
 import bones from './bones.js'
 
@@ -460,7 +460,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  pose=await mp.PoseLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks('./wasm'),{baseOptions:{modelAssetPath:'./pose.task'},runningMode:'VIDEO'})
  }
  if(body.active&&!handOnly&&!pose)await localPose()
- let pool=body.active&&!handOnly?pose:await (handOnly?adaptive('hand',video,r.getContext()):parallel()).catch(e=>{console.warn('Tracking fallback',e);return null})
+ let pool=body.active&&!handOnly?pose:await (handOnly?handSkeleton(video,r.getContext()):parallel()).catch(e=>{console.warn('Tracking fallback',e);return null})
  if(id!==session){pool?.close();return}
  running=pool
  $('#rate').textContent=''
@@ -516,7 +516,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
     if(id!==session)return
     result=detector.detectForVideo(input,now)
    }
-   tracker.observe(result,now,w,h);seen=result?.landmarks?.[0]
+   tracker.observe(result,now,w,h,result?.body);seen=result?.landmarks?.[0]
    return
   }
   const specialty=localJoint?await localJoint.infer(input,now):null

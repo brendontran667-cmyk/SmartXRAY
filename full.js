@@ -440,6 +440,15 @@ export function farSide(root,points,unit){
  return fade
 }
 
+// Somebody turning quickly passes from one state to the other within two or three pictures.
+// Let the far side come and go a little slower than that, or it looks like a flash.
+export function easeSides(shown,goal,dt){
+ if(!shown||dt>400)return goal
+ const k=1-Math.exp(-dt/150)
+ for(const side of ['l','r'])for(const key of Object.keys(goal[side])){const was=shown[side][key];goal[side][key]=was+(goal[side][key]-was)*k}
+ return goal
+}
+
 export function wholeBody(head,torso,material,update,warp){
  const scene=new T.Scene(),group=new T.Group(),ar=new T.Scene()
  scene.add(group)
@@ -648,8 +657,8 @@ export function wholeBody(head,torso,material,update,warp){
    }
   }
   const alone=picked||document.querySelector('#bodySide').value
-  const fade=farSide(alone||!root||partial==='local'||partial==='hand'?null:root,points,sizing?.unit)
-  anchor.userData.sideFade=fade
+  const fade=easeSides(root&&anchor.userData.sideFade,farSide(alone||!root||partial==='local'||partial==='hand'?null:root,points,sizing?.unit),dt)
+  anchor.userData.sideFade=root?fade:null
   group.children.forEach((base,i)=>{
    const m=ar.children[i]
    m.renderOrder=base.renderOrder
