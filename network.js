@@ -200,7 +200,7 @@ export function networks(body,update,surfaceVolume){
   placeLens(r,cam,anchor,visible)
   const box=frame(1/r.getPixelRatio())
   if(box){r.setScissor(...box);r.setScissorTest(true)}
-  prepare([base,cords&&current],number)
+  prepare([base,cords&&current],number,anchor.userData.handWarp?.side)
   if(dimmed()){
    if(!keep){r.setRenderTarget(null);r.clear()}
    r.autoClear=false

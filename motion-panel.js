@@ -75,6 +75,7 @@ export function explain({limbs,hand,seen,last}){
   if(hand.forearm)Object.assign(mine,wristBend(hand.root,hand.forearm,hand.rest,hand.side==='r'))
  }
  if(!last)return
+ settings.hands=Object.keys(hands)
  const now=performance.now(),letters=watched[settings.index]||'',values={},loads={}
  if(region!==settings.index){region=settings.index;follow.reset();planes={};wrote=0}
  for(const side of ['l','r']){
