@@ -1,6 +1,7 @@
 import {bodySex} from './sex.js'
 import {bodyAI} from './body3d/source.js'
 import {motionPanel,wireMotion} from './motion-panel.js'
+import {toolbar,wireToolbar,closeTool,toolOpen,hideCard,readout,lean} from './toolbar.js'
 import {clearLabels} from './labels.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
@@ -14,38 +15,50 @@ export const HAND=4,WRIST=11
 const cards=[0,1,2,3,WRIST,HAND,5,6,7,8,9,12,10]
 const layers=['Xương','Cơ','Động mạch','Tĩnh mạch','Thần kinh','Dây thần kinh','Mao mạch · minh họa','Gân','Dây chằng']
 export const MUSCLE=1,TENDON=7,LIGAMENT=8
-// Tabs of the panel with the layers in each. Vessels and nerves keep the numbers used by their own menu.
+// Tabs of the layer tool with the layers in each. Vessels and nerves keep the numbers used by their own menu.
 const tabs=[
  ['bones','Xương',[0,LIGAMENT],'M7.5 10.5 13.5 16.5M10.5 7.5 16.5 13.5M7.5 10.5a2.5 2.5 0 1 1-2.5-3 2.5 2.5 0 1 1 5.5 0M16.5 13.5a2.5 2.5 0 1 1 2.5 3 2.5 2.5 0 1 1-5.5 0'],
  ['muscles','Cơ',[MUSCLE,TENDON],'M4 20C4 11 9 4 20 4 20 15 13 20 4 20M4 20C9 16 13 11 20 4M4 20C6 13 11 7 20 4'],
  ['vessels','Mạch máu',[2,3,6],'M12 21v-7M12 14C12 10 6 11 6 4M12 14c0-4 6-3 6-10M8 9.5C5 9.5 4 8.5 3 7M16 9.5c3 0 4-1 5-2.5'],
- ['nerves','Thần kinh',[4,5],'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6M12 9V3M12 15v6M9.5 10.5 4 7M14.5 10.5 20 7M9.5 13.5 4 17M14.5 13.5 20 17'],
- ['view','Hiển thị',[],'M2 12c5-8 15-8 20 0-5 8-15 8-20 0M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6'],
- ['body','Cơ thể',[],'M12 2.5a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 1 0 0-4.6M4 9l8 1 8-1M12 10v5M8 22l4-7 4 7']
+ ['nerves','Thần kinh',[4,5],'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6M12 9V3M12 15v6M9.5 10.5 4 7M14.5 10.5 20 7M9.5 13.5 4 17M14.5 13.5 20 17']
 ]
 export const settings={index:-1,labels:false,opacity:[1,1,.95,.95,.95,.95,.85,1,1],enabled:layers.map((_,i)=>!i)}
 const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${d}"/></svg>`
 const arrow=icon('M5 12h14m-6-6 6 6-6 6')
 const layerRow=i=>`<div class="layer" data-layer="${i}"><label><input type="checkbox" ${i?'':'checked'}>${layers[i]}</label><button aria-label="Xem riêng ${layers[i]}">Xem riêng</button><input aria-label="Độ trong suốt ${layers[i]}" type="range" value="${100*settings.opacity[i]}"></div>`
-// Tabs without layers.
+// Content of the tools other than the layers. A tool without content is not shown.
 const pages={
  view:`<div id="looks"><button>X-ray</button><button class="selected">Chân thật</button></div>
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>`,
  body:`<div class="tune" id="bodySex" role="group" aria-label="Dáng xương nam hoặc nữ"><label>Dáng xương</label><div class="pick"><button data-sex="auto">Tự động</button><button data-sex="male">Nam</button><button data-sex="female">Nữ</button></div><p></p></div>
- <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div>`+motionPanel
+ <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p><div id="first" role="group" aria-label="Khi máy không kịp cả hai" hidden><button>Ưu tiên AI 3D</button><button>Ưu tiên đồ họa</button></div></div>`,
+ motion:motionPanel,
+ cases:''
 }
+const layerPages=`<div id="tabs" role="tablist" aria-label="Nhóm lớp">${tabs.map(([id,name,,d])=>`<button role="tab" id="tab-${id}" aria-controls="page-${id}">${icon(d)}${name}</button>`).join('')}</div>
+ ${tabs.map(([id,,list])=>`<div class="page" role="tabpanel" id="page-${id}" aria-labelledby="tab-${id}">${list.map(layerRow).join('')}</div>`).join('')}`
+const tools=[
+ ['layers','Lớp','M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5',layerPages],
+ ['view','Hiển thị','M2 12c5-8 15-8 20 0-5 8-15 8-20 0M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',pages.view],
+ ['body','Cơ thể','M12 2.5a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 1 0 0-4.6M4 9l8 1 8-1M12 10v5M8 22l4-7 4 7',pages.body],
+ ['motion','Cử động','M14 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4M5 10l5-2 3 2 1 4 5 1M13 10l-3 5 4 3v4M9 17l-2 3-4 1',pages.motion],
+ ['cases','Tình huống','M9 4H6a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3M9 3h6v3H9zM12 10v6M9 13h6',pages.cases]
+]
+// Switches exactly these layers on, by number. Set by launch.
+export let setLayers=()=>{}
+// Opens the camera on a region, by number, and leaves layers, tool and card as they are. Set by launch.
+export let openRegion=()=>{}
 export function launch(){
  document.body.insertAdjacentHTML('beforeend',`
  <div id="welcome"><div class="intro"><small>Chào mừng đến với</small><h1>Khoa Ngoại Chấn Thương</h1></div>
  <div id="cards">${cards.map(i=>`<button data-i="${i}"><img src="./region${i}.webp" alt=""><span>${regions[i][0]}${arrow}</span></button>`).join('')}</div></div>
- <div id="actions"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button>
- <button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
+ <div id="where"><button id="home" aria-label="Quay lại">${icon('M20 12H4m7-7-7 7 7 7')}</button><strong></strong></div>
+ <div id="actions"><button id="shoot" aria-label="Chụp và lưu ảnh" title="Chụp và lưu ảnh">${icon('M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
  <button id="reverse" aria-label="Đổi camera">${icon('M3 9V5h4M3 5l3 2a8 8 0 0 1 14 4M21 15v4h-4m4 0-3-2a8 8 0 0 1-14-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')}</button>
- <button id="adjustments" aria-label="Điều khiển" aria-expanded="true">${icon('M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z')}</button></div>
- <div id="controls"><div id="tabs" role="tablist" aria-label="Nhóm điều khiển">${tabs.map(([id,name,,d])=>`<button role="tab" id="tab-${id}" aria-controls="page-${id}">${icon(d)}${name}</button>`).join('')}</div>
- ${tabs.map(([id,,list])=>`<div class="page" role="tabpanel" id="page-${id}" data-page="${id}" aria-labelledby="tab-${id}">${list.map(layerRow).join('')}${pages[id]||''}</div>`).join('')}</div>
+ <button id="adjustments">${icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</button></div>
+ ${toolbar(tools)}
  <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
  const camera=$('#camera'),region=$('#region'),panel=$('#controls')
@@ -99,6 +112,7 @@ export function launch(){
    sync()
   }
  })
+ setLayers=list=>{solo=-1;joined=false;settings.enabled=layers.map((_,i)=>list.includes(i));sync()}
  panel.oninput=e=>e.stopPropagation()
  looks.forEach((b,i)=>b.onclick=()=>{
   looks.forEach(c=>c.classList.toggle('selected',c===b))
@@ -117,7 +131,7 @@ export function launch(){
   $('#bodySex p').textContent=sexNote(state)
  })
  $('#annotate').oninput=e=>settings.labels=e.target.checked
- $('#adjustments').onclick=e=>{panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',!panel.hidden)}
+ wireToolbar()
  let hide
  function tell(text,time=3000){
   $('#saved').textContent=text
@@ -158,14 +172,18 @@ export function launch(){
   video.srcObject=null;video.hidden=true
   document.body.classList.remove('exam','waiting')
   clearLabels();$('#issue').hidden=true
+  readout('')
   report('')
   settings.index=-1
  }
- window.traumaError=message=>{if(settings.index>=0){document.body.classList.remove('waiting');$('#issue').textContent=message;$('#issue').hidden=false}}
+ // Back to the regions. Turning the camera or changing region keeps the open tool and card.
+ function leave(){close();closeTool();hideCard()}
+ window.traumaError=message=>{if(settings.index>=0){document.body.classList.remove('waiting');lean(false);$('#issue').textContent=message;$('#issue').hidden=false}}
  async function open(i){
   close()
   const id=epoch,[name,view,zones]=regions[i]
   settings.index=i
+  $('#where strong').textContent=name
   document.body.classList.add('exam','waiting')
   document.body.classList.toggle('rear',window.smartXrayFacingMode==='environment')
   window.smartXrayRegionLabel=name
@@ -204,17 +222,16 @@ export function launch(){
    window.traumaError(e.name==='NotAllowedError'?'Vui lòng cấp quyền camera.':'Không thể mở phiên AR. Hãy quay lại và thử lại.')
   }
  }
+ openRegion=i=>{if(!history.state?.exam)history.pushState({exam:true},'');return open(i)}
  for(const b of $('#cards').children)b.onclick=()=>{
   settings.enabled=layers.map((_,i)=>!i);solo=-1;joined=false;openTab(0)
-  panel.hidden=matchMedia('(max-width:760px)').matches
-  $('#adjustments').setAttribute('aria-expanded',!panel.hidden)
-  history.pushState({exam:true},'');open(+b.dataset.i)
+  lean(false);openRegion(+b.dataset.i)
  }
- $('#home').onclick=()=>{close();if(history.state?.exam)history.back()}
+ $('#home').onclick=()=>{leave();if(history.state?.exam)history.back()}
  $('#reverse').onclick=()=>{window.smartXrayFacingMode=document.body.classList.contains('rear')?'user':'environment';open(settings.index)}
- window.addEventListener('popstate',close)
+ window.addEventListener('popstate',leave)
  window.addEventListener('pagehide',close)
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settings.index>=0)$('#home').click()})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settings.index>=0)toolOpen()?closeTool():$('#home').click()})
  sync()
 }
 // Only the pelvis comes from a woman's body. Everything around it is fitted to it.
@@ -229,7 +246,7 @@ const hints=['hai vai hoặc vai và khuỷu tay','vai và khuỷu tay','vai, kh
 let phase='',since=0
 function report(next,count=0){
  const el=$('#trackState'),now=performance.now()
- if(next!==phase){phase=next;since=now}
+ if(next!==phase){phase=next;since=now;$('#where').dataset.phase=next}
  const text=next==='tracking'?'Đang bám'+(count>1?' '+count+' bàn tay':''):next==='recovering'?'Tạm mất dấu, đang tìm lại…':next==='searching'?(now-since>2500?'Đưa '+hints[settings.index]+' vào khung hình':'Đang tìm '+hints[settings.index]+'…'):''
  if(el.textContent===text)return
  el.textContent=text;el.dataset.phase=next
