@@ -261,7 +261,7 @@ Ngày 2026-12-26, AI (Claude) đọc soát toàn bộ 122 thẻ cơ, 11 cặp c�
 - Thẻ cơ chi trên, chi dưới, cổ và bụng được so với bảng của Texas Tech University HSC. Bảng cơ lưng không mở được lần này, nên cơ lưng chỉ được đọc soát.
 - Tầm vận động khớp khớp với bảng AAOS trên Physiopedia. Tầm gấp ngón tay (100°) không có trong bảng đó.
 - 83 mã sách NCBI Bookshelf được xác nhận đúng tên bài qua kết quả tìm kiếm, nội dung bài không mở được vì NCBI chặn máy chủ. 6 bài PMC đã mở được.
-- Mốc xương được kiểm tra bằng vị trí trên lưới xương. Khe cùng và đỉnh xương cùng của nguồn đặt sai chỗ, pack_marks.mjs đặt lại.
+- Mốc xương được kiểm tra bằng vị trí trên lưới xương, trừ xương bả vai, xương đòn, đốt L3 và xương ức chỉ đọc tọa độ. Khe cùng và đỉnh xương cùng của nguồn đặt sai chỗ, pack_marks.mjs đặt lại.
 
 ## Chú thích chi tiết
 
