@@ -73,7 +73,8 @@ const expect=[
      for(const b of s.boxes.slice(k+1))if(a.left<b.right&&b.left<a.right&&a.top<b.bottom-2&&b.top<a.bottom-2)say(a.name+' covers '+b.name)
     }
     // Of the upper arm the forearm view shows only the elbow end, so most of its points have no picture.
-    for(const [key,[off,total]] of Object.entries(s.wrong||{}))if(total>300&&!(i===3&&key==='arm')&&off/total>.5)say(`${key}: ${off} of ${total} points lie in front of the picture`)
+    // The same goes for the lower leg in the thigh view.
+    for(const [key,[off,total]] of Object.entries(s.wrong||{}))if(total>300&&!(i===3&&key==='arm')&&!(i===6&&key==='leg')&&off/total>.5)say(`${key}: ${off} of ${total} points lie in front of the picture`)
    }
    await p.evaluate(()=>document.querySelector('#home').click())
    await p.waitForFunction(()=>!history.state?.exam&&!document.querySelector('#notes span'))

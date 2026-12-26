@@ -241,6 +241,27 @@ Tham khảo
 - Jimenez và cộng sự, Practical Realtime Strategies for Accurate Indirect Occlusion
 - Bichlmeier và cộng sự, Contextual Anatomic Mimesis, ISMAR 2007
 
+## Dáng xương nam và nữ
+
+Bảng điều khiển có mục Dáng xương: Tự động, Nam, Nữ. Atlas gốc là cơ thể nam. Khi chọn Nữ, xương chậu, xương cùng và xương cụt chuyển sang hình dạng nữ.
+
+- Hình dạng nữ lấy từ xương chậu của Visible Human Female (thư viện HuBMAP CCF, CC BY 4.0). `female/pelvis.py` uốn lưới nam theo xương nữ và ghi độ dịch chuyển của từng điểm vào `docs/female.bin` (lưới 6 mm). `shape.js` tải tệp này khi cần và dịch mọi lưới trong vùng, nên cơ, dây chằng, mạch máu và thần kinh vẫn dính vào xương. `placed` dịch một mốc giải phẫu riêng lẻ.
+- Sai số bề mặt so với xương nữ gốc trung bình khoảng 1,2 mm. Góc dưới mu tăng từ khoảng 75 lên 83 độ. Trung bình đo bằng CT là 68,6 độ ở nam và 87,4 độ ở nữ (Anat Cell Biol 2020; 53: 27–35), nhưng cách đo không hoàn toàn giống nhau.
+- Đây là xương của một người. Người hiến có khung chậu rộng hơn bình thường nên đã được thu hẹp để khoảng cách hai khớp háng hợp lý.
+- **Chỉ là ước tính:** cơ, dây chằng, mạch máu, thần kinh và đầu trên xương đùi quanh chậu được kéo theo xương, không lấy từ dữ liệu nữ. Các vùng khác (vai, tay, gối, bàn chân, hộp sọ) dùng chung một mẫu và chỉ co giãn theo người trước camera. Cơ quan sinh dục không được vẽ.
+
+Tự động đoán từ khuôn mặt bằng một mạng nhỏ (`docs/movenet/face.json`, 4,4 MB) chạy trong worker của MoveNet, ảnh không rời máy. `facebox.js` cắt khuôn mặt theo mắt và mũi, `sex.js` gộp ít nhất bốn hình rồi mới quyết định, một lần cho mỗi người. Khi chưa chắc, ứng dụng dùng mẫu nam. AI chỉ đọc vẻ ngoài của khuôn mặt và có thể sai, nên lựa chọn bằng tay luôn được ưu tiên và được nhớ trên máy.
+
+Kết quả trên ảnh kiểm tra của FairFace, là ảnh AI chưa thấy khi học:
+
+- Riêng mạng khuôn mặt, 5.250 ảnh: đúng 92,9% từng ảnh (nam 92,6%, nữ 93,3%). Thấp nhất là người da đen (89%) và Đông Nam Á (90,8%). Khi mạng chắc trên 80%, tức 86% số ảnh, đúng 97,2%.
+- Cả chuỗi MoveNet, cắt khuôn mặt và mạng, 840 ảnh: MoveNet thấy đủ mắt mũi ở 232 ảnh, trong đó đúng 97,4%. Nhiều ảnh FairFace chụp quá sát nên MoveNet bỏ qua.
+- Chưa đo trên camera thật.
+
+Mạng là MobileNetV2 (trọng số ImageNet của Keras, Apache 2.0) được huấn luyện thêm bằng `face/train.py` trên FairFace (Kärkkäinen và Joo, CC BY 4.0).
+
+Kiểm tra bằng `node sex-test.mjs`. Tăng số phiên bản trong shape.js khi đổi female.bin và trong skeleton.js khi đổi movenet.js hoặc mạng khuôn mặt.
+
 ## Hai bộ nhận diện cơ thể
 
 MediaPipe Pose tìm khuôn mặt trước rồi mới suy ra phần còn lại, nên thường đặt sai khớp khi chỉ thấy chân, khi quay lưng hoặc khi đứng sát camera. Vì vậy ứng dụng chạy thêm MoveNet trong một worker riêng (movenet.js, build ra docs/movenet/worker.js).
