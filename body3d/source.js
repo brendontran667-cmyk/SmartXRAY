@@ -1,8 +1,8 @@
 // The body AI as a source of joints for the app. It needs a graphics card, a download of about
 // 85 MB on first use and an explicit choice, which is remembered on this device.
 import {fromDetector} from './geometry.js'
-import {landmarks,verify} from './landmarks.js'
-const KEY='body-ai',TOO_SLOW=80,LOST=1200,REST=4000
+import {landmarks,verify,repair} from './landmarks.js'
+const KEY='body-ai',TOO_SLOW=120,LOST=1200,REST=4000
 let worker=null,state='off',note='',listener=null,answer=null,pace=[]
 const set=(next,text='')=>{state=next;note=text;listener?.({state,note})}
 const wanted=()=>{try{return localStorage.getItem(KEY)==='1'}catch{return false}}
@@ -30,6 +30,7 @@ export function load(){
 export const bodyAI={
  watch(f){listener=f;f({state,note})},
  get chosen(){return wanted()},
+ get loading(){return state==='loading'},
  // Why the other detectors are in charge, for the measuring panel.
  get idle(){return state==='failed'?(note||'AI 3D dừng'):state==='loading'?'AI 3D đang tải':state==='ready'?'AI 3D tạm nghỉ':'AI 3D tắt'},
  choose(on){
@@ -42,38 +43,42 @@ export const bodyAI={
 // One per camera session. The worker itself stays, because loading it takes seconds.
 export function bodySource(){
  load()
- let person=null,placed=false,lostAt=0,rest=0
- const forget=()=>{placed=false;worker?.postMessage({forget:true})}
+ // repairs is null as long as nobody has confirmed where the body is.
+ let person=null,placed=false,lostAt=0,rest=0,repairs=null
+ const forget=()=>{placed=false;repairs=null;worker?.postMessage({forget:true})}
  if(state==='ready')forget()
  return {
   // Whether this source answers now. Otherwise the detectors of the app do.
   active:time=>state==='ready'&&time>=rest,
+  // Unconfirmed or repaired bodies are compared with every picture there is time for.
+  get doubtful(){return !repairs||repairs.length>0},
+  get ms(){return pace.length?Math.round(middle(pace)):0},
   close(){answer?.(null);answer=null;if(state==='ready')forget()},
   async estimate(frame){
-   if(answer)return null
+   if(answer||state!=='ready')return null
+   const box=placed?null:person
+   if(!placed&&!box)return null
    const image=await createImageBitmap(frame)
    if(state!=='ready'||answer){image.close();return null}
-   const box=placed?null:person
-   if(!placed&&!box){image.close();return null}
    placed=true
    const data=await new Promise(resolve=>{answer=resolve;worker.postMessage({image,person:box},[image])})
    if(!data?.flat){placed=false;return null}
    pace.push(data.ms)
    if(pace.length>20)pace.shift()
    if(pace.length===20&&middle(pace)>TOO_SLOW)end('failed','Máy này chạy AI 3D quá chậm, đang dùng cách bám thường')
-   return data
+   return landmarks(data)
   },
-  // Joints for the picture both detectors saw, or null when there is nobody or they disagree.
-  check(data,points,time,w,h){
-   if(points)person=fromDetector(points,w,h)
-   const nobody=points&&points.filter(p=>p.score>.3).length<3
-   const lm=data&&points&&!nobody?verify(landmarks(data),points,w,h):null
-   if(lm){lostAt=0;return lm}
-   if(data&&points)forget()
+  // Compares a body with the 17 joints of the same picture. The answer counts for the next pictures.
+  check(body,points,time,w,h){
+   if(!points)return
+   person=points.filter(p=>p.score>.3).length<3?null:fromDetector(points,w,h)
+   const found=body&&person?verify(body,points,w,h):null
+   if(found){repairs=found;lostAt=0;return}
+   if(body)forget()
    // Somebody is there and the AI keeps missing them: let the other detectors try for a while.
    if(!person)lostAt=0
-   else if(points){lostAt||=time;if(time-lostAt>LOST){lostAt=0;rest=time+REST}}
-   return null
-  }
+   else{lostAt||=time;if(time-lostAt>LOST){lostAt=0;rest=time+REST}}
+  },
+  joints:body=>body&&repairs?repair(body,repairs):null
  }
 }
