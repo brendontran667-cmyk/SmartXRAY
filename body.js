@@ -60,7 +60,7 @@ export function bodyViewer(material,update,head){
    m.uniforms.ink.value.set(/renal vein|vena cava|pulmonary artery|Pulmonary trunk/.test(name)?'#547cb8':/Intervertebral/.test(name)?'#91b4bf':/Suprarenal/.test(name)?'#f8bc63':/Ureter|Renal pelvis|Pancreatic duct/.test(name)?'#efd7ab':name==='Gallbladder'?'#719c75':/bronchus|Trachea/.test(name)?'#dec1a7':colors[i])
    const mesh=new T.Mesh(g,m)
    mesh.renderOrder=[9,2,5,6,4,1,3,7,9,0,9,3,5,6,2,10,11,11,7][i]
-   mesh.userData.layer=i;mesh.userData.side=name.match(/\.([lr])$/)?.[1]||'';mesh.name=label(name)
+   mesh.userData.source=name;mesh.userData.layer=i;mesh.userData.side=name.match(/\.([lr])$/)?.[1]||'';mesh.name=label(name)
    sections[i].append(new Option(mesh.name,String(group.children.length)))
    group.add(mesh)
   }
@@ -102,7 +102,7 @@ export function bodyViewer(material,update,head){
    else lm=goodAge<700?good:null
   }
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
-  sizing.update(lm,point,result?.outline,dt)
+  sizing.update(lm,point,result?.outline,dt,result?.closeness)
   warp.neckGirth=sizing.girth.neck;warp.shoulder=sizing.shoulder
   warp.chin=chinPoint(lm,point,sizing.unit)
   lm=sizing.settle(lm,point,dt)
@@ -158,7 +158,8 @@ export function bodyViewer(material,update,head){
   if(sx.length()<2){whole.track([],point,null,r,cam,dt,net,{x:0,y:0},'hand',null,null,pass);return false}
   sx.normalize();const sz=new T.Vector3().crossVectors(sx,sy).normalize()
   const sign=right?-1:1,a=new T.Vector3(263*sign,-411,17),b=new T.Vector3(305*sign,-544,80)
-  const ly=b.clone().sub(a).normalize(),lx=new T.Vector3(sign,0,0)
+  // The little finger of the hanging arm lies nearer to the body than the index finger.
+  const ly=b.clone().sub(a).normalize(),lx=new T.Vector3(-sign,0,0)
   lx.addScaledVector(ly,-lx.dot(ly)).normalize()
   const lz=new T.Vector3().crossVectors(lx,ly).normalize()
   const scale=.55*point(hand[9]).setZ(0).distanceTo(wrist)/94+.45*index.distanceTo(pinky)/68

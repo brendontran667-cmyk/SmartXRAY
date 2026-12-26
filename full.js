@@ -1,4 +1,6 @@
 import {settings,frameUI,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
+import {structures,annotate} from './labels.js'
+import {fingerName} from './names.js'
 import {faceFit,matchHands} from './detail-fit.js'
 import {inFrame} from './stabilizer.js'
 import catalog from './catalog.js'
@@ -91,6 +93,10 @@ const joints={
  thigh:[23,25,[98,-410,-22],[82,-837,-25]],leg:[25,27,[82,-837,-25],[91,-1200,-36]],
  foot:[27,31,[91,-1200,-36],[94,-1251,120]]
 }
+// Tips of the outer toes, with skin.
+const BIG_TOE=[80,-1253,140],SMALL_TOE=[143,-1257,92]
+// Estimated depth is exaggerated, so only this share of it is used.
+const DEPTH=.42
 const V=T.Vector3,M=T.Matrix4
 const binding={foreL:'fore',handL:'hand',legL:'leg',shoulder:'arm',elbow:'fore',wrist:'hand',pelvic:'thigh',knee:'leg',cartilage:'leg',ankle:'foot'}
 // Muscles that cross a joint follow the limb at one end and the trunk at the other.
@@ -167,6 +173,7 @@ function articulate(mesh,root,points,base,dt){
    geo.setAttribute('ao',new T.Float32BufferAttribute(new Float32Array(pos.length/3).fill(1),1))
    geo.setIndex(indices);geo.computeVertexNormals();grain(T,geo,false,null,'',FINGER)
    const mesh=new T.Mesh(geo);mesh.visible=false;mesh.renderOrder=2
+   structures(mesh,[fingerName(end)],[pos.length/3],0,'hand')
    group.add(mesh)
    return {mesh,end,start,length}
   })
@@ -318,13 +325,24 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
   if(!from||!to)return null
   const rest=p=>new V(offset?-p[0]:p[0],p[1],p[2])
   const origin=rest(a),axis=rest(b).sub(origin).applyMatrix4(base),dest=to.clone().sub(from)
+  // With both edges of the toes known in depth, the foot has a direction and a tilt of its own.
+  const small=start===27&&points[33+offset]
+  let toes=null
+  if(small){
+   const tip=rest(BIG_TOE).add(rest(SMALL_TOE)).multiplyScalar(.5).sub(origin).applyMatrix4(base)
+   const mid=to.clone().add(small).multiplyScalar(.5).sub(from),wide=small.clone().sub(to)
+   mid.z/=DEPTH;wide.z/=DEPTH
+   // After a jump the points settle one by one. Until they form a foot again, go by the big toe.
+   const spread=wide.length()/mid.length(),size=mid.length()/unit/tip.length()
+   if(spread>.25&&spread<.75&&size>.6&&size<1.5&&Math.abs(mid.dot(wide))<.75*mid.length()*wide.length()){toes=wide;axis.copy(tip);dest.copy(mid)}
+  }
   // A bone keeps its length. What is missing on screen points towards or away from the camera.
   const full=.97*unit*axis.length(),flat=Math.hypot(dest.x,dest.y)
   // People's limbs differ from the atlas by several percent. Reading that as a tilt would
   // turn a hanging arm by 25 degrees, so only a clear shortening counts.
   const tilted=1-T.MathUtils.smoothstep(flat/full,.8,.95)
   const depth=tilted*Math.sqrt(Math.max(0,full*full-flat*flat)),lean=T.MathUtils.clamp(dest.z/(.2*full),-1,1)
-  dest.z=depth*lean
+  if(!toes)dest.z=depth*lean
   const length=unit*axis.length(),target=dest.length()
   if(length<1e-5||target<2||!Number.isFinite(target/length))return null
   const scale=target/length
@@ -343,8 +361,8 @@ export function applyHandDeformation(T,mesh,skin,rigid=false){
   let turn=new M().makeRotationFromQuaternion(spin)
   // Ankle + toe determine the long axis; the detected heel supplies the roll.
   const heel=points[29+offset]
-  if(start===27&&heel&&heelRest){
-   const u=heelRest.clone().sub(origin).applyMatrix4(base),v=heel.clone().sub(from)
+  if(start===27&&(toes||heel&&heelRest)){
+   const u=(toes?rest(SMALL_TOE).sub(rest(BIG_TOE)):heelRest.clone().sub(origin)).applyMatrix4(base),v=toes||heel.clone().sub(from)
    u.addScaledVector(y,-u.dot(y));v.addScaledVector(next,-v.dot(next))
    if(u.length()>2&&v.length()>2*unit){
     u.normalize();v.normalize()
@@ -491,6 +509,8 @@ export function wholeBody(head,torso,material,update,warp){
  function register(mesh,labels,parts,low){
   if(mesh.userData.key==='hand')handRest[mesh.userData.side]=buildHandRest(T,fingerBones,mesh.userData.side,labels,parts)
   if(mesh.userData.key==='foot'){const i=labels.findIndex(n=>/calcaneus/i.test(n));if(i>=0){parts[i].computeBoundingBox();heelRest[mesh.userData.side]=parts[i].boundingBox.getCenter(new V())}}
+  const {key}=mesh.userData,layer=muscular(key)?MUSCLE:among(ligaments,key)?LIGAMENT:0
+  structures(ar.children.at(-1),mesh.userData.source?[mesh.userData.source]:labels,parts.map(p=>p.attributes.position.count),layer,key)
   let start=0,offset=0
   labels.forEach((name,i)=>{
    const count=parts[i].index.count,small=low[i].index.count
@@ -563,7 +583,7 @@ export function wholeBody(head,torso,material,update,warp){
    if(!m.geometry.attributes.fibre)grain(T,m.geometry,[7,15,16,17].includes(i))
    const key=i===0?'sternum':i===8?'girdle':i===9&&/ L\d|L1$/.test(source.name)?'lumbar':[9,10].includes(i)?'chest':[7,15,17].includes(i)?'core':'organs'
    add(m,key,key==='girdle'?side:'',lod(m.geometry))
-   m.name=source.name
+   m.name=source.name;m.userData.source=source.userData.source
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
   }
  }
@@ -659,12 +679,12 @@ export function wholeBody(head,torso,material,update,warp){
   if(root){
    const z=points[11]&&points[12]?(points[11].z+points[12].z)/2:points.find(Boolean)?.z||0
    for(const p of points)if(p){
-    p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
+    p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*DEPTH
    }
   }
   // Hip and shoulder joints belong to the trunk, so its fit gives their depth. Estimated depth would push the
   // head of the thigh bone out of its socket and, seen from the side, the near arm into the ribs.
-  if(root&&partial!=='hand'&&partial!=='local')for(const [i,end,joint] of [[11,23,joints.arm[2]],[12,23,joints.arm[2]],[23,33,joints.thigh[2]],[24,33,joints.thigh[2]]])if(points[i]){
+  if(root&&partial!=='hand'&&partial!=='local')for(const [i,end,joint] of [[11,23,joints.arm[2]],[12,23,joints.arm[2]],[23,35,joints.thigh[2]],[24,35,joints.thigh[2]]])if(points[i]){
    const [x,y,z]=joint,gap=new V(i%2?x:-x,y,z).applyMatrix4(root).z-points[i].z
    for(let j=i;j<end;j+=2)if(points[j])points[j].z+=gap
   }
@@ -750,8 +770,9 @@ export function wholeBody(head,torso,material,update,warp){
   if(details)details.fitted=(face?' · Mặt':'')+(Object.keys(hands).length?' · Bàn tay':'')
   if(root){anchor.matrix.copy(root);anchor.matrixWorldNeedsUpdate=true}
   if(handData)pass?.drawn.push(handData.points)
-  if(!pass||pass.last)frameUI(points,pass?.drawn,cam,pass?pass.drawn.length:root,trunks)
+  const titles=!pass||pass.last?frameUI(points,pass?.drawn,cam,pass?pass.drawn.length:root,trunks):null
   net.render(r,ar,cam,anchor,!!root,pass?.keep)
+  if(!pass||pass.last)annotate(r,ar,net,cam,root,titles)
   return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }
  let ready

@@ -66,20 +66,20 @@ function masked(model,w,h){
  ctx.drawImage(mask,0,0)
  return copy
 }
-// Draws one label of frameUI with its line, following #notes in trauma.css.
+// Draws one label with its line, following #notes in trauma.css.
 function label(ctx,el){
- const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight,line=el.lastChild.style
+ const x=el.offsetLeft,y=el.offsetTop,w=el.offsetWidth,h=el.offsetHeight,line=el.lastChild.style,style=getComputedStyle(el),tint=style.getPropertyValue('--tint')
  ctx.save()
- ctx.translate(x+w/2,y+parseFloat(line.top))
+ ctx.translate(x+parseFloat(line.left),y+parseFloat(line.top))
  ctx.rotate(parseFloat(line.transform.slice(7)))
  const length=parseFloat(line.width)
- ctx.fillStyle='#bef6ffcb';ctx.fillRect(0,0,length,1)
- ctx.fillStyle='#86eaff';ctx.beginPath();ctx.arc(length-.5,.5,2.5,0,7);ctx.fill()
+ ctx.fillStyle='#04121f99';ctx.fillRect(0,-1,length,3)
+ ctx.fillStyle=tint;ctx.fillRect(0,0,length,1);ctx.beginPath();ctx.arc(length-.5,.5,2.5,0,7);ctx.fill()
  ctx.restore()
- ctx.fillStyle='#051526ca';ctx.beginPath();ctx.roundRect(x,y,w,h,4);ctx.fill()
- ctx.fillStyle='#76def3';ctx.fillRect(x,y+1,2,h-2)
- ctx.fillStyle='#f1faff';ctx.font='12px Arial,sans-serif';ctx.textBaseline='middle'
- ctx.fillText(el.firstChild.data,x+7,y+h/2)
+ ctx.fillStyle='#051526d9';ctx.beginPath();ctx.roundRect(x,y,w,h,4);ctx.fill()
+ ctx.fillStyle=tint;ctx.fillRect(x,y+1,3,h-2)
+ ctx.fillStyle='#f1faff';ctx.font=style.fontSize+' Arial,sans-serif';ctx.textBaseline='middle'
+ ctx.fillText(el.firstChild.data,x+3+parseFloat(style.paddingLeft),y+h/2)
 }
 function fileName(region){
  const plain=region.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^a-z0-9]+/gi,'-')
