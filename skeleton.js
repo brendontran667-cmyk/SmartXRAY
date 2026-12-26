@@ -163,7 +163,7 @@ export async function skeleton(video,gl){
     edge=null
     // Without a body there is nothing to wait for but MoveNet.
     if(!data)await checking
-    return [{landmarks:lm?[lm]:[],skeleton:true,ms:body.ms,outline:drawn}]
+    return [{landmarks:lm?[lm]:[],skeleton:true,ms:body.ms,outline:drawn,scale:data?.scale}]
    }
    const [[result],own]=await Promise.all([main.run(frame,time),helper?.run(frame)])
    const points=own?.points

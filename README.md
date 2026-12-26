@@ -261,7 +261,8 @@ Công tắc "Bám theo AI 3D" ở cuối bảng điều khiển đổi nguồn k
 - Hình không phải chờ hai bộ nhận diện kia: MoveNet đối chiếu mỗi 160 ms (liên tục khi có khớp phải sửa), MediaPipe lấy đường viền người mỗi 500 ms. AI bắt đầu hình mới ngay khi rảnh.
 - Lúc tải AI và ba giây đầu mỗi vùng không tính vào việc chọn mức đồ họa.
 - `docs/thu-ai-3d/joints.onnx` tính 70 điểm từ tư thế, xuất từ khung MHR và bảng điểm của InstantHMR (SAM License, kèm trong `LICENSE-SAM.txt`). Trọng số InstantHMR chỉ dùng phi thương mại.
-- Kiểm tra: `node body-ai-test.mjs`. `window.smartXrayBodyDevice='cpu'` chạy bản nhỏ trên CPU để thử không cần card đồ họa.
+- AI và phần vẽ dùng chung card đồ họa. Khi AI mất quá 85 ms mỗi hình, `body3d/share.js` bớt đồ họa từng bước (bóng đổ, rồi đồ họa nhẹ) và trả lại nếu không giúp được. Người dùng có thể chọn "Ưu tiên đồ họa". AI chỉ tự dừng khi quá 400 ms, và có thông báo.
+- Kiểm tra: `node share-test.mjs` và `node body-ai-test.mjs`. `window.smartXrayBodyDevice='cpu'` chạy bản nhỏ trên CPU để thử không cần card đồ họa.
 
 ### Cơ, gân và sụn khớp
 

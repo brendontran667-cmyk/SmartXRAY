@@ -475,8 +475,8 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  $('article').classList.add('live');button.textContent='Tắt camera'
  head.visible=false;last=-1;neutral=null;locked=false;calibrating=0;overlay.hidden=false
  localJoint=body.full&&!handOnly?createLocalJointTracker(localJointSpec(window.smartXrayRegionLabel),canvas,state,$('#bodySide')):null
- let outline=null,wholePose=false
- const live=body.active,tracker=handOnly?handTracker():stabilizer(33,{sides:true,patience:800})
+ let outline=null,wholePose=false,scales=[]
+ const live=body.active,tracker=handOnly?handTracker():stabilizer(35,{sides:true,patience:800})
  const forearms=handOnly&&/^cổ tay$/i.test(window.smartXrayRegionLabel||'')?forearmReader():null
  let shadow=0,busy=false,shownAt=0,latency=0,wobble=0,recent=[],newest=0,spacing=33,behind=2,settled=0
  const MAX_DELAY=170
@@ -484,8 +484,12 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
  let wasDeep,waiting=0
  let seen=null,shownPoints=null,cameraFrames=0,cameraMark=0
  const sun=roomLight()
- net.rich=live&&budget.rich
- let pendingRatio=live?budget.density:0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
+ // What the picture leaves out for the body AI.
+ let ease=0
+ const dress=()=>{net.rich=live&&budget.rich&&ease<2;net.contacts=ease<1}
+ const sharpness=()=>ease?Math.min(budget.density,1.25):budget.density
+ dress()
+ let pendingRatio=live?sharpness():0,inputLimit=live?(localJoint?640:720):800,history=[],timestamp=0,frames=0,mark=performance.now()
  function schedule(){
   if(id!==session)return
   const next=live?liveFrame:frame
@@ -545,6 +549,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   if(id!==session)return
   if(poseInput)result??=pose.detectForVideo(poseInput,now)
   outline=poseInput===input?result?.outline:null
+  scales=[...scales.filter(s=>now-s.time<1000),...(result?.scale?[{time:now,scale:result.scale}]:[])]
   // Once the second detector has answered it stays in charge until it fails for good.
   if(poseInput===input&&result?.landmarks?.length)wholePose=!!result.skeleton
   if(localJoint&&(!wholePose||localJoint.manual))result=localJoint.track(result,input,now)
@@ -570,6 +575,12 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   const shot=recent[Math.max(0,recent.length-1-behind)]
   return shot.time>=shownAt?shot:recent.find(f=>f.time>=shownAt)
  }
+ // How large a metre is in the picture at this moment, if the body AI tells. 0 without news.
+ function closeness(now){
+  let sum=0,n=0
+  for(const s of scales){const w=Math.max(0,1-Math.abs(s.time-now)/150);sum+=w*Math.log(s.scale);n+=w}
+  return n?Math.exp(sum/n):0
+ }
  function present(shot){
   const now=shot.time,vw=shot.w,vh=shot.h,w=canvas.clientWidth,H=canvas.clientHeight
   if(!w||!H)return
@@ -593,7 +604,7 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
    return
   }
   const points=shownPoints=tracker.sample(now)
-  const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint&&(!wholePose||localJoint.manual),outline}
+  const result={landmarks:points.some(Boolean)?[points.map(p=>p||{x:0,y:0,z:0,visibility:0})]:[],localRegion:!!localJoint&&(!wholePose||localJoint.manual),outline,closeness:closeness(now)}
   const seen=body.track(result,cam,point,r,dt,net)
   localJoint?.draw(ctx,w,H,vw,vh,k)
   state.textContent=localJoint&&(!wholePose||localJoint.manual)?localJoint.status+' · '+window.smartXrayRegionLabel:(body.full?(seen?'Đang theo dõi các khớp':'Đưa các khớp của vùng soi vào khung'):seen?'Vị trí nội tạng ước tính':'Đưa hai vai hoặc hai hông vào khung')+(window.smartXrayRegionLabel?' · '+window.smartXrayRegionLabel:'')
@@ -607,14 +618,16 @@ fit.innerHTML='<h2>CĂN CHỈNH CAMERA</h2>'
   // How many pictures the camera delivered meanwhile. A camera in dim light is slow by itself.
   const camera=cameraFrames&&cameraMark?(cameraFrames-cameraMark)*1000/elapsed:0
   cameraMark=cameraFrames
-  // Loading the body AI and the first seconds of a session stutter, whatever the picture costs. Later the AI
-  // shares the graphics chip, but only skipped pictures are a reason to draw less, not slower tracking.
+  // Loading the body AI and the first seconds of a session stutter, whatever the picture costs. How much
+  // the picture gives way to an AI on the same graphics chip is decided in body3d/share.js.
   if(bodyAI.loading||running?.deep!==wasDeep)budget.settle()
   wasDeep=running?.deep
   budget.update(fps,running?.deep?0:latency,camera)
-  meter?.facts({density:+density.toFixed(2),rich:net.rich,engine:(running?.pace||'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':'')+(running?.deep||handOnly||!live?'':' · '+bodyAI.idle),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
-  if(budget.density!==density)pendingRatio=budget.density
-  net.rich=budget.rich
+  meter?.facts({density:+density.toFixed(2),rich:net.rich,ease,engine:(running?.pace||'')+(running?.gpu?'GPU':'CPU')+(running?.light?' · bản nhẹ':'')+(running?.deep||handOnly||!live?'':' · '+bodyAI.idle),region:window.smartXrayRegionLabel,video:video.videoWidth+'x'+video.videoHeight})
+  const given=live?bodyAI.ease(budget.rich):0
+  if(given!==ease){ease=given;budget.settle()}
+  if(sharpness()!==density)pendingRatio=sharpness()
+  dress()
   frames=0;mark=performance.now()
  }
  function look(now){

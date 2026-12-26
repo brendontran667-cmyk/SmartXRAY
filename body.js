@@ -102,7 +102,7 @@ export function bodyViewer(material,update,head){
    else lm=goodAge<700?good:null
   }
   const complete=lm&&ids.every(i=>lm[i].visibility>.62&&inFrame(lm[i]))
-  sizing.update(lm,point,result?.outline,dt)
+  sizing.update(lm,point,result?.outline,dt,result?.closeness)
   warp.neckGirth=sizing.girth.neck;warp.shoulder=sizing.shoulder
   warp.chin=chinPoint(lm,point,sizing.unit)
   lm=sizing.settle(lm,point,dt)
