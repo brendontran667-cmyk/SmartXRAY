@@ -88,20 +88,6 @@ for(const [dt,period] of [[60,1500],[130,1500],[200,2000]]){
  for(;t<2500;t+=50){s.observe(legs(1),t,W,H);s.sample(t)}
  assert(Math.abs(s.sample(t)[25].x-.6)<.02)
 }
-// A raised knee that goes down out of the picture is not left hanging where it was.
-// A single such detection, or a joint only just outside, changes nothing.
-{
- const s=stabilizer(33)
- let t=0
- for(;t<500;t+=50){s.observe(body({25:p(.3,.8)}),t,W,H);s.sample(t)}
- s.observe(body({25:p(.5,1.2,.5)}),t,W,H);assert.equal(s.sample(t)[25].fade,1);t+=50
- for(const end=t+250;t<end;t+=50){s.observe(body({25:p(.3,.8)}),t,W,H);assert.equal(s.sample(t)[25].fade,1)}
- for(const end=t+250;t<end;t+=50){s.observe(body({25:p(.5,1.2,.5)}),t,W,H);s.sample(t)}
- assert.equal(s.sample(t)[25],null)
- // Back in the picture it starts from there.
- for(const end=t+250;t<end;t+=50){s.observe(body({25:p(.5,.95)}),t,W,H);s.sample(t)}
- assert(Math.abs(s.sample(t)[25].x-.5)<.01)
-}
 // Hand identity and side survive reordering, a wrong label and a cropped fingertip.
 {
  const hand=(x,tip=.2)=>Array.from({length:21},(_,i)=>({x,y:i===12?tip:.5+i*.01,z:0}))

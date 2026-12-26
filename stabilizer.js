@@ -110,12 +110,6 @@ export function stabilizer(count,{sides=false,margin=.12,patience=450,fade=FADE_
    if(Number.isFinite(lastObservation))interval+=(clamp(time-lastObservation,16,600)-interval)*.2
    lastObservation=time
    const size=Math.max(w,h);ax=w/size;ay=h/size
-   // The detector places these joints outside the picture, far from where they were last seen.
-   // That is not the same as losing them. Close by, holding them does no harm.
-   const left=points.map((s,i)=>{
-    const p=raw?.[i]
-    return !whole&&!!s&&!!p&&[p.x,p.y,p.z].every(Number.isFinite)&&!inFrame(p,margin)&&Math.min(p.visibility??1,p.presence??1)>=KEEP&&Math.hypot((p.x-s.track.at(-1).x)*ax,(p.y-s.track.at(-1).y)*ay)>.15
-   })
    raw=Array.from({length:count},(_,i)=>{
     const p=raw?.[i]
     if(!inFrame(p,margin))return null
@@ -129,10 +123,9 @@ export function stabilizer(count,{sides=false,margin=.12,patience=450,fade=FADE_
    points=raw.map((p,i)=>{
     let s=points[i]
     if(s&&time-s.time>lost())s=null
-    // Its last place in the picture is wrong by now, so do not hold it there.
-    if(!p)return s&&{...s,left:left[i]?s.left+1:s.left}
+    if(!p)return s
     const seen={x:p.x,y:p.y,z:p.z,time,weight:.1+.9*ramp(p.confidence,.3,.8)}
-    if(!s)return {track:[seen],confidence:p.confidence,ox:0,oy:0,oz:0,time,shown:0,jump:null,lost:0,left:0}
+    if(!s)return {track:[seen],confidence:p.confidence,ox:0,oy:0,oz:0,time,shown:0,jump:null,lost:0}
     let track=s.track
     if(!whole){
      const guess=at(s,time),jump=Math.hypot((p.x-guess.x)*ax,(p.y-guess.y)*ay)
@@ -142,7 +135,7 @@ export function stabilizer(count,{sides=false,margin=.12,patience=450,fade=FADE_
       track=[s.jump]
      }
     }
-    const next={...s,lost:0,left:0,track:[...track.filter(o=>time-o.time<HISTORY),seen],confidence:p.confidence,time,jump:null}
+    const next={...s,lost:0,track:[...track.filter(o=>time-o.time<HISTORY),seen],confidence:p.confidence,time,jump:null}
     // What is on screen changes a little with every detection. Spread that over the next frames.
     if(Number.isFinite(lastSample)){
      const old=at(s,lastSample),now=at(next,lastSample)
@@ -162,10 +155,8 @@ export function stabilizer(count,{sides=false,margin=.12,patience=450,fade=FADE_
     const age=time-s.time
     if(age>expiry){points[i]=null;return null}
     s.ox*=keep;s.oy*=keep;s.oz*=keep
-    const gone=s.left>1
-    s.shown=s.lost||gone?Math.max(0,s.shown-dt/FADE_IN):age>wait?Math.min(s.shown,1-(age-wait)/fade):Math.min(1,s.shown+dt/FADE_IN)
-    if(gone&&!s.shown)points[i]=null
-    if((s.lost||gone)&&!s.shown)return null
+    s.shown=s.lost?Math.max(0,s.shown-dt/FADE_IN):age>wait?Math.min(s.shown,1-(age-wait)/fade):Math.min(1,s.shown+dt/FADE_IN)
+    if(s.lost&&!s.shown)return null
     const p=at(s,time)
     return {x:p.x+s.ox,y:p.y+s.oy,z:p.z+s.oz,visibility:Math.max(.7,s.confidence),fade:s.shown,held:age>wait}
    })
