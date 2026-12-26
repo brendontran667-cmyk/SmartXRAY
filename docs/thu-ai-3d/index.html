@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>SmartXRAY: thử AI 3D</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{color-scheme:dark}
+body{margin:0;background:#111216;color:#f6f4ef;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}p{margin:0 0 16px;color:#c4c4cb;max-width:70ch}
+#stage{position:relative;aspect-ratio:16/9;max-height:72vh;margin:0 auto;background:#1c1d22;border-radius:12px;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.mirror canvas{transform:scaleX(-1)}
+#video{position:absolute;width:1px;height:1px;opacity:0}
+#nobody{position:absolute;inset:auto 0 16px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:end}
+button,select{font:inherit;color:inherit;background:#292a30;border:1px solid #47484f;border-radius:10px;padding:10px 14px;min-height:44px}
+button{cursor:pointer;font-weight:600}button:hover{background:#383940}button:disabled{opacity:.5}
+#camera{background:#e3b173;border-color:#e3b173;color:#1a1408}
+:focus-visible{outline:2px solid #e3b173;outline-offset:3px}
+label{display:grid;gap:4px;font-size:14px;color:#c4c4cb}
+#status{min-height:1.5em;margin:12px 0 0;color:#f7e7ce}
+dl{display:flex;flex-wrap:wrap;gap:8px 32px;margin:16px 0 4px}dt{font-size:14px;color:#c4c4cb}dd{margin:0;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#1c1d22;padding:12px;border-radius:8px}
+footer{margin-top:28px;font-size:14px;color:#a9a9b2}a{color:#e3b173}
+</style></head><body><main>
+<h1>Thử AI dựng cơ thể 3D</h1>
+<p>Trang thử riêng, không ảnh hưởng app SmartXRAY. Lần đầu phải tải khoảng 100 MB. Hình camera chỉ được xử lý trên máy của bạn, không gửi đi đâu.</p>
+<div id="stage"><canvas id="picture"></canvas><canvas id="overlay"></canvas><div id="nobody" hidden>Chưa thấy người trong hình</div></div>
+<video id="video" muted playsinline></video>
+<p id="status" role="status">Bấm “Mở camera” để bắt đầu.</p>
+<div class="row"><button id="camera" disabled>Mở camera</button><button id="file" disabled>Dùng video có sẵn</button><button id="stop">Dừng</button><button id="copy">Sao chép kết quả</button><input id="chosen" type="file" accept="video/*" hidden></div>
+<dl><div><dt>Số hình mỗi giây</dt><dd id="fps">–</dd></div><div><dt>AI xử lý một hình</dt><dd id="ai">–</dd></div><div><dt>Độ trễ</dt><dd id="delay">–</dd></div><div><dt>Đang chạy bằng</dt><dd id="device">–</dd></div><div><dt>Nhận xét</dt><dd id="verdict">–</dd></div></dl>
+<pre id="result" hidden></pre>
+<div class="row">
+<label>Hiển thị<select id="view"><option value="both">Bề mặt và xương</option><option value="skin">Chỉ bề mặt</option><option value="bones">Chỉ đường xương</option></select></label>
+<label>Bản AI<select id="model"><option value="auto">Tự chọn</option><option value="medium">Chính xác</option><option value="nano">Nhẹ</option></select></label>
+<label>Chạy bằng<select id="unit"><option value="auto">Tự chọn</option><option value="cpu">CPU</option></select></label>
+<label>Camera<select id="side"><option value="user">Trước</option><option value="environment">Sau</option></select></label>
+</div>
+<footer>AI: <a href="https://github.com/Naturalpad-studio/InstantHMR">InstantHMR</a>, tải trực tiếp từ <a href="https://huggingface.co/momolesang/InstantHMR">Hugging Face</a>, theo <a href="https://huggingface.co/momolesang/InstantHMR/blob/main/LICENSE">SAM License</a>, chỉ dùng phi thương mại. Lưới cơ thể: <a href="https://github.com/facebookresearch/MHR">MHR</a> của Meta (<a href="../Apache.txt">Apache-2.0</a>).</footer>
+</main><script src="page.js"></script></body></html>

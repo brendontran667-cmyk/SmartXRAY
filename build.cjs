@@ -55,3 +55,7 @@ fs.writeFileSync('docs/preview.bin',z.gzipSync(Buffer.concat(out.map(a=>Buffer.f
  for(const [name,data] of [['trauma-body',trunk],['trauma-ar',index]])
   fs.writeFileSync('docs/'+name+'.bin',z.gzipSync(Buffer.concat(data)))
 }
+
+// The separate trial page for InstantHMR.
+for(const name of ['page','worker'])require('esbuild').buildSync({entryPoints:['body3d/'+name+'.js'],bundle:true,minify:true,legalComments:'eof',format:'iife',define:{'import.meta.url':'self.location.href'},outfile:'docs/thu-ai-3d/'+name+'.js'})
+for(const type of ['mjs','wasm'])fs.copyFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.'+type,'docs/thu-ai-3d/ort-wasm-simd-threaded.asyncify.'+type)
