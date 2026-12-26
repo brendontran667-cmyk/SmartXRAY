@@ -246,6 +246,31 @@ Giới hạn: nội dung đã được AI rà soát (xem Rà soát nội dung y 
 
 Kiểm tra: `node knowledge-test.mjs`, `node movement-test.mjs`, `node cards-test.cjs`.
 
+## Theo dõi tầm vận động
+
+Trong Phòng khám, mục Đo tầm vận động lưu từng bệnh nhân với góc vai (dạng, gấp, duỗi), khuỷu và gối (gấp, duỗi) ở mỗi lần khám và vẽ biểu đồ. Bấm Đo hôm nay, ứng dụng nhắc cách đứng, đọc góc trực tiếp và tự chụp khi bệnh nhân giữ yên khoảng 1,7 giây ở mức tối đa. Bác sĩ xem lại ba điểm trên ảnh, kéo điểm nếu lệch, rồi lưu. Bên lành chỉ cần đo một lần. Khi AI không thấy khớp, ví dụ bệnh nhân nằm, vẫn chụp và đặt ba điểm bằng tay được.
+
+- Góc được đọc trên mặt phẳng ảnh như đặt thước đo góc lên ảnh, không dùng độ sâu của camera vì quá nhiễu. Vì vậy người được đo phải đứng nghiêng, riêng dạng vai thì đứng thẳng mặt. `read` trong `range-math.js` kiểm tra hướng đứng qua bề rộng hai vai so với thân và hướng mũi. Góc vai tính theo trục thân, không theo phương thẳng đứng. Lệch hướng 25° làm góc gấp vai sai tối đa 5° trên người que giả lập.
+- Duỗi khuỷu và duỗi gối ghi số độ còn thiếu, 0° là thẳng hẳn. Không phân biệt được duỗi quá mức. Không đo được xoay vai và sấp ngửa cẳng tay.
+- Mức bình thường lấy từ `movements.js` (AAOS). Kết quả Tự làm và Có người trợ giúp được giữ riêng và không nối chung một đường.
+
+**Độ chính xác.** So góc tính từ khớp MoveNet với góc tính từ khớp do người đánh dấu trên 684 người trong ảnh COCO val2017 (thunder, chỉ các khớp AI thấy đủ rõ):
+
+| Góc | Số góc | Lệch trung vị | Lệch hơn 10° |
+|---|---|---|---|
+| Vai | 642 | 3,3° | 9% |
+| Khuỷu | 487 | 4,1° | 13% |
+| Gối | 520 | 3,7° | 13% |
+
+Bản lightning dùng trên máy chậm: 3,8 đến 4,7° và 14 đến 18%. Với gối gập và tay đưa cao hơn 90°, khoảng một phần tư số góc lệch hơn 10°. Số này chỉ nói AI đặt điểm giống người đến đâu trên ảnh, không phải so với thước đo góc trên bệnh nhân. Một nghiên cứu trên 52 người khỏe so MoveNet qua điện thoại với thước đo góc: lệch trung bình dưới 4°, sai số RMSE đa số dưới 10° ở vai nhưng khoảng 25° khi gấp khuỷu (Sensors 2024, PMC11679233). Vì vậy bước xem lại ảnh là bắt buộc, và thay đổi dưới 10° (`ERROR`) được ghi là còn trong sai số. Ngưỡng 10° là lựa chọn của chúng tôi từ các số trên.
+
+**Dữ liệu.** Chỉ nằm trong localStorage của trình duyệt, không có mật khẩu, không gửi đi đâu, ảnh không được lưu. Safari có thể tự xóa khi lâu không mở trang, nên có nút Lưu bản sao và Nhập bản sao (tệp JSON; nhập không ghi đè số đo đang có).
+
+- `range-math.js`: động tác, cách đọc góc, lúc tự chụp, thứ tự đo, câu nhận xét. `range-store.js`: lưu. `range-chart.js`: biểu đồ. `range.js` và `docs/range.css`: giao diện.
+- `frames.js`: `watch.frame` nhận từng hình camera cùng các khớp, dùng được cho phần khác.
+- Chưa thử với bệnh nhân, camera, MacBook hay iPhone thật. Chỉ dùng để học và nghiên cứu.
+- Kiểm tra: `node range-test.mjs`, `node range-ui-test.cjs`.
+
 ## Kính lúp X-ray
 
 Nút kính lúp ở góc trên bên phải bật một vòng tròn di chuyển được trên người. Ngoài vòng là hình camera, trong vòng là giải phẫu tại chỗ đó. Kính dùng được ở cả 13 vùng.

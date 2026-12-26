@@ -6,9 +6,10 @@
 //  panel   its tool in the camera view, with the name `tool`. Without a panel there is no button
 //  closed  called when the camera has been closed, by whatever way; opened: when a region opens
 import {explainPart} from './explain.js'
+import {range} from './range.js'
 import {studyHome,wireStudy} from './study.js'
 import {settings,goHome} from './trauma.js'
-const list=()=>[explainPart]
+const list=()=>[explainPart,range]
 let parts=[]
 const $=s=>document.querySelector(s)
 const icon=d=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="${d}"/></svg>`
