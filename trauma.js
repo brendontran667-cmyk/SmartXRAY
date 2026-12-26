@@ -1,4 +1,5 @@
 import {bodyAI} from './body3d/source.js'
+import {clearLabels} from './labels.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
 const regions=[
@@ -99,7 +100,7 @@ export function launch(){
   video.srcObject?.getTracks().forEach(t=>t.stop())
   video.srcObject=null;video.hidden=true
   document.body.classList.remove('exam','waiting')
-  $('#notes').replaceChildren();$('#issue').hidden=true
+  clearLabels();$('#issue').hidden=true
   report('')
   settings.index=-1
  }
@@ -170,16 +171,13 @@ function report(next,count=0){
 }
 // Window the registered atlas around joint centres using measured segment length.
 const anchors=[
- [11,13,.52,'Khớp vai','Xương cánh tay'],[11,13,0,'Đầu trên xương cánh tay','Đầu dưới xương cánh tay'],
- [13,15,.48,'Khớp khuỷu','Xương quay và trụ'],[13,15,0,'Đầu gần cẳng tay','Đầu xa cẳng tay'],
- [0,9,0,'Khớp cổ tay','Xương bàn tay III'],[23,25,.46,'Khớp háng','Xương đùi'],
- [23,25,0,'Đầu trên xương đùi','Đầu dưới xương đùi'],[25,27,.38,'Khớp gối','Xương chày và mác'],
- [25,27,0,'Đầu trên xương chày','Mắt cá chân'],[27,31,1.32,'Khớp cổ chân','Bàn chân']
+ [11,13,.52,'Khớp vai'],[11,13,0],[13,15,.48,'Khớp khuỷu'],[13,15,0],[0,9,0,'Khớp cổ tay'],
+ [23,25,.46,'Khớp háng'],[23,25,0],[25,27,.38,'Khớp gối'],[25,27,0],[27,31,1.32,'Khớp cổ chân']
 ]
-const parts={0:[['Xương đòn',80,150,0],['Xương bả vai',100,40,-95]],5:[['Xương chậu',85,-300,-20]]}
+// Returns the joints and sections of the spine that labels.js names, with their place on screen.
 export function frameUI(points,hands,cam,root,trunks={}){
  const i=settings.index,notes=$('#notes'),canvas=$('#model')
- if(i<0||!notes)return
+ if(i<0||!notes)return []
  const masks=[],circles=[],items=[],unit=root?.elements?Math.max(Math.hypot(...root.elements.slice(0,3)),Math.hypot(...root.elements.slice(4,7))):0
  let shown=0,held=true
  // The more reliable side decides the status; each side fades on its own.
@@ -190,7 +188,7 @@ export function frameUI(points,hands,cam,root,trunks={}){
   return f
  }
  function note(p,title){
-  if(settings.labels&&p)items.push([p,title])
+  if(p)items.push([p,title])
  }
  if(root&&i===10){
   const pair=[[11,12],[23,24]].map(p=>p.map(j=>points[j])).filter(p=>p.every(Boolean))
@@ -198,9 +196,9 @@ export function frameUI(points,hands,cam,root,trunks={}){
   const at=y=>trunks.midline(y).applyMatrix4(root)
   // Wide enough for the muscles of the back, or it cuts them into a strip.
   for(let y=-400;y<=320;y+=80)mask(at(y),at(y+100),1.08,f,(y<120?205:130)*unit)
-  note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng');note(at(-355),'Xương cùng')
+  note(at(205),'Cột sống cổ');note(at(0),'Cột sống ngực');note(at(-280),'Cột sống thắt lưng')
  }else if(root){
-  const [a,b,r,title,end]=anchors[i]
+  const [a,b,r,title]=anchors[i]
   for(const [set,j,hand] of hands?hands.map(h=>[h,0,h]):[[points,0],[points,1]]){
    const p=set[a+j],q=set[b+j]
    if(!p||!q)continue
@@ -212,10 +210,8 @@ export function frameUI(points,hands,cam,root,trunks={}){
     const c=hand[9],reach=1.4*Math.max(...hand.map(v=>Math.hypot(v.x-c.x,v.y-c.y)))
     mask(c,c.clone().setX(c.x+reach),1,f)
    }
-   note(p,title)
-   for(const [label,...v] of parts[i]||[])note(new cam.position.constructor(j?-v[0]:v[0],v[1],v[2]).applyMatrix4(trunks[j?'r':'l']||root),label)
-   note(r?p.clone().lerp(q,Math.min(.8,r*.73)):q,end)
-   if(hand){note(hand[4],'Đốt xa ngón cái');note(hand[8],'Đốt xa ngón trỏ');note(hand[20],'Đốt xa ngón út')}
+   // Bones and their landmarks are named by labels.js.
+   if(title)note(p,title)
   }
  }
  function mask(a,b,r,f,least=0){
@@ -228,26 +224,5 @@ export function frameUI(points,hands,cam,root,trunks={}){
  cover.circles=circles;cover.alpha=Math.min(1,flat)
  notes.style.opacity=shown
  report(!shown&&held?'searching':held?'recovering':'tracking',hands?.length)
- while(notes.children.length>items.length)notes.lastChild.remove()
- const used=[]
- const limit=cam.right-($('#controls').hidden?0:330)
- items.forEach(([p,label],j)=>{
-  const el=notes.children[j]||notes.appendChild(document.createElement('span'))
-  if(!el.firstChild)el.append(document.createTextNode(''),document.createElement('i'))
-  if(el.firstChild.data!==label){el.firstChild.data=label;el.beside=undefined}
-  const x=document.body.classList.contains('rear')?cam.right-p.x:p.x,y=cam.top-p.y
-  const width=el.offsetWidth
-  const left=Math.max(3,Math.min(limit-width-4,x-width/2))
-  // Keep the place next to the point from the last picture while it is free.
-  const offsets=Array.from({length:22},(_,k)=>-12+(k%2?-1:1)*(48+Math.floor(k/2)*29))
-  if(el.beside!==undefined)offsets.unshift(el.beside)
-  const top=offsets.map(d=>y+d).find(t=>t>73&&t<cam.top-25&&used.every(([l,r,h])=>Math.abs(t-h)>26||left>r||left+width<l))
-  el.style.visibility=top===undefined?'hidden':'visible'
-  if(top===undefined)return
-  el.beside=top-y
-  used.push([left,left+width,top])
-  el.style.left=left+'px';el.style.top=top+'px'
-  const start=top>y?0:el.offsetHeight,dx=x-left-width/2,dy=y-top-start
-  Object.assign(el.lastChild.style,{top:start+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
- })
+ return items
 }

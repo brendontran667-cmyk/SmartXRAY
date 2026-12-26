@@ -194,6 +194,22 @@ Khớp vai do bộ nhận diện trả về thường thấp hơn vai thật. do
 
 Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu bám vào xương cánh tay quay theo tay. upright trong sizing.js loại bỏ kết quả có vai thấp hơn hông hoặc đầu thấp hơn vai, giữ tư thế đúng gần nhất tối đa 0,7 giây rồi ẩn mô hình. Các vùng chân không áp dụng điều kiện này. Kiểm tra bằng node outline-test.mjs.
 
+## Chú thích chi tiết
+
+Bật Chú thích chi tiết trong bảng lớp để xem tên các cấu trúc đang nhìn thấy, ở mọi vùng và mọi lớp đang bật: xương, mốc xương, cơ, gân, dây chằng, động mạch, tĩnh mạch, thần kinh. Mỗi bên có tối đa 15 tên (9 tên trên màn hình hẹp), các lớp chia đều chỗ, cấu trúc hai bên chỉ ghi tên một lần. Khi thấy hai bàn tay, tên chỉ gắn vào một bàn tay.
+
+Vài lần mỗi giây, labels.js vẽ một ảnh ẩn cỡ nhỏ ghi số hiệu và độ sâu của cấu trúc ở từng điểm. Chỉ cấu trúc thật sự lộ ra trong ảnh này mới có tên. Đầu dây chỉ bám vào một điểm của lưới và được tính lại ở mỗi khung hình theo đúng các bước của shader, nên khi đổi torsoShift trong torso.js phải đổi cả bản GLSL và bản JavaScript.
+
+- names.js: tên tiếng Việt theo tên gốc của Z-Anatomy. Tên phần lên và phần xuống của cơ thang trong dữ liệu gốc bị đổi chỗ cho nhau, nên ở đây ghi phần trên và phần dưới theo vị trí thật.
+- landmarks.js: mốc xương lấy từ các đường chỉ của Z-Anatomy, là điểm theo mm trong hệ tọa độ atlas, chỉ có bên trái. Lệch với bề mặt xương tối đa khoảng 8 mm.
+
+Tạo lại landmarks.js: giải nén Z-Anatomy.zip như phần Tạo lại dữ liệu 3D, để tệp blend ở /tmp/z.blend, cài bpy, rồi chạy:
+
+    python3 extract_marks.py
+    node pack_marks.mjs
+
+Kiểm tra bằng CHROME=/đường/dẫn/chromium node labels-test.cjs khi đang phục vụ docs trên cổng 3100. Thêm số vùng, như 4,5, để chỉ chạy các vùng đó, và PICTURES=thư_mục để lưu ảnh. Tên cấu trúc chưa được bác sĩ giải phẫu duyệt.
+
 ## Chụp ảnh
 
 Nút máy ảnh ở góc trên bên phải lưu hình camera cùng mô hình và chú thích, không kèm các nút. snapshot.js ghép ảnh ngay trong khung hình vừa vẽ, vì sau đó trình duyệt xóa vùng vẽ WebGL. frameUI trong trauma.js ghi lại phần mô hình bị che vào cover để ảnh lưu giống trên màn hình; khi đổi cách che bằng CSS thì phải đổi cả cover. Máy tính và Android tải ảnh JPEG về máy. iPhone và iPad mở bảng chia sẻ để chọn Lưu hình ảnh. Ảnh không được gửi đi đâu. Kiểm tra bằng node snapshot-test.cjs.
@@ -243,4 +259,5 @@ Công tắc "Bám theo AI 3D" ở cuối bảng điều khiển đổi nguồn k
 - grain trong surface.js duỗi thẳng từng cơ theo đường giữa và bề rộng của nó, để thớ cơ uốn và tỏa quạt theo hình cơ. Bảng course ghi hướng thớ cho các cơ dẹt mà trục dài không trùng hướng thớ. Vân thớ là hình vẽ thủ tục, không phải dữ liệu đo.
 - Bảng điều khiển có lớp Dây chằng và lớp Gân riêng. Gân là một phần của lưới cơ, được tách theo dấu trong dữ liệu nguồn ngay khi vẽ (uniform parts). Khi chỉ bật Gân, ứng dụng chỉ vẽ các tam giác có gân. Bật Cơ sẽ bật kèm Gân, sau đó có thể tắt riêng.
 - Dây chằng bánh chè nằm trong lớp Gân vì nguồn coi nó là gân cơ tứ đầu. Bao khớp, mạc giữ gân (trừ mạc giữ gân gấp cổ tay) và cân gan tay, gan chân không được đưa vào vì che khuất cấu trúc bên trong. Màu vàng của dây chằng là để dễ phân biệt.
+- Các dây chằng rộng và mỏng nằm sát xương (dây chằng dọc trước, dọc sau, cùng chậu, dây chằng vàng, gian gai, các màng) được vẽ như một lớp sợi trong mờ có viền rõ khi lớp Xương đang bật, để vẫn đọc được đốt sống và xương cùng. Hình dạng không đổi so với nguồn. Khi tắt lớp Xương, chúng được vẽ đặc. Danh sách nằm ở isSheet trong surface.js.
 - Mỗi vùng trong bảng views có thể có giới hạn hiển thị. Xương và gân lân cận mờ dần ở giới hạn đó thay vì cụt giữa chừng.
