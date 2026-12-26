@@ -141,6 +141,9 @@ Chế độ tự động tách hai nhịp. AI nhận diện chạy theo tốc đ
 - Bàn tay được nhận hoặc bỏ cả bàn, không xét từng ngón, nên ngón tay không bị kéo dài khi vẫy nhanh.
 - Khi mất dấu, giữ mô hình từ 0,45 đến 0,85 giây tùy tốc độ AI, sau đó mờ dần trong 0,35 giây rồi ẩn. Dòng trạng thái báo Đang tìm, Đang bám hoặc Tạm mất dấu.
 - Bỏ qua một mốc nhảy bất thường, và giữ đúng bên trái phải khi AI đổi nhầm trong thời gian ngắn.
+- Khi vung nhanh, bàn tay bị nhòe và bộ nhận diện bàn tay mất dấu. MoveNet vẫn thấy cổ tay, nên hình dạng bàn tay thấy lần cuối đi theo cổ tay tối đa 1,2 giây (handTracker trong stabilizer.js, handSkeleton trong skeleton.js). Khi thấy đủ hai cổ tay, bàn tay ở xa cả hai bị bỏ qua. Máy cần hơn 90 ms cho MoveNet thì tắt phần này, và bàn tay mất dấu giữa lúc di chuyển sẽ mờ đi nhanh.
+- Khi đá hoặc vung nhanh, AI có thể đặt cả hai chân hoặc hai tay lên cùng một bên. Bên bị nhảy sang được ẩn cả đoạn cho tới khi thấy lại, thay vì bay ngang qua người.
+- Góc xoay của thân đi theo tốc độ xoay đo được (turnFollower trong torso.js), và phần ở phía xa hiện dần (easeSides trong full.js).
 
 - AI bắt đầu bằng bộ xử lý thường. Nếu máy có card đồ họa, ứng dụng thử thêm trên card trong worker thứ hai với cùng khung hình, và chỉ chuyển sang khi kết quả khớp và nhanh hơn ít nhất 25%.
 - Tư thế dùng MediaPipe Pose Landmarker Full (docs/pose-full.task) vì bản Lite rung mạnh khi chỉ thấy nửa người trên. Máy cần hơn 130 ms cho mỗi khung sẽ tự chuyển về bản Lite (docs/pose.task). Nguồn: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task

@@ -172,14 +172,37 @@ export function torsoWarp(){
  }
 }
 
+// Near profile the shoulders nearly coincide, so a little noise swings the angle a lot.
+// Follow it by its own speed of turning: noise averages out, while a steady turn is not
+// left behind. pace is how long, in ms, the follower takes to trust a new speed.
+function turnFollower(pace=90){
+ let shown=null,speed=new Vector3()
+ return {
+  reset(){shown=null},
+  step(goal,dt){
+   if(!shown||dt>250){shown=goal.clone();speed.set(0,0,0);return shown.clone()}
+   const by=v=>{const a=v.length();return a<1e-9?new Quaternion():new Quaternion().setFromAxisAngle(v.clone().divideScalar(a),a)}
+   const next=by(speed.clone().multiplyScalar(dt)).multiply(shown),miss=goal.clone().multiply(next.clone().invert())
+   if(miss.w<0)miss.set(-miss.x,-miss.y,-miss.z,-miss.w)
+   const axis=new Vector3(miss.x,miss.y,miss.z),half=axis.length()
+   axis.multiplyScalar(half<1e-9?2:2*Math.atan2(half,miss.w)/half)
+   const r=Math.exp(-dt/pace)
+   shown=by(axis.clone().multiplyScalar(1-r*r)).multiply(next).normalize()
+   speed.addScaledVector(axis,(1-r)**2/dt)
+   return shown.clone()
+  }
+ }
+}
+
 // Turns sudden changes of the fit, such as another reference pair or hips entering the
 // picture, into a short glide. Ordinary movement passes through without any delay.
 export function trunkGlide(){
  const P=Vector3,part=m=>{const p=new P(),q=new Quaternion(),s=new P();m.decompose(p,q,s);return {q,s}}
  let last=null,turn=new Quaternion(),shift=new P(),size=1
+ const follow=turnFollower()
  const none=new Quaternion()
  return {
-  reset(){last=null},
+  reset(){last=null;follow.reset()},
   // Changes matrix in place. pivot is the atlas height that the landmarks hold in place.
   apply(matrix,pivot,dt,mode=pivot){
    // A mirrored matrix has no rotation, so take the mirror out first.
@@ -190,7 +213,7 @@ export function trunkGlide(){
     turn.slerp(none,1-keep);shift.multiplyScalar(keep);size=size**keep
     // Faster than anybody turns or moves: absorb the difference and let it fade.
     const was=last.raw,unit=raw.s.y
-    if(was.q.angleTo(raw.q)>.06+.006*dt||Math.abs(Math.log(raw.s.y/was.s.y))>.04+.0012*dt||mode!==last.mode||at.clone().applyMatrix4(last.rawMatrix).setZ(0).distanceTo(spot.clone().setZ(0))>unit*(25+2.5*dt)){
+    if(was.q.angleTo(raw.q)>.12+.009*dt||Math.abs(Math.log(raw.s.y/was.s.y))>.04+.0012*dt||mode!==last.mode||at.clone().applyMatrix4(last.rawMatrix).setZ(0).distanceTo(spot.clone().setZ(0))>unit*(25+2.5*dt)){
      turn=last.q.clone().multiply(raw.q.clone().invert())
      size=last.s/raw.s.y
      shift=at.clone().applyMatrix4(last.shown).sub(spot).setZ(0)
@@ -198,7 +221,7 @@ export function trunkGlide(){
      if(shift.length()>unit*350){turn.identity();size=1;shift.set(0,0,0)}
     }
    }
-   const keepRaw=matrix.clone(),q=turn.clone().multiply(raw.q)
+   const keepRaw=matrix.clone(),q=follow.step(turn.clone().multiply(raw.q),dt)
    matrix.compose(new P(),q,raw.s.clone().multiplyScalar(size)).multiply(flip)
    const now=at.clone().applyMatrix4(matrix)
    matrix.setPosition(spot.clone().add(shift).sub(now).setZ(spot.z-now.z))
