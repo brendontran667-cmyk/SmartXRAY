@@ -207,13 +207,28 @@ Khớp vai do bộ nhận diện trả về thường thấp hơn vai thật. do
 
 Các cơ bám trên xương bả vai ở yên theo xương đó, chỉ đầu bám vào xương cánh tay quay theo tay. upright trong sizing.js loại bỏ kết quả có vai thấp hơn hông hoặc đầu thấp hơn vai, giữ tư thế đúng gần nhất tối đa 0,7 giây rồi ẩn mô hình. Các vùng chân không áp dụng điều kiện này. Kiểm tra bằng node outline-test.mjs.
 
-## Bảng điều khiển
+## Thanh công cụ
 
-Bảng điều khiển chia thành sáu tab: Xương (xương, dây chằng), Cơ (cơ, gân), Mạch máu (động mạch, tĩnh mạch, mao mạch), Thần kinh, Hiển thị (X-ray hoặc Chân thật, độ sáng, độ đậm, chú thích) và Cơ thể (dáng xương, AI 3D). Chấm xanh trên tab cho biết trong đó có lớp đang bật. Danh sách tab nằm ở `tabs` trong trauma.js; số của từng lớp không phụ thuộc vào tab. Kiểm tra bằng node panel-test.cjs.
+Màn hình camera chỉ có tên vùng cùng nút quay lại ở góc trái, ba nút (chụp, đổi camera, ẩn công cụ) ở góc phải và một thanh công cụ: mép phải trên máy tính, dưới cùng trên điện thoại cầm dọc. Bấm một công cụ để mở bảng của nó, bấm lần nữa để đóng. Mỗi lúc chỉ mở một bảng.
+
+- Lớp: bốn tab Xương (xương, dây chằng), Cơ (cơ, gân), Mạch máu (động mạch, tĩnh mạch, mao mạch), Thần kinh. Chấm xanh cho biết tab có lớp đang bật.
+- Hiển thị: X-ray hoặc Chân thật, độ sáng, độ đậm, chú thích.
+- Cơ thể: dáng xương, AI 3D.
+- Cử động: cơ thể hoạt động theo cử động.
+
+toolbar.js giữ mọi vị trí trên màn hình. Phần mới không tự đặt vị trí mà dùng:
+
+- `pages` trong trauma.js: nội dung từng công cụ. Công cụ chưa có nội dung (`cases`) không hiện.
+- `showCard(tên, phần tử, khiĐóng)` và `hideCard()`: một thẻ nội dung, bên trái trên máy tính, phía trên thanh công cụ trên điện thoại.
+- `readout(chữ)`: một hoặc hai dòng ngắn ở giữa phía trên.
+- `free`: khoảng đã bị chiếm ở mỗi mép, labels.js dùng để đặt chú thích.
+- `setLayers(danh sách số lớp)` và `openRegion(số vùng)` trong trauma.js: đổi lớp và vùng từ phần khác.
+
+Kiểm tra bằng node panel-test.cjs.
 
 ## Chú thích chi tiết
 
-Bật Chú thích chi tiết trong tab Hiển thị để xem tên các cấu trúc đang nhìn thấy, ở mọi vùng và mọi lớp đang bật: xương, mốc xương, cơ, gân, dây chằng, động mạch, tĩnh mạch, thần kinh. Mỗi bên có tối đa 15 tên (9 tên trên màn hình hẹp), các lớp chia đều chỗ, cấu trúc hai bên chỉ ghi tên một lần. Khi thấy hai bàn tay, tên chỉ gắn vào một bàn tay.
+Bật Chú thích chi tiết trong công cụ Hiển thị để xem tên các cấu trúc đang nhìn thấy, ở mọi vùng và mọi lớp đang bật: xương, mốc xương, cơ, gân, dây chằng, động mạch, tĩnh mạch, thần kinh. Mỗi bên có tối đa 15 tên (9 tên trên màn hình hẹp), các lớp chia đều chỗ, cấu trúc hai bên chỉ ghi tên một lần. Khi thấy hai bàn tay, tên chỉ gắn vào một bàn tay.
 
 Vài lần mỗi giây, labels.js vẽ một ảnh ẩn cỡ nhỏ ghi số hiệu và độ sâu của cấu trúc ở từng điểm. Chỉ cấu trúc thật sự lộ ra trong ảnh này mới có tên. Đầu dây chỉ bám vào một điểm của lưới và được tính lại ở mỗi khung hình theo đúng các bước của shader, nên khi đổi torsoShift trong torso.js phải đổi cả bản GLSL và bản JavaScript.
 
@@ -282,7 +297,7 @@ Trọng số MoveNet (Google, Apache 2.0) lấy từ gói npm @vladmandic/human-
 
 ### Bám theo AI 3D (tuỳ chọn)
 
-Công tắc "Bám theo AI 3D" trong tab Cơ thể của bảng điều khiển đổi nguồn khớp xương sang InstantHMR (`body3d/`). Mặc định tắt, nhớ theo máy. Cần WebGPU với số 16 bit và tải khoảng 85 MB từ Hugging Face ở lần đầu; ảnh camera không rời máy. Máy không đủ điều kiện, báo lỗi hoặc cần hơn 120 ms mỗi hình tự trở về cách bám thường.
+Công tắc "Bám theo AI 3D" trong công cụ Cơ thể đổi nguồn khớp xương sang InstantHMR (`body3d/`). Mặc định tắt, nhớ theo máy. Cần WebGPU với số 16 bit và tải khoảng 85 MB từ Hugging Face ở lần đầu; ảnh camera không rời máy. Máy không đủ điều kiện, báo lỗi hoặc cần hơn 120 ms mỗi hình tự trở về cách bám thường.
 
 - `body3d/source.js` tải và gọi AI, `body3d/landmarks.js` đổi 70 điểm sang 33 mốc của ứng dụng và đối chiếu với MoveNet: khuỷu, cổ tay lệch được đưa về chỗ MoveNet thấy hoặc ẩn đi; phần lớn khớp lệch thì bỏ hình đó.
 - Hình không phải chờ hai bộ nhận diện kia: MoveNet đối chiếu mỗi 160 ms (liên tục khi có khớp phải sửa), MediaPipe lấy đường viền người mỗi 500 ms. AI bắt đầu hình mới ngay khi rảnh.

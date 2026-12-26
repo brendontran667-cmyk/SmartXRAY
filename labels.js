@@ -1,6 +1,7 @@
 // Names next to the model in the camera view. A small hidden picture, drawn a few times per
 // second, tells which structure is really in sight at every spot. The labels then hold on to
 // points of the meshes, which are followed in every frame.
+import {free} from './toolbar.js'
 import {settings,HAND,WRIST,MUSCLE,TENDON,LIGAMENT} from './trauma.js'
 import {named} from './names.js'
 import marks from './landmarks.js'
@@ -338,8 +339,8 @@ export function annotate(r,ar,net,cam,root,joints){
  if(!root)return
  const unit=Math.hypot(root.elements[4],root.elements[5],root.elements[6])
  if(!pending&&now-last>pause){last=now;look(r,ar,net,cam,unit)}
- const narrow=cam.right<620,pitch=narrow?21:26,open=!document.querySelector('#controls').hidden
- const area={rear:document.body.classList.contains('rear'),top:narrow?72:80,bottom:cam.top-(narrow?66:62),right:cam.right-(open&&!narrow?336:0)}
+ const narrow=cam.right<620,pitch=narrow?21:26
+ const area={rear:document.body.classList.contains('rear'),top:Math.max(narrow?64:72,free.top),bottom:cam.top-Math.max(narrow?66:62,free.bottom+8),left:free.left,right:cam.right-free.right}
  area.rows=Math.max(3,Math.min(narrow?9:15,Math.floor((area.bottom-area.top)/pitch)))
  // Of two hands only the one drawn last is looked at, so its wrist is the one to name.
  if([HAND,WRIST].includes(settings.index)&&box)joints=joints.filter(([at])=>at.x>box.lo-40&&at.x<box.hi+40)
@@ -347,7 +348,7 @@ export function annotate(r,ar,net,cam,root,joints){
  if(fresh){fresh=false;choose(cam,area,joints)}
  layout(cam,area,pitch,dt)
 }
-function layout(cam,{rear,top,bottom,right},pitch,dt){
+function layout(cam,{rear,top,bottom,left,right},pitch,dt){
  const ease=1-Math.exp(-dt/110),columns=[[],[]]
  if(box){
   // Follow the outline of the model, but not every small movement of it.
@@ -365,7 +366,7 @@ function layout(cam,{rear,top,bottom,right},pitch,dt){
  for(const [side,list] of columns.entries()){
   list.sort((a,b)=>(a.rank??a.ay)-(b.rank??b.ay))
   const edge=edges?.[side]??(side?right:0)
-  for(const s of list)s.x=side?Math.max(6,Math.min(right-s.w-6,edge)):Math.max(6,Math.min(edge-s.w,right-s.w-6))
+  for(const s of list)s.x=Math.max(left+6,Math.min(right-s.w-6,side?edge:edge-s.w))
   let blocks=spread(list,top,bottom,pitch)
   for(let k=0;k<list.length&&uncross(list,blocks,pitch,side);k++)blocks=spread(list,top,bottom,pitch)
   let i=0
