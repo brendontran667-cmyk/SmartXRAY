@@ -2,6 +2,7 @@ import {settings} from './trauma.js'
 import {fold,indexName} from './lookup.js'
 import {applyHandDeformation,sideFade} from './full.js'
 import {cord,light as illuminate} from './surface.js'
+import {shaped} from './shape.js'
 import {contact} from './post.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -70,6 +71,7 @@ async function load(area,surfaceVolume){
   mesh.userData.full=mesh.geometry.index;mesh.userData.names=names;mesh.userData.system=i;mesh.userData.zone=zone;mesh.matrixAutoUpdate=false;mesh.name=systems[i];scene.add(mesh)
  }
  scene.matrixAutoUpdate=false
+ if(area==='full')shaped(scene)
  return scene
 }
 export function networks(body,update,surfaceVolume){

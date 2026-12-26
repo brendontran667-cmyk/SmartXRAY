@@ -1,3 +1,4 @@
+import {bodySex} from './sex.js'
 import {bodyAI} from './body3d/source.js'
 import {cover,takeSnapshot,cancelSnapshot} from './snapshot.js'
 const $=s=>document.querySelector(s)
@@ -25,6 +26,7 @@ export function launch(){
  <div class="tune"><label>Độ sáng<input type="range" min="40" max="160" value="100" data-link="light"></label>
  <label>Độ đậm X-ray<input type="range" min="10" max="100" value="65" data-link="alpha"></label>
  <label>Chú thích chi tiết<input type="checkbox" id="annotate"></label></div>
+ <div class="tune" id="bodySex" role="group" aria-label="Dáng xương nam hoặc nữ"><label>Dáng xương</label><div class="pick"><button data-sex="auto">Tự động</button><button data-sex="male">Nam</button><button data-sex="female">Nữ</button></div><p></p></div>
  <div class="tune" id="bodyAI"><label>Bám theo AI 3D (thử nghiệm)<input type="checkbox"></label><p style="margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75"></p></div></div>
  <div id="trackState" role="status"></div><div id="flash" hidden></div><div id="saved" role="status"></div><div id="notes"></div><div id="issue" role="alert" hidden></div>`)
  let joined=false,epoch=0,pending,loading,solo=-1,saved
@@ -68,6 +70,12 @@ export function launch(){
  deep.oninput=()=>bodyAI.choose(deep.checked)
  bodyAI.watch(({state,note})=>{
   $('#bodyAI p').textContent=note||(state==='ready'?'Đang dùng cho xương và cơ, trừ bàn tay.':'Chính xác hơn ở bàn chân. Tải 85 MB lần đầu, cần card đồ họa.')
+ })
+ const picks=[...document.querySelectorAll('#bodySex button')]
+ for(const b of picks)b.onclick=()=>bodySex.choose(b.dataset.sex)
+ bodySex.watch(state=>{
+  for(const b of picks){const on=b.dataset.sex===state.choice;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on)}
+  $('#bodySex p').textContent=sexNote(state)
  })
  $('#annotate').oninput=e=>settings.labels=e.target.checked
  $('#adjustments').onclick=e=>{panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',!panel.hidden)}
@@ -158,6 +166,14 @@ export function launch(){
  window.addEventListener('pagehide',close)
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settings.index>=0)$('#home').click()})
  sync()
+}
+// Only the pelvis comes from a woman's body. Everything around it is fitted to it.
+function sexNote({choice,guess,failed,searching,sex}){
+ const shape=sex==='female'?' Xương chậu theo dữ liệu nữ thật, cơ và mạch máu quanh chậu là ước tính.':''
+ if(choice!=='auto')return shape.trim()||'Mẫu giải phẫu gốc.'
+ if(failed)return 'Không đoán được trên máy này. Hãy chọn Nam hoặc Nữ.'
+ if(guess)return `Đoán từ khuôn mặt: ${guess.sex==='female'?'Nữ':'Nam'} (${Math.round(100*guess.sure)}%). Nếu sai, hãy chọn tay.`+shape
+ return (searching?'Cần thấy rõ khuôn mặt để đoán.':'Đoán từ khuôn mặt khi có người trong khung.')+' Trong lúc chờ, dùng mẫu nam.'
 }
 const hints=['hai vai hoặc vai và khuỷu tay','vai và khuỷu tay','vai, khuỷu và cổ tay','khuỷu và cổ tay','toàn bộ bàn tay','hai hông hoặc hông và gối','hông và gối','hông, gối và cổ chân','gối và cổ chân','gối, cổ chân và bàn chân','hai vai hoặc hai hông']
 let phase='',since=0

@@ -6,6 +6,8 @@ import fingerBones from './bones.js'
 import {indexName,fold} from './lookup.js'
 import {reanchor,SHOULDER_OUT} from './torso.js'
 import {grain,FINGER,SHEET,isSheet,outline} from './surface.js'
+import {shaped,wear} from './shape.js'
+import {bodySex} from './sex.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -566,6 +568,7 @@ export function wholeBody(head,torso,material,update,warp){
    m.name=source.name
    register(m,[m.name],[m.geometry],[ar.children.at(-1).geometry])
   }
+  shaped(group,ar)
  }
  const strength=i=>settings.enabled[i]?settings.opacity[i]:0
  function sync(x,alpha,light){
@@ -754,6 +757,12 @@ export function wholeBody(head,torso,material,update,warp){
   net.render(r,ar,cam,anchor,!!root,pass?.keep)
   return rigVisible||group.children.some((_,i)=>ar.children[i].visible)
  }
+ let shape='male'
+ bodySex.watch(({sex})=>{
+  if(sex===shape)return
+  shape=sex
+  wear(sex==='female').then(()=>{if(group.children.length)update()}).catch(e=>{shape='male';console.warn(e)})
+ })
  let ready
  return {scene,group,track,sync,reset(){document.querySelector('#bodySide').value='';menu.value='0';choose(views[0][1])},load:()=>ready??=load().catch(e=>{group.clear();ar.clear();ready=null;throw e})}
 }

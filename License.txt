@@ -15,6 +15,10 @@ BodyParts3D – The Database Center for Life Science – CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
 Reference models: Brainder and White matter – University of Washington
 Cranial Nerves and Foramina – University of Dundee, CAHID – CC BY 4.0
+Female pelvis: HuBMAP CCF 3D Reference Object Library, VH_F_Pelvis v1.3 (Browne, Schlehlein, Herr II, Quardokus, Bueckle, Börner, 2022) – CC BY 4.0
+https://hubmapconsortium.github.io/ccf/pages/ccf-3d-reference-library.html
+made from the Visible Human Female, National Library of Medicine; narrowed, and the atlas bent to its shape
+Male or female from the face: trained on FairFace (Kärkkäinen and Joo, 2021) – CC BY 4.0, from MobileNetV2 of Keras (Apache License 2.0)
 MoveNet and TensorFlow.js – Google – Apache License 2.0 (Apache.txt)
 MoveNet weights as converted in @vladmandic/human-models (MIT)
 Three.js (MIT)
