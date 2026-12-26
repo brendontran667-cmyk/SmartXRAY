@@ -2,10 +2,11 @@
 // Everything else on the screen asks for a place here, so that nothing lies on top of something else.
 const $=s=>document.querySelector(s)
 const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="${d}"/></svg>`
-// tools: [id, name, path of the icon, content]. A tool without content is not shown.
+// tools: [id, name, path of the icon, content, true for the clinic]. A tool without content is not shown.
+// The tools of the clinic (clinic.js) and those for studying are never on the screen together.
 export const toolbar=tools=>{
  const list=tools.filter(t=>t[3])
- return `<div id="dock" role="group" aria-label="Công cụ">${list.map(([id,name,d])=>`<button data-tool="${id}" aria-expanded="false" aria-controls="tool-${id}">${icon(d)}<span>${name}</span></button>`).join('')}</div>
+ return `<div id="dock" role="group" aria-label="Công cụ">${list.map(([id,name,d,,clinic])=>`<button data-tool="${id}"${clinic?' class="forClinic"':''} aria-expanded="false" aria-controls="tool-${id}">${icon(d)}<span>${name}</span></button>`).join('')}</div>
  <div id="controls" hidden>${list.map(([id,name,,html])=>`<section class="tool" id="tool-${id}" aria-label="${name}" hidden>${html}</section>`).join('')}</div>
  <section id="card" aria-labelledby="cardTitle" hidden><header><h2 id="cardTitle"></h2><button id="closeCard" aria-label="Đóng thẻ">${icon('M6 6l12 12M18 6 6 18')}</button></header><div id="cardBody"></div></section>
  <div id="strip" hidden></div><div id="readout" hidden></div>`
