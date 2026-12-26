@@ -662,10 +662,11 @@ export function wholeBody(head,torso,material,update,warp){
     p.x+=offset?.x||0;p.y+=offset?.y||0;p.z=(p.z-z)*.42
    }
   }
-  // The hip joint lies in its socket. Estimated depth would push the head of the thigh bone out of it.
-  if(root&&partial!=='hand'&&partial!=='local')for(const i of [23,24])if(points[i]){
-   const [x,y,z]=joints.thigh[2],gap=new V(i===23?x:-x,y,z).applyMatrix4(root).z-points[i].z
-   for(let j=i;j<33;j+=2)if(points[j])points[j].z+=gap
+  // Hip and shoulder joints belong to the trunk, so its fit gives their depth. Estimated depth would push the
+  // head of the thigh bone out of its socket and, seen from the side, the near arm into the ribs.
+  if(root&&partial!=='hand'&&partial!=='local')for(const [i,end,joint] of [[11,23,joints.arm[2]],[12,23,joints.arm[2]],[23,33,joints.thigh[2]],[24,33,joints.thigh[2]]])if(points[i]){
+   const [x,y,z]=joint,gap=new V(i%2?x:-x,y,z).applyMatrix4(root).z-points[i].z
+   for(let j=i;j<end;j+=2)if(points[j])points[j].z+=gap
   }
   if(root&&partial!=='hand')sizing?.centre(points,settings.index===0)
   if(root&&partial!=='hand')for(const [i,side] of [[11,'l'],[12,'r']])if(points[i]){

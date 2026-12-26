@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import {landmarks,verify,TRUNK} from './body3d/landmarks.js'
+import {landmarks,verify as compare,repair,TRUNK} from './body3d/landmarks.js'
 // A person standing 3 m away, facing the camera, seen by a camera with a long lens.
+const verify=(body,...rest)=>{const list=compare(body,...rest);return list&&repair(body,list)}
 const w=640,h=480,focal=700,Z=3
 const at={0:[0,-.75],3:[.07,-.77],4:[-.07,-.77],5:[.17,-.52],6:[-.17,-.52],7:[.22,-.25],8:[-.22,-.25],62:[.24,0],41:[-.24,0],9:[.0785,0],10:[-.0785,0],11:[.09,.42],12:[-.09,.42],13:[.09,.8],14:[-.09,.8]}
 const person=(lift=0)=>{
