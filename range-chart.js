@@ -10,8 +10,9 @@ export function chart(p,m){
  const box=document.createElement('div');box.className='chart'
  if(dates.length<2)return null
  const healthy=p.side==='both'?null:series(p,m.id,other(p.side)).at(-1)
- const W=560,H=210,left=38,right=92,top=12,low=24
- const most=Math.max(...all.map(r=>r.deg),healthy?.deg||0,m.less?30:m.normal),step=most>100?45:most>50?20:10,high=Math.ceil((most+4)/step)*step
+ // Drawn at about the size it is shown, so that the letters stay readable on a phone.
+ const W=matchMedia('(max-width:660px)').matches?350:560,H=210,left=38,right=112,top=12,low=24
+ const most=Math.max(...all.map(r=>r.deg),healthy?.deg||0,m.less?30:m.normal),step=most>100?30:most>50?20:10,high=Math.min(180,Math.ceil((most+4)/step)*step)
  const span=Math.max(1,daysBetween(dates[0],dates.at(-1))),x=d=>left+8+(W-left-right-16)*daysBetween(dates[0],d)/span,y=v=>top+(H-top-low)*(1-v/high)
  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`${m.name}: ${lines.map(l=>'bên '+sideName[l.s]+' '+[...l.own,...l.help].map(r=>showDay(r.date)+' '+r.deg+'°').join(', ')).join('; ')}`})
  for(let v=0;v<=high;v+=step)svg.append(el('line',{x1:left,x2:W-right,y1:y(v),y2:y(v),class:'grid'}),el('text',{x:left-8,y:y(v)+4,'text-anchor':'end'},v+'°'))
@@ -31,8 +32,8 @@ export function chart(p,m){
  }
  ends.sort((a,b)=>b.v-a.v)
  let at=-Infinity
- const spots=ends.map(e=>at=Math.max(at+14,y(e.v)+4))
- ends.forEach((e,i)=>svg.append(el('text',{x:W-right+8,y:Math.min(spots[i],H-low+6-14*(ends.length-1-i)),class:e.bold?'now':''},e.name+(e.bold?'':' '+e.v+'°'))))
+ const spots=ends.map(e=>at=Math.max(at+15,y(e.v)+4))
+ ends.forEach((e,i)=>svg.append(el('text',{x:W-right+8,y:Math.min(spots[i],H-low+6-15*(ends.length-1-i)),class:e.bold?'now':''},e.name+(e.bold?'':' '+e.v+'°'))))
  const tip=document.createElement('p');tip.className='tip';tip.hidden=true
  // The nearest visit answers, so nobody has to hit a dot.
  const show=e=>{

@@ -123,12 +123,12 @@ export function summary(p,m,s){
  const before=list.at(-2),first=list[0],sound=p.side!=='both'&&series(p,m.id,other(s)).at(-1)
  const step=before?last.deg-before.deg:0,better=m.less?-step:step,sure=Math.abs(step)>=ERROR
  const lines=[]
- if(before)lines.push(!step?`Bằng lần trước (${showDay(before.date)}).`:sure?`${better>0?'Tốt hơn':'Kém hơn'} ${Math.abs(step)}° so với lần trước (${showDay(before.date)}).`:`Lệch ${Math.abs(step)}° so với lần trước, còn trong sai số đo.`)
+ if(before&&!sure)lines.push(step?`Lệch ${Math.abs(step)}° so với lần trước (${showDay(before.date)}), còn trong sai số đo.`:`Bằng lần trước (${showDay(before.date)}).`)
  if(list.length>2){const all=last.deg-first.deg,good=m.less?-all:all;if(Math.abs(all)>=ERROR)lines.push(`Từ lần đầu ${good>0?'cải thiện':'giảm'} ${Math.abs(all)}° trong ${spell(daysBetween(first.date,last.date))}.`)}
  const gap=m.less?last.deg:m.normal-last.deg
  lines.push(gap<=(m.less?5:0)?'Trong tầm bình thường.':m.less?`Còn thiếu ${gap}° để thẳng hẳn.`:`Còn ${gap}° tới mức bình thường ${m.normal}°.`)
  if(sound){const d=m.less?last.deg-sound.deg:sound.deg-last.deg;if(d>=ERROR)lines.push(`Kém bên ${sideName[other(s)]} ${d}°.`)}
- return {deg:last.deg,help:!!last.help,date:last.date,step,trend:!before||!sure?'':better>0?'up':'down',text:lines.join(' ')}
+ return {deg:last.deg,help:!!last.help,date:last.date,step,trend:!before||!sure?'':better>0?'up':'down',before:before?.date,text:lines.join(' ')}
 }
 // Accepts only what this page wrote itself, whatever else a file holds.
 const isDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(stamp(d)),text=(t,n)=>typeof t==='string'?t.slice(0,n):''

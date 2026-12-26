@@ -27,16 +27,16 @@
 #range .empty p{clear:both;margin:0;opacity:.75}
 #range .now{clear:both;display:flex;gap:16px;padding-top:10px}
 #range .now strong{min-width:92px;font-size:46px;line-height:1.1}
-#range .now>div{flex:1;min-width:0}#range .now p{margin:2px 0 0;font-size:14px;color:#cfe1ea}
+#range .now>div{flex:1;min-width:0}#range .side{display:inline-block}#range .now p{margin:2px 0 0;font-size:14px;color:#cfe1ea}
 #range .side{margin-right:12px;font-weight:600}#range .side i{display:inline-block;width:14px;height:4px;margin:0 7px 4px 0;border-radius:2px}
-#range .trend{white-space:nowrap;font-weight:600}#range .up{color:#7be8bf}#range .down{color:#ffb3a8}
+#range .trend{font-weight:600}#range .up{color:#7be8bf}#range .down{color:#ffb3a8}
 #range .faint{margin:12px 0 0;font-size:13px;opacity:.7}
 .chart{position:relative;margin-top:12px}.chart svg{width:100%;height:auto;overflow:visible;touch-action:pan-y}
 .chart text{fill:#b9d2df;font-size:13px}.chart .now{fill:#f1faff;font-size:15px;font-weight:700}
 .chart .grid{stroke:#ffffff1c}.chart .refer{stroke:#b9d2df;stroke-width:1.5;stroke-dasharray:6 4}.chart .rule{stroke:#ffffff66}
 .chart .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .chart .dot{stroke:#0a2136;stroke-width:2}.chart .help{fill:#0a2136;stroke-width:2}
-#range .tip{position:absolute;top:-6px;transform:translateX(-50%);margin:0;padding:7px 12px;border-radius:10px;background:#030d1fee;border:1px solid #c6efff40;font-size:13px;white-space:nowrap;pointer-events:none}
+#range .tip{position:absolute;bottom:calc(100% - 12px);z-index:1;transform:translateX(-50%);margin:0;padding:7px 12px;border-radius:10px;background:#030d1fee;border:1px solid #c6efff40;font-size:13px;white-space:nowrap;pointer-events:none}
 .tip span,#range .tip small{display:block}.tip b{font-size:16px}.tip i{display:inline-block;width:12px;height:3px;margin:0 6px 4px 0}
 #range .visits{margin-top:24px}#range .visits h3{margin-bottom:8px;font-size:18px}
 #range .wide{overflow-x:auto;border:1px solid #c6efff30;border-radius:14px}
@@ -51,7 +51,9 @@
 :is(#rangeDraw,#rangeCheck) path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .under{stroke:#04121fcc;stroke-width:7}.arms{stroke:#8be6f4;stroke-width:3.5}.on{stroke:#fff;stroke-width:2;stroke-dasharray:5 6}.arc{stroke:#ffcf58;stroke-width:4}
 #rangeDraw text{fill:#fff;font-size:26px;font-weight:700;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#04121f;stroke-width:5px}
-.measuring #strip{width:min(620px,calc(100vw - 28px));padding:0;overflow:hidden}
+.measuring #strip{left:14px;top:66px;bottom:auto;transform:none;width:300px;padding:0;overflow:hidden}
+#rangeBar.seen .todo{display:none}#rangeBar .main{flex:1 0 100%}#rangeBar .row button:not(.main){flex:1;padding:8px 4px;font-size:14px}
+@media(min-width:661px){#rangeBar .head{flex-direction:column;gap:2px}#rangeBar strong{font-size:76px}#rangeBar .head p{min-height:63px}}
 #rangeBar{padding:12px 16px 14px;font-size:15px;line-height:1.4}
 #rangeBar .fill{height:6px;margin:-12px -16px 10px;background:#ffffff1c}#rangeBar .fill i{display:block;height:100%;width:0;background:#6fe3a5;transition:width .15s linear}
 #rangeBar .head{display:flex;gap:16px}#rangeBar strong{min-width:112px;font-size:52px;line-height:1.1}
@@ -75,16 +77,18 @@
  #rangeCheck strong{float:right;font-size:48px}#rangeCheck p{font-size:14px;margin:4px 0 10px}#rangeCheck .side>p:first-of-type{clear:none}
 }
 @media(max-width:660px){
- .measuring #strip{left:8px;right:8px;width:auto;bottom:calc(8px + env(safe-area-inset-bottom))}
- #rangeBar .row button{flex:1 1 auto;padding:8px 10px}#rangeBar .row .main{flex:1 0 100%}#rangeBar strong{min-width:84px;font-size:40px}#rangeBar .todo{font-size:14px}
+ .measuring #strip{left:8px;right:8px;width:auto;top:auto;bottom:calc(8px + env(safe-area-inset-bottom))}.measuring.low #strip{top:60px;bottom:auto}
+ #rangeBar{padding:10px 12px 12px}#rangeBar .fill{margin:-10px -12px 8px}#rangeBar .head{margin-bottom:8px}#rangeBar .head p{min-height:42px}#rangeBar .row{flex-wrap:nowrap;gap:6px}#rangeBar .row .main{flex:1.6;padding:8px 4px;font-size:14px}#rangeBar strong{min-width:84px;font-size:40px}#rangeBar .todo{font-size:14px}
  #range .bar{flex-wrap:wrap;gap:10px}#range .bar>.main{flex:1 0 100%}#range .now strong{min-width:78px;font-size:38px}
- .chart text{font-size:19px}.chart .now{font-size:21px}#range .bar>h2:first-child~.main{flex:1 0 auto}
+ #range .bar>h2:first-child~.main{flex:1 0 auto}
 }
-@media(min-width:661px) and (max-height:480px){#rangeBar .todo{display:none}#rangeBar strong{font-size:38px}#rangeBar{padding:10px 14px}}
+@media(min-width:661px) and (max-height:480px){#rangeBar .todo{display:none}#rangeBar strong{font-size:38px}#rangeBar .head p{min-height:21px}.measuring #strip{top:58px}}
+#range .printed{display:none}
 @media print{
+ #range .printed{display:block;margin-top:16px;font-size:12px}
  body{background:#fff!important;color:#111!important}body:before,body>:not(#welcome),#welcome>:not(#clinic),#clinicTabs,#clinic>:not(#clinic-range),#range :is(button,.tip){display:none!important}
  #welcome{width:100%;padding:0}#range .move{background:none;border-color:#bbb;break-inside:avoid}#range .moves{grid-template-columns:1fr 1fr}
  #range :is(small,p,.now p,thead th),.chart text{color:#333!important;fill:#333!important}.chart .now{fill:#111!important}.chart .grid{stroke:#ddd}.chart .refer{stroke:#555}.chart .dot{stroke:#fff}.chart .help{fill:#fff}
- #range td input{border:0;background:none;padding:0;min-width:0}#range td input::placeholder{color:transparent}#range .up,#range .down{color:#111}
+ #range td input:not([type=checkbox]){border:0;background:none;padding:0;min-width:0;height:auto}#range td input::placeholder{color:transparent}#range .up,#range .down{color:#111}
  #range *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

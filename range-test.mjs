@@ -47,10 +47,10 @@ record(p,'2026-11-10',{m:'goi-gap',s:'r',deg:60});record(p,'2026-11-10',{m:'goi-
 assert.equal(p.visits.length,1);assert.equal(series(p,'goi-gap','r').length,1)
 assert.deepEqual(steps(p).map(s=>s.m.id+s.s),['goi-duoir','goi-gapr','goi-duoil'])
 record(p,'2026-11-24',{m:'goi-gap',s:'r',deg:66});let s=summary(p,goi,'r');assert.equal(s.trend,'');assert.match(s.text,/sai số/)
-record(p,'2026-12-08',{m:'goi-gap',s:'r',deg:66+ERROR+9});s=summary(p,goi,'r');assert.equal(s.trend,'up');assert.match(s.text,/Tốt hơn 19°.*cải thiện 23° trong 4 tuần.*Còn 50°.*Kém bên trái 53°/)
+record(p,'2026-12-08',{m:'goi-gap',s:'r',deg:66+ERROR+9});s=summary(p,goi,'r');assert.equal(s.trend,'up');assert.equal(s.step,19);assert.match(s.text,/^Từ lần đầu cải thiện 23° trong 4 tuần.*Còn 50°.*Kém bên trái 53°/)
 record(p,'2026-12-08',{m:'goi-gap',s:'r',deg:110,help:true});assert.equal(summary(p,goi,'r').deg,85)
 record(p,'2026-11-10',{m:'goi-duoi',s:'r',deg:25});record(p,'2026-12-08',{m:'goi-duoi',s:'r',deg:10})
-s=summary(p,motionOf('goi-duoi'),'r');assert.equal(s.trend,'up');assert.match(s.text,/Tốt hơn 15°.*thiếu 10°/)
+s=summary(p,motionOf('goi-duoi'),'r');assert.equal(s.trend,'up');assert.match(s.text,/thiếu 10°/)
 assert.equal(daysBetween('2026-02-27','2026-03-02'),3)
 // Copies.
 assert.deepEqual(clean(JSON.parse(JSON.stringify([p])))[0].visits.length,3)

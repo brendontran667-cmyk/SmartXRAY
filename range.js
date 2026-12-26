@@ -124,7 +124,7 @@ function person(p){
    known.map(([s,o])=>el('div',{className:'now'},
     el('strong',{textContent:o.deg+'°'}),
     el('div',{},el('span',{className:'side'},attr(el('i'),{style:'background:'+colors[s]}),'Bên '+sideName[s]+(o.help?', có trợ giúp':'')),
-     o.trend&&el('span',{className:'trend '+o.trend,textContent:(o.trend==='up'?'▲ Tốt hơn ':'▼ Kém hơn ')+Math.abs(o.step)+'°'}),
+     o.trend&&el('span',{className:'trend '+o.trend,textContent:(o.trend==='up'?'▲ Tốt hơn ':'▼ Kém hơn ')+Math.abs(o.step)+'° so với '+showDay(o.before)}),
      el('p',{textContent:o.text})))),
    chart(p,m)||el('p',{className:'faint',textContent:'Biểu đồ hiện ra từ lần khám thứ hai.'}))
  })
@@ -133,6 +133,7 @@ function person(p){
    button(label,()=>measure(p,begin),'main')),
   el('div',{className:'moves'},cards),
   p.visits.length>0&&visits(p),
+  el('p',{className:'printed',textContent:`Góc ước tính từ ảnh camera bằng SmartXRAY, in ngày ${showDay(day())}. Thay đổi dưới ${ERROR}° có thể chỉ là sai số. Không thay cho thước đo góc hay việc khám của bác sĩ.`}),
   el('div',{className:'row foot'},p.visits.length>0&&button('In hoặc lưu PDF',()=>print()),button('Sửa thông tin',()=>form(p)),sure('Xóa bệnh nhân',()=>{save(patients().filter(o=>o!==p));home()})))
 }
 // A second tap within a few seconds confirms.
@@ -181,7 +182,7 @@ function measure(p,list){
 }
 function stop(){
  run=null;watch.frame=null
- document.body.classList.remove('measuring')
+ document.body.classList.remove('measuring','low')
  $('#rangeCheck').hidden=true;$('#rangeCheck').replaceChildren();$('#rangeDraw').replaceChildren()
  hideStrip();globalThis.speechSynthesis?.cancel()
 }
@@ -206,9 +207,11 @@ function next(){
  const stand=m.view==='side'?`Đứng nghiêng, bên ${sideName[s]} hướng về camera`:'Đứng quay mặt về camera'
  const loud=attr(button('Âm thanh',()=>{sound=!sound;loud.setAttribute('aria-pressed',sound);try{localStorage.setItem('range-sound',sound?'1':'0')}catch{};if(sound){beep();say(m.how)}}),{'aria-pressed':sound,title:'Tiếng báo khi chụp, đọc to hướng dẫn nếu máy có giọng tiếng Việt'})
  showStrip(el('div',{id:'rangeBar'},el('div',{className:'fill'},ui.fill),
-  el('div',{className:'head'},ui.live,el('div',{},el('h2',{},title(m,s),el('small',{textContent:` ${run.i+1}/${run.list.length}`})),ui.coach,el('small',{},ui.best,earlier&&`Lần trước ${earlier.deg}°`))),
+  el('div',{className:'head'},ui.live,el('div',{},el('h2',{},title(m,s),el('small',{textContent:` ${run.i+1}/${run.list.length}`})),ui.coach,el('small',{},earlier&&`Lần trước ${earlier.deg}° `,ui.best))),
   el('p',{className:'todo'},el('b',{textContent:stand+'. '}),m.how+'.'),
   el('div',{className:'row'},button('Chụp góc này',()=>take(),'main'),run.list.length>1&&button('Bỏ qua',()=>{run.i++;next()}),loud,button('Dừng đo',finish))))
+ // The bar must not lie on the joint: at the top of a phone for the knee, otherwise at the bottom.
+ document.body.classList.toggle('low',m.joint==='goi')
  say(stand+'. '+m.how)
  watch.frame=look
 }
@@ -221,13 +224,15 @@ function look(points,picture,screen,time){
   $('#rangeDraw').replaceChildren();put(ui.live,'–');put(ui.coach,r.hint);ui.fill.style.width='0'
   return
  }
+ // The instructions make room for the picture once the person stands in it.
+ $('#rangeBar').classList.add('seen')
  draw($('#rangeDraw'),m,r.points.map(p=>screen({x:p.x/w,y:p.y/h})),r.deg)
  put(ui.live,r.deg+'°')
  // Only an angle seen from the right side counts by itself. The button takes any.
  const good=r.view!==false&&!r.wrong,state=good?run.hold.push(r.deg,time):null
- if(state)put(ui.best,`${m.less?'Thẳng nhất':'Cao nhất'} ${state.best}° · `)
+ if(state)put(ui.best,`${m.less?'Thẳng nhất':'Cao nhất'} ${state.best}°`)
  ui.fill.style.width=100*(state?.share||0)+'%'
- put(ui.coach,r.hint||(state.share>.15?'Giữ yên…':r.lean?`Thân đang nghiêng ${r.lean}°, có thể đang bù trừ`:r.view===null?'Chưa thấy đủ vai và hông nên không kiểm tra được hướng đứng':'Đúng hướng. Làm hết mức rồi giữ yên'))
+ put(ui.coach,r.hint||(state.share>.15?'Giữ yên…':r.lean?`Thân đang nghiêng ${r.lean}°, có thể đang bù trừ`:r.view===null?'Chưa thấy đủ vai và hông nên không kiểm tra được hướng đứng':m.how))
  if(r.hint&&r.hint!==run.said&&time-run.spoken>4000){run.said=r.hint;run.spoken=time;say(r.hint)}
  if(state?.done)take()
 }
