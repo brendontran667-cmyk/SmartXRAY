@@ -14,18 +14,18 @@ const SIZE=64,data=new Uint8Array(SIZE*SIZE)
 const map=new DataTexture(data,SIZE,SIZE,RedFormat,UnsignedByteType)
 map.minFilter=map.magFilter=NearestFilter;map.unpackAlignment=1;map.needsUpdate=true
 // A break line on injured bones: a place in atlas mm of the left side with its reach, and the direction across the line.
-const NO_CRACK=new Vector4(),crackAt=new Vector4(),crackAxis=new Vector3(0,1,0)
+const NO_CRACK=new Vector4(0,0,0,0),crackAt=new Vector4(0,0,0,0),crackAxis=new Vector3(0,1,0)
 export function setCrack(at,axis,reach=45){
  if(!at||!axis){crackAt.set(0,0,0,0);return}
  crackAt.set(...at,reach);crackAxis.fromArray(axis).normalize()
 }
 // stage: 0 everything, 1 what stands out, 2 the rest, 3 vessels and nerves behind something
-export const focusUniforms=()=>({focusMap:{value:map},focusOn:{value:0},stage:{value:0},ghost:{value:1},crack:{value:NO_CRACK},crackAxis:{value:crackAxis}})
+export const focusUniforms=()=>({focusMap:{value:map},focusOn:{value:0},stage:{value:0},ghost:{value:1},faint:{value:.17},crack:{value:NO_CRACK},crackAxis:{value:crackAxis}})
 const linear=hex=>[1,3,5].map(i=>((parseInt(hex.slice(i,i+2),16)/255)**2.2).toFixed(3)+',').join('')
 export const focusVertex=`attribute float structure;uniform highp sampler2D focusMap;uniform float focusOn;varying float role;
  float roleOf(){int i=int(structure+.5);return focusOn>.5?floor(texelFetch(focusMap,ivec2(i%${SIZE},i/${SIZE}),0).r*255.+.5):0.;}
  `
-export const focusFragment=`varying float role;uniform float focusOn,stage,ghost;uniform vec4 crack;uniform vec3 crackAxis;
+export const focusFragment=`varying float role;uniform float focusOn,stage,ghost,faint;uniform vec4 crack;uniform vec3 crackAxis;
  vec4 roleTint(){${roles.map((r,i)=>share[r]?`if(role>${i-.5}&&role<${i+.5})return vec4(${linear(colors[r])}${share[r].toFixed(2)});`:'').join('')}return vec4(0.);}
  bool elsewhere(){return stage>.5&&(stage>1.5&&stage<2.5?role>.5:role<.5);}
  // Works on finished colours. Keeps light and shade and changes the hue.
@@ -35,7 +35,7 @@ export const focusFragment=`varying float role;uniform float focusOn,stage,ghost
    c.rgb=mix(c.rgb,hue*(.22+1.15*dot(c.rgb,vec3(.3,.5,.2))),t.a);
    if(focusOn<1.5){if(role<2.5)c.rgb=min(c.rgb*1.12+.02,1.);c.a=mix(c.a,1.,.5*step(c.a,.98)*step(.05,c.a));}
   }
-  if(stage>1.5&&stage<2.5)c=vec4(mix(c.rgb,vec3(.62,.70,.76),.55),c.a*ghost*.17);
+  if(stage>1.5&&stage<2.5)c=vec4(mix(c.rgb,vec3(.62,.70,.76),.55),c.a*ghost*faint);
   if(stage>2.5)c.a*=role<1.5?.8:.38;
   return c;
  }
@@ -108,6 +108,8 @@ export function prepare(roots,number){
   if(on)number(m)
   const layer=m.userData.structures[0].layer
   u.focusMap.value=map;u.focusOn.value=on;u.stage.value=0
+  // The bones stay readable as a map, also in front of a bright room.
+  u.faint.value=layer===0?.45:.17
   u.crack.value=crackAt;u.crackAxis.value=crackAxis
   u.ghost.value=settings.enabled[m.userData.key==='handT'?TENDON:layer]?1:0
  })
