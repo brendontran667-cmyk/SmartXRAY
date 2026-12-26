@@ -171,7 +171,7 @@ Bàn tay và cổ tay, bàn chân và cổ chân là bốn vùng riêng:
 
 Nguồn gộp chung dây chằng cổ chân và bàn chân. full.js tách sáu dây chằng nối cẳng chân với bàn chân thành lớp ankle, phần còn lại thành footL.
 
-Bộ nhận diện bàn tay không cho biết hướng cẳng tay. Vùng Cổ tay lấy hướng này theo thứ tự: khuỷu tay do MoveNet thấy, rồi đường viền da quanh cổ tay (forearm.js), cuối cùng là hướng của xương đốt bàn III khi tay áo che hoặc cẳng tay ngoài khung hình. forearmPose trong full.js xoay cẳng tay quanh khớp cổ tay, còn cơ, gân, mạch và dây chằng uốn theo. Kiểm tra bằng node wrist-test.mjs.
+Bộ nhận diện bàn tay không cho biết hướng cẳng tay. Vùng Cổ tay lấy hướng này theo thứ tự: khuỷu tay do MoveNet thấy, rồi đường viền da quanh cổ tay (forearm.js), cuối cùng là hướng của xương đốt bàn III khi tay áo che hoặc cẳng tay ngoài khung hình. Trường hợp cuối chỉ là phỏng đoán và hay sai, nên cẳng tay mờ đi, chỉ còn mặt khớp của xương quay và xương trụ. forearmPose trong full.js xoay cẳng tay quanh khớp cổ tay, còn cơ, gân, mạch và dây chằng uốn theo. Kiểm tra bằng node wrist-test.mjs.
 
 Mỗi vùng giữ một số cố định trong trauma.js (data-i trên thẻ, tên ảnh region*.webp). Thứ tự thẻ nằm riêng trong cards.
 

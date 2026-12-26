@@ -294,7 +294,8 @@ function articulate(mesh,root,points,base,dt){
  }
  // Turns the forearm around the wrist, from its place in the atlas towards the elbow in the picture.
  // Without an elbow, or with one that cannot belong to this hand, the forearm slowly returns to a
- // straight wrist, in line with the middle finger's metacarpal.
+ // straight wrist, in line with the middle finger's metacarpal. state.known, from 0 to 1, tells how far
+ // the direction can be trusted: that guess is wrong for every second hand, so little of it is drawn.
  export function forearmPose(root,rest,elbow,middle,state,dt){
   const at=p=>p.clone().applyMatrix4(root),wrist=at(rest.wrist),straight=at(rest.joints.at(-1).A).sub(wrist)
   const full=straight.length(),goal=new T.Quaternion()
@@ -310,6 +311,8 @@ function articulate(mesh,root,points,base,dt){
    goal.setFromUnitVectors(from,d).slerp(new T.Quaternion(),1-T.MathUtils.smoothstep(long,.25,.5))
    return true
   })
+  const known=seen===0?1:0,fresh=state.known===undefined||dt>400
+  state.known=fresh?known:state.known+(known-state.known)*(1-Math.exp(-dt/(known?160:350)))
   // The bend is kept in the frame of the hand, which may turn quickly.
   const hand=new T.Quaternion().setFromRotationMatrix(new M().extractRotation(root)),bend=hand.clone().invert().multiply(goal).multiply(hand)
   if(!state.bend||dt>400)state.bend=bend
@@ -317,6 +320,8 @@ function articulate(mesh,root,points,base,dt){
   const turn=hand.clone().multiply(state.bend).multiply(hand.clone().invert())
   return new M().makeTranslation(wrist).multiply(new M().makeRotationFromQuaternion(turn)).multiply(new M().makeTranslation(wrist.clone().negate())).multiply(root)
  }
+ // Upper limit of the wrist view: with an unknown direction only the joint surfaces of radius and ulna stay.
+ const WRIST_TOP=[-368,-285]
  function bindHandWeights(T,geometry,rest,rigid){
   const attr=geometry.attributes.position,indices=new Float32Array(attr.count*4),weights=new Float32Array(attr.count*4)
   const segments=rest.joints.concat([{A:rest.wrist,B:rest.palm,slot:19}]).map(({A,B,slot},i)=>{const dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z;return {slot:slot??i,x:A.x,y:A.y,z:A.z,dx,dy,dz,den:Math.max(1e-8,dx*dx+dy*dy+dz*dz)}})
@@ -767,6 +772,9 @@ export function wholeBody(head,torso,material,update,warp){
   const alone=picked||document.querySelector('#bodySide').value
   const fade=easeSides(root&&anchor.userData.sideFade,farSide(alone||!root||partial==='local'||partial==='hand'?null:root,points,sizing?.unit),dt)
   anchor.userData.sideFade=root?fade:null
+  // Vessels and nerves have no limit of their own, so those of the forearm fade as a whole.
+  const known=wrist?handData.memory.known:1
+  anchor.userData.forearmFade=known
   group.children.forEach((base,i)=>{
    const m=ar.children[i]
    m.renderOrder=base.renderOrder
@@ -784,6 +792,7 @@ export function wholeBody(head,torso,material,update,warp){
    const limbSkin=partial!=='hand'&&soft?key==='pecs'&&rig.warps.get('pecs.'+side)||rig.warps.get(zone):null
    const transform=partial==='hand'?(handData?.side!==side?null:key==='fore'?forearm:root):joints[segment]&&side?rig.poses.get(zone)||(crossing[key]&&partial!=='local'?root:null):['head','brain','face'].includes(key)?headPose:trunk||root
    const tracked=!!(valid&&transform)
+   if(wrist&&!picked)m.material.uniforms.span.value.y=T.MathUtils.lerp(...WRIST_TOP,known)
    m.material.uniforms.sideFade.value=sideFade(fade,['pecs','lat','cuff'].includes(key)?key:segment,side)
    if(tracked){m.matrix.copy(limbSkin?root:transform);m.matrixWorldNeedsUpdate=true}
    m.visible=tracked&&base.visible
