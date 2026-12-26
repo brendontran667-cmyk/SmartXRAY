@@ -243,8 +243,8 @@ Tự động đoán từ khuôn mặt bằng một mạng nhỏ (`docs/movenet/f
 
 Kết quả trên ảnh kiểm tra của FairFace, là ảnh AI chưa thấy khi học:
 
-- Riêng mạng khuôn mặt, 5.250 ảnh: đúng 91,4% từng ảnh (nam 91,3%, nữ 91,5%). Thấp nhất là người da đen (86,5%) và Đông Nam Á (88%). Khi mạng chắc trên 80%, tức 82% số ảnh, đúng 96,7%.
-- Cả chuỗi MoveNet, cắt khuôn mặt và mạng, 840 ảnh: MoveNet thấy đủ mắt mũi ở 232 ảnh, trong đó đúng 95,7%. Nhiều ảnh FairFace chụp quá sát nên MoveNet bỏ qua.
+- Riêng mạng khuôn mặt, 5.250 ảnh: đúng 92,9% từng ảnh (nam 92,6%, nữ 93,3%). Thấp nhất là người da đen (89%) và Đông Nam Á (90,8%). Khi mạng chắc trên 80%, tức 86% số ảnh, đúng 97,2%.
+- Cả chuỗi MoveNet, cắt khuôn mặt và mạng, 840 ảnh: MoveNet thấy đủ mắt mũi ở 232 ảnh, trong đó đúng 97,4%. Nhiều ảnh FairFace chụp quá sát nên MoveNet bỏ qua.
 - Chưa đo trên camera thật.
 
 Mạng là MobileNetV2 (trọng số ImageNet của Keras, Apache 2.0) được huấn luyện thêm bằng `face/train.py` trên FairFace (Kärkkäinen và Joo, CC BY 4.0).
