@@ -182,7 +182,7 @@ export function handTracker(limit=2){
  const create=()=>{
   const filter=stabilizer(21,{margin:.3,patience:260,fade:200,fast:30,slow:90,whole:true})
   // Continue the last movement briefly, so crossing hands keep their identity.
-  const slot={filter,palm:null,vx:0,vy:0,seen:-Infinity,fed:-Infinity,votes:0,side:null,shape:null,arm:null,odd:false}
+  const slot={filter,joint:stabilizer(1,{margin:3,patience:260,misses:5,fade:200}),guess:null,memory:{},palm:null,vx:0,vy:0,seen:-Infinity,fed:-Infinity,votes:0,side:null,shape:null,arm:null,odd:false}
   slot.at=time=>{
    if(slot.arm&&slot.arm.time>slot.seen)return carried(slot)[9]
    const t=Math.min(200,time-slot.seen);return {x:slot.palm.x+slot.vx*t,y:slot.palm.y+slot.vy*t}
@@ -205,14 +205,14 @@ export function handTracker(limit=2){
    if(!(wrist?.score>.3)||!inFrame({...wrist,z:0},-.01))return null
    const long=dist(wrist,elbow)
    // Pointing at the camera the forearm has no direction to go by.
-   return {wrist,length:long,turn:elbow.score>.3&&long>.06?Math.atan2((wrist.y-elbow.y)*ay,(wrist.x-elbow.x)*ax):null}
+   return {wrist,length:long,elbow:elbow.score>.3?{x:elbow.x,y:elbow.y,z:0,visibility:.5+elbow.score/2}:null,turn:elbow.score>.3&&long>.06?Math.atan2((wrist.y-elbow.y)*ay,(wrist.x-elbow.x)*ax):null}
   }).filter(Boolean):[]
  }
  // Left and right of the body detector may swap, so go by which wrist is where.
  function bind(slot,arms,time){
   const size=dist(slot.shape[0],slot.shape[9])
   const near=arms.map(a=>({a,d:dist(a.wrist,slot.shape[0])})).filter(({d})=>d<Math.max(.05,1.1*size)).sort((p,q)=>p.d-q.d)[0]
-  slot.arm=near?{from:near.a.wrist,wrist:near.a.wrist,turn:near.a.turn,angle:0,time}:null
+  slot.arm=near?{from:near.a.wrist,wrist:near.a.wrist,elbow:near.a.elbow,turn:near.a.turn,angle:0,time}:null
  }
  function carry(slot,arms,taken,time){
   const arm=slot.arm
@@ -226,17 +226,17 @@ export function handTracker(limit=2){
    if(Math.abs(step)<.9)arm.angle+=step
   }
   if(next.turn!==null)arm.turn=next.turn
-  arm.wrist=next.wrist;arm.time=time
+  arm.wrist=next.wrist;arm.elbow=next.elbow;arm.time=time
   return carried(slot)
  }
  const show=(slot,pts,time,w,h)=>{slot.fed=time;slot.filter.observe(pts.map(p=>({x:p.x,y:p.y,z:p.z,visibility:1})),time,w,h)}
- function feed(slot,{pts,label},time,w,h,arms){
+ function feed(slot,{pts,label,elbow},time,w,h,arms){
   const dt=time-slot.seen
   if(slot.palm&&dt<400){
    slot.vx+=((pts[9].x-slot.palm.x)/dt-slot.vx)*.5
    slot.vy+=((pts[9].y-slot.palm.y)/dt-slot.vy)*.5
   }else slot.vx=slot.vy=0
-  slot.palm=pts[9];slot.seen=time;slot.shape=pts
+  slot.palm=pts[9];slot.seen=time;slot.shape=pts;slot.guess=elbow
   bind(slot,arms,time)
   if(label?.categoryName)slot.votes=clamp(slot.votes+(/left/i.test(label.categoryName)?1:-1)*(label.score??1),-8,8)
   // Mirroring the model on a single uncertain frame looks like a flash.
@@ -245,8 +245,9 @@ export function handTracker(limit=2){
  }
  return {
   get interval(){return interval},
-  // body holds the joints found by the second detector in the same picture, if any.
-  observe(result,time,w,h,body){
+  // body holds the joints found by the second detector in the same picture, if any, and elbows
+  // where forearm.js expects the elbow of each hand.
+  observe(result,time,w,h,body,elbows){
    if(time<=last)return
    if(Number.isFinite(last))interval+=(clamp(time-last,16,600)-interval)*.2
    last=time
@@ -254,7 +255,7 @@ export function handTracker(limit=2){
    slots=slots.filter(s=>time-s.fed<=MAX_GAP)
    const arms=forearms(body),names=result?.handednesses||result?.handedness
    // Fingertips may leave the picture while the palm is still well tracked.
-   const found=(result?.landmarks||[]).map((pts,i)=>({pts,label:names?.[i]?.[0]||names?.[i]}))
+   const found=(result?.landmarks||[]).map((pts,i)=>({pts,label:names?.[i]?.[0]||names?.[i],elbow:elbows?.[i]}))
     .filter(({pts})=>pts.length===21&&pts.every(p=>inFrame(p,.3))&&[0,5,9,17].every(j=>inFrame(pts[j],.05)))
     // In a blur the detector also sees hands in a face or a shoulder. With both wrists in
     // view, a hand belongs to one of them.
@@ -293,6 +294,7 @@ export function handTracker(limit=2){
     const pts=moved.get(s)
     if(pts)show(s,pts,time,w,h);else s.filter.observe(null,time,w,h)
    }
+   for(const s of slots)s.joint.observe([s.arm?.time===time&&s.arm.elbow||(s.seen===time?s.guess:null)],time,w,h)
    best.picks.forEach((slot,i)=>{
     if(slot)return
     const p=found[i].pts[9],size=dist(p,found[i].pts[0])
@@ -308,12 +310,12 @@ export function handTracker(limit=2){
   },
   sample(time){
    return slots.map(slot=>{
-    const {filter,side}=slot,hand=filter.sample(time)
+    const {filter,side,memory}=slot,hand=filter.sample(time),[elbow]=slot.joint.sample(time)
     if(!hand.every(Boolean))return null
     // Without a wrist to follow, a hand lost in the middle of a movement is somewhere else.
     const quick=ramp(1000*Math.hypot(slot.vx*ax,slot.vy*ay),.25,.7),age=time-slot.fed-Math.max(120,2.6*interval)
     const fade=age>0?1-quick*clamp(age/90):1
-    return {hand,side,fade:fade*Math.min(...hand.map(p=>p.fade)),held:hand[9].held}
+    return {hand,side,elbow:elbow?.held?null:elbow,memory,fade:fade*Math.min(...hand.map(p=>p.fade)),held:hand[9].held}
    }).filter(h=>h?.fade>.01)
   }
  }
